@@ -352,6 +352,35 @@ export default function ExecucaoAuditoriaPage() {
         };
     }, [id, usuarioOffline, versaoOffline, permiteOffline]);
 
+    useEffect(() => {
+        if (!permiteOffline || carregando || !("serviceWorker" in navigator) || !window.isSecureContext) return;
+        let ativo = true;
+        async function preparar() {
+            try {
+                const registro = await navigator.serviceWorker.register("/auditoria-sw.js", { scope: "/", updateViaCache: "none" });
+                const pronto = await navigator.serviceWorker.ready;
+                if (!ativo || pronto.scope !== registro.scope) return;
+                const urls = [
+                    ...performance.getEntriesByType("resource").map(recurso => recurso.name),
+                    ...Array.from(document.querySelectorAll<HTMLScriptElement>("script[src]")).map(script => script.src),
+                    ...Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).map(link => link.href),
+                ].filter(valor => {
+                    const url = new URL(valor, location.origin);
+                    return url.origin === location.origin && url.pathname.startsWith("/_next/static/");
+                });
+                pronto.active?.postMessage({ tipo: "PREPARAR_RECURSOS", urls });
+            } catch (erro) {
+                console.warn("Não foi possível preparar o cache offline:", erro);
+            }
+        }
+        void preparar();
+        window.addEventListener("online", preparar);
+        return () => {
+            ativo = false;
+            window.removeEventListener("online", preparar);
+        };
+    }, [permiteOffline, carregando, id]);
+
     async function salvarResposta(
         auditoriaSetorId: string,
         itemId: string,
