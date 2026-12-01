@@ -4,6 +4,17 @@ import { confirmarRespostaSincronizada } from "./respostas-pendentes";
 
 const emExecucao = new Map<string, Promise<void>>();
 
+// Serializa envios no mesmo contexto de execução, inclusive os imediatos.
+export async function comFilaDeEnvio<T>(escopo: EscopoOffline, tarefa: () => Promise<T>): Promise<T> {
+    const chave = JSON.stringify([escopo.usuarioId, escopo.auditoriaId, escopo.versaoId]);
+    const anterior = emExecucao.get(chave) ?? Promise.resolve();
+    const atual = anterior.catch(() => {}).then(tarefa);
+    const barreira = atual.then(() => {}, () => {});
+    emExecucao.set(chave, barreira);
+    try { return await atual; }
+    finally { if (emExecucao.get(chave) === barreira) emExecucao.delete(chave); }
+}
+
 export function sincronizarRespostas(
     escopo: EscopoOffline,
     aoConfirmar: (itemId: string, respostaId: string) => void
@@ -11,9 +22,7 @@ export function sincronizarRespostas(
     const chave = JSON.stringify([escopo.usuarioId, escopo.auditoriaId, escopo.versaoId]);
     const existente = emExecucao.get(chave);
     if (existente) return existente;
-    const tarefa = executar(escopo, aoConfirmar).finally(() => emExecucao.delete(chave));
-    emExecucao.set(chave, tarefa);
-    return tarefa;
+    return comFilaDeEnvio(escopo, () => executar(escopo, aoConfirmar));
 }
 
 async function executar(
