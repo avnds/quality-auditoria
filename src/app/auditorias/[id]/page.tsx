@@ -571,6 +571,7 @@ export default function ExecucaoAuditoriaPage() {
                     arquivo
                 );
 
+                formData.set("operacaoId", pendente.operacaoId);
                 const response = await fetch(
                     `/api/auditorias/${id}/evidencias`,
                     {
@@ -715,6 +716,7 @@ export default function ExecucaoAuditoriaPage() {
                     setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
                     return;
                 }
+                formData.set("operacaoId", pendente.operacaoId);
                 const response = await fetch(
                     `/api/auditorias/${id}/evidencias`,
                     {
