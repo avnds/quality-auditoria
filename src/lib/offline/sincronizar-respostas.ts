@@ -1,4 +1,5 @@
 import { lerRegistroOffline, type EscopoOffline } from "./registro-auditoria";
+import { confirmarEvidenciaSincronizada } from "./evidencias-pendentes";
 import { confirmarRespostaSincronizada } from "./respostas-pendentes";
 
 const emExecucao = new Map<string, Promise<void>>();
@@ -22,7 +23,7 @@ async function executar(
     if (!navigator.onLine) return;
     const url = "/api/auditorias/" + encodeURIComponent(escopo.auditoriaId);
     const registro = await lerRegistroOffline(escopo);
-    if (!registro || !Object.keys(registro.respostas).length) return;
+    if (!registro || (!Object.keys(registro.respostas).length && !registro.evidencias.length)) return;
     const verificacao = await fetch(url, { cache: "no-store" });
     if (!verificacao.ok) throw new Error("Não foi possível validar a sessão.");
     const dados = await verificacao.json();
@@ -52,5 +53,40 @@ async function executar(
         }
         await confirmarRespostaSincronizada(escopo, resposta);
         aoConfirmar(resposta.itemId, String(data.resposta.id));
+    }
+    const restante = await lerRegistroOffline(escopo);
+    if (!restante || Object.keys(restante.respostas).length || !restante.evidencias.length) return;
+    const consulta = await fetch(url, { cache: "no-store" });
+    const atualizado = await consulta.json();
+    if (!consulta.ok || !atualizado.success || atualizado.auditoria?.usuario_id !== escopo.usuarioId ||
+        atualizado.auditoria?.versao?.id !== escopo.versaoId || !atualizado.auditoria?.pode_responder ||
+        !["ABERTA", "EM_CORRECAO"].includes(atualizado.auditoria.versao.status)) {
+        throw new Error("Não foi possível validar as respostas das evidências.");
+    }
+    for (const evidencia of restante.evidencias) {
+        if (!navigator.onLine) return;
+        const atual = await lerRegistroOffline(escopo);
+        if (!atual?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
+        if (Object.keys(atual.respostas).length) return;
+        const itens = atualizado.auditoria.setores.flatMap(
+            (setor: { secoes: { itens: { id: string; resposta?: { id: string; resultado: string } }[] }[] }) =>
+                setor.secoes.flatMap(secao => secao.itens)
+        ) as { id: string; resposta?: { id: string; resultado: string } }[];
+        const resposta = itens.find(item => item.id === evidencia.itemId)?.resposta;
+        if (!resposta || !["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(resposta.resultado)) continue;
+        if (evidencia.tipo === "remover" || !evidencia.arquivo) continue;
+        const form = new FormData();
+        form.append("arquivo", evidencia.arquivo, evidencia.nomeArquivo || "evidencia.jpg");
+        form.append("operacaoId", evidencia.operacaoId);
+        if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
+        else if (evidencia.evidenciaId) form.append("evidenciaId", evidencia.evidenciaId);
+        else continue;
+        const retorno = await fetch(url + "/evidencias", {
+            method: evidencia.tipo === "adicionar" ? "POST" : "PUT",
+            body: form,
+        });
+        const data = await retorno.json();
+        if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
+        await confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId);
     }
 }
