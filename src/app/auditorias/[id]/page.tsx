@@ -317,6 +317,32 @@ export default function ExecucaoAuditoriaPage() {
             void sincronizarRespostas(escopo, (itemId, respostaId) => {
                 if (!ativo) return;
                 setRespostaIds(atual => ({ ...atual, [itemId]: respostaId }));
+            }).then(async () => {
+                if (!ativo) return;
+                const registro = await lerRegistroOffline(escopo);
+                if (Object.keys(registro?.respostas ?? {}).length || registro?.evidencias.length) return;
+                const retorno = await fetchOffline(`/api/auditorias/${id}`, { cache: "no-store" });
+                const dados = await retorno.json();
+                const remoto = dados.auditoria as Auditoria | undefined;
+                if (!ativo || !retorno.ok || !dados.success || !remoto ||
+                    remoto.usuario_id !== usuarioOffline || remoto.versao.id !== versaoOffline) return;
+                const itens = new Map(remoto.setores.flatMap(setor => setor.secoes.flatMap(secao =>
+                    secao.itens.map(item => [item.id, item] as const))));
+                setAuditoria(atual => atual && atual.versao.id === versaoOffline ? {
+                    ...atual,
+                    setores: atual.setores.map(setor => ({
+                        ...setor,
+                        secoes: setor.secoes.map(secao => ({
+                            ...secao,
+                            itens: secao.itens.map(item => {
+                                const resposta = itens.get(item.id)?.resposta;
+                                return resposta ? { ...item, resposta: item.resposta
+                                    ? { ...item.resposta, evidencias: resposta.evidencias }
+                                    : resposta } : item;
+                            }),
+                        })),
+                    })),
+                } : atual);
             }).catch(erro => console.warn("Sincronização pendente:", erro));
         };
         window.addEventListener("online", sincronizar);
