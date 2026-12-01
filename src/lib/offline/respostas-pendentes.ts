@@ -20,6 +20,9 @@ export async function registrarRespostaPendente(
     await atualizarRegistroOffline(escopo, (atual) => ({
         ...atual,
         respostas: { ...atual.respostas, [chaveResposta(resposta)]: resposta },
+        evidencias: resposta.resultado === "CONFORME" || resposta.resultado === "NAO_APLICAVEL"
+            ? atual.evidencias.filter(e => e.itemId !== resposta.itemId)
+            : atual.evidencias,
     }));
     return resposta;
 }
