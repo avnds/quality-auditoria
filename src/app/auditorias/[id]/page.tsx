@@ -296,6 +296,12 @@ export default function ExecucaoAuditoriaPage() {
         }
     }, [id]);
 
+    const [fotosLocais, setFotosLocais] = useState<{ operacaoId: string; itemId: string; tipo: string; url: string }[]>([]);
+    const urlsLocais = useRef(new Map<string, string>());
+    useEffect(() => () => {
+        for (const url of urlsLocais.current.values()) URL.revokeObjectURL(url);
+        urlsLocais.current.clear();
+    }, []);
     const [estadoOffline, setEstadoOffline] = useState({ online: true, respostas: 0, fotos: 0, disponivel: false });
     const usuarioOffline = auditoria?.usuario_id;
     const versaoOffline = auditoria?.versao.id;
@@ -330,6 +336,24 @@ export default function ExecucaoAuditoriaPage() {
         const atualizar = async () => {
             try {
                 const registro = await lerRegistroOffline({ usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline });
+                if (!ativo) return;
+                const fotos = (registro?.evidencias ?? []).flatMap(e => {
+                    if (!e.arquivo) return [];
+                    let url = urlsLocais.current.get(e.operacaoId);
+                    if (!url) {
+                        url = URL.createObjectURL(e.arquivo);
+                        urlsLocais.current.set(e.operacaoId, url);
+                    }
+                    return [{ operacaoId: e.operacaoId, itemId: e.itemId, tipo: e.tipo, url }];
+                });
+                const ids = new Set(fotos.map(f => f.operacaoId));
+                for (const [operacaoId, url] of urlsLocais.current) {
+                    if (!ids.has(operacaoId)) {
+                        URL.revokeObjectURL(url);
+                        urlsLocais.current.delete(operacaoId);
+                    }
+                }
+                setFotosLocais(fotos);
                 if (ativo) setEstadoOffline({
                     online: navigator.onLine,
                     respostas: Object.keys(registro?.respostas ?? {}).length,
@@ -1957,6 +1981,19 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                 : "Adicionar foto"}
                                                                                                         </button>
 
+                                                                                                        {fotosLocais.some(f => f.itemId === item.id) && (
+                                                                                                            <div className="mt-3 w-full">
+                                                                                                                <p className="mb-2 text-sm font-semibold text-amber-700">Fotos aguardando sincronização</p>
+                                                                                                                <div className="flex flex-wrap gap-3">
+                                                                                                                    {fotosLocais.filter(f => f.itemId === item.id).map(f => (
+                                                                                                                        <div key={f.operacaoId} className="rounded-lg border p-2">
+                                                                                                                            <img src={f.url} alt="Evidência salva no dispositivo" className="h-24 w-24 rounded object-cover" />
+                                                                                                                            <p className="text-xs">{f.tipo === "substituir" ? "Substituição pendente" : "Envio pendente"}</p>
+                                                                                                                        </div>
+                                                                                                                    ))}
+                                                                                                                </div>
+                                                                                                            </div>
+                                                                                                        )}
                                                                                                         {item.resposta?.evidencias.length ? (
                                                                                                             <div className="mt-3 w-full">
                                                                                                                 <p className="mb-2 text-sm font-semibold text-gray-700">
