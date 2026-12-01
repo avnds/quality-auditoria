@@ -604,6 +604,8 @@ export default function ExecucaoAuditoriaPage() {
     }
 
 
+    const fotosEmGravacao = useRef(0);
+
     async function adicionarEvidencia(
         itemId: string,
         origem?: "camera" | "arquivo"
@@ -648,6 +650,7 @@ export default function ExecucaoAuditoriaPage() {
                 return;
             }
 
+            fotosEmGravacao.current++;
             try {
                 setErroResposta((estadoAtual) => ({
                     ...estadoAtual,
@@ -752,6 +755,7 @@ export default function ExecucaoAuditoriaPage() {
                         ),
                     };
                 });
+                });
             } catch (error) {
                 console.error(
                     "Erro ao enviar evidência:",
@@ -765,6 +769,8 @@ export default function ExecucaoAuditoriaPage() {
                             ? error.message
                             : "Não foi possível enviar a foto.",
                 }));
+            } finally {
+                fotosEmGravacao.current--;
             }
         };
 
@@ -818,6 +824,7 @@ export default function ExecucaoAuditoriaPage() {
                 arquivo
             );
 
+            fotosEmGravacao.current++;
             try {
                 const pendente = await registrarEvidenciaPendente(escopo, {
                     itemId, tipo: "substituir", evidenciaId: evidencia.id, arquivo, nomeArquivo: arquivo.name,
@@ -943,6 +950,8 @@ export default function ExecucaoAuditoriaPage() {
                         ? error.message
                         : "Não foi possível substituir a foto."
                 );
+            } finally {
+                fotosEmGravacao.current--;
             }
         };
 
@@ -960,7 +969,7 @@ export default function ExecucaoAuditoriaPage() {
             return;
         }
 
-        if (!navigator.onLine || Object.values(salvando).some(Boolean) || Object.keys(timersObservacao.current).length) {
+        if (fotosEmGravacao.current > 0 || !navigator.onLine || Object.values(salvando).some(Boolean) || Object.keys(timersObservacao.current).length) {
             alert("Aguarde a conclusão dos salvamentos antes de enviar a auditoria.");
             return;
         }
@@ -993,7 +1002,7 @@ export default function ExecucaoAuditoriaPage() {
             const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
             const response = await comFilaDeEnvio(escopo, async () => {
                 const registro = await lerRegistroOffline(escopo);
-                if (!navigator.onLine || Object.keys(timersObservacao.current).length ||
+                if (fotosEmGravacao.current > 0 || !navigator.onLine || Object.keys(timersObservacao.current).length ||
                     Object.keys(registro?.respostas ?? {}).length || registro?.evidencias.length) {
                     throw new Error("Ainda existem salvamentos pendentes. Aguarde a sincronização.");
                 }
