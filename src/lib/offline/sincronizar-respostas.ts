@@ -25,7 +25,13 @@ const emExecucao = new Map<string, Promise<void>>();
 export async function comFilaDeEnvio<T>(escopo: EscopoOffline, tarefa: () => Promise<T>): Promise<T> {
     const chave = JSON.stringify([escopo.usuarioId, escopo.auditoriaId, escopo.versaoId]);
     const anterior = emExecucao.get(chave) ?? Promise.resolve();
-    const atual = anterior.catch(() => {}).then(tarefa);
+    const atual = anterior.catch(() => {}).then(async () => {
+        // Web Locks serializa também entre abas, quando disponível.
+        if (typeof navigator !== "undefined" && navigator.locks) {
+            return navigator.locks.request("quality:envio:" + chave, { mode: "exclusive" }, tarefa);
+        }
+        return tarefa();
+    });
     const barreira = atual.then(() => {}, () => {});
     emExecucao.set(chave, barreira);
     try { return await atual; }
