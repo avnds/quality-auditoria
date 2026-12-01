@@ -990,12 +990,15 @@ export default function ExecucaoAuditoriaPage() {
         try {
             setErro("");
 
-            const response = await fetch(
-                `/api/auditorias/${id}/enviar-validacao`,
-                {
-                    method: "POST",
+            const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
+            const response = await comFilaDeEnvio(escopo, async () => {
+                const registro = await lerRegistroOffline(escopo);
+                if (!navigator.onLine || Object.keys(timersObservacao.current).length ||
+                    Object.keys(registro?.respostas ?? {}).length || registro?.evidencias.length) {
+                    throw new Error("Ainda existem salvamentos pendentes. Aguarde a sincronização.");
                 }
-            );
+                return fetchOffline(`/api/auditorias/${id}/enviar-validacao`, { method: "POST" });
+            });
 
             const data = await response.json();
 
@@ -1006,6 +1009,7 @@ export default function ExecucaoAuditoriaPage() {
                 );
             }
 
+            sessionStorage.removeItem(`quality:offline:${id}`);
             setAuditoria((auditoriaAtual) => {
                 if (!auditoriaAtual) {
                     return auditoriaAtual;
@@ -1025,11 +1029,7 @@ export default function ExecucaoAuditoriaPage() {
                 error
             );
 
-            setErro(
-                error instanceof Error
-                    ? error.message
-                    : "Não foi possível enviar a auditoria para validação."
-            );
+            alert(error instanceof Error ? error.message : "Não foi possível enviar a auditoria para validação.");
         }
     }
 
