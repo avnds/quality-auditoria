@@ -28,6 +28,7 @@ export type RegistroOffline = {
     respostas: Record<string, RespostaOffline>;
     evidencias: EvidenciaOffline[];
     atualizadoEm: number;
+    snapshot?: unknown;
 };
 
 const BANCO = "quality-auditorias-offline";
@@ -113,4 +114,8 @@ export async function atualizarRegistroOffline(
     } finally {
         db.close();
     }
+}
+
+export async function guardarSnapshotOffline(escopo: EscopoOffline, snapshot: unknown): Promise<void> {
+    await atualizarRegistroOffline(escopo, atual => ({ ...atual, snapshot }));
 }
