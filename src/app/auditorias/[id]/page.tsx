@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
+import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada } from "@/lib/offline/evidencias-pendentes";
 import type { RespostaOffline } from "@/lib/offline/registro-auditoria";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -402,17 +403,9 @@ export default function ExecucaoAuditoriaPage() {
         itemId: string,
         origem?: "camera" | "arquivo"
     ) {
-        if (!podeEditarAuditoria()) return;
+        if (!podeEditarAuditoria() || !auditoria) return;
+        const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         const respostaId = respostaIds[itemId];
-
-        if (!respostaId) {
-            setErroResposta((estadoAtual) => ({
-                ...estadoAtual,
-                [itemId]:
-                    "Salve a resposta antes de adicionar uma foto.",
-            }));
-            return;
-        }
 
         const resultado = respostas[itemId];
 
@@ -456,6 +449,13 @@ export default function ExecucaoAuditoriaPage() {
                     [itemId]: "",
                 }));
 
+                const pendente = await registrarEvidenciaPendente(escopo, {
+                    itemId, tipo: "adicionar", arquivo, nomeArquivo: arquivo.name,
+                });
+                if (!navigator.onLine || !respostaId) {
+                    setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
+                    return;
+                }
                 const formData = new FormData();
 
                 formData.append(
@@ -485,6 +485,7 @@ export default function ExecucaoAuditoriaPage() {
                     );
                 }
 
+                await confirmarEvidenciaSincronizada(escopo, pendente.operacaoId);
                 const evidenciaSalva: Evidencia = {
                     id: String(data.evidencia.id),
                     ordem: Number(data.evidencia.ordem),
@@ -561,7 +562,8 @@ export default function ExecucaoAuditoriaPage() {
         itemId: string,
         origem?: "camera" | "arquivo"
     ) => {
-        if (!podeEditarAuditoria()) return;
+        if (!podeEditarAuditoria() || !auditoria) return;
+        const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         if (!origem && dispositivoMovel()) {
             setEscolhaEvidencia({ tipo: "substituir", itemId, evidencia });
             return;
@@ -603,6 +605,13 @@ export default function ExecucaoAuditoriaPage() {
             );
 
             try {
+                const pendente = await registrarEvidenciaPendente(escopo, {
+                    itemId, tipo: "substituir", evidenciaId: evidencia.id, arquivo, nomeArquivo: arquivo.name,
+                });
+                if (!navigator.onLine) {
+                    setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
+                    return;
+                }
                 const response = await fetch(
                     `/api/auditorias/${id}/evidencias`,
                     {
@@ -620,6 +629,7 @@ export default function ExecucaoAuditoriaPage() {
                     );
                 }
 
+                await confirmarEvidenciaSincronizada(escopo, pendente.operacaoId);
                 const evidenciaAtualizada: Evidencia = {
                     id: String(data.evidencia.id),
                     ordem: Number(
