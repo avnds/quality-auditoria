@@ -2,6 +2,23 @@ import { lerRegistroOffline, type EscopoOffline } from "./registro-auditoria";
 import { confirmarEvidenciaSincronizada } from "./evidencias-pendentes";
 import { confirmarRespostaSincronizada } from "./respostas-pendentes";
 
+// Compatível com navegadores que não implementam AbortSignal.timeout.
+export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promise<Response> {
+    const controlador = new AbortController();
+    const limite = opcoes.body instanceof FormData ? 90000 : 15000;
+    const timer = setTimeout(() => controlador.abort(), limite);
+    try {
+        const resposta = await fetch(url, { ...opcoes, signal: controlador.signal });
+        // Consome o corpo dentro do prazo, não apenas os cabeçalhos.
+        const corpo = await resposta.arrayBuffer();
+        return new Response(corpo.byteLength ? corpo : null, {
+            status: resposta.status, statusText: resposta.statusText, headers: resposta.headers,
+        });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 const emExecucao = new Map<string, Promise<void>>();
 
 // Serializa envios no mesmo contexto de execução, inclusive os imediatos.
@@ -33,7 +50,7 @@ async function executar(
     const url = "/api/auditorias/" + encodeURIComponent(escopo.auditoriaId);
     const registro = await lerRegistroOffline(escopo);
     if (!registro || (!Object.keys(registro.respostas).length && !registro.evidencias.length)) return;
-    const verificacao = await fetch(url, { cache: "no-store" });
+    const verificacao = await fetchOffline(url, { cache: "no-store" });
     if (!verificacao.ok) throw new Error("Não foi possível validar a sessão.");
     const dados = await verificacao.json();
     const auditoria = dados.auditoria;
@@ -46,7 +63,7 @@ async function executar(
         if (!navigator.onLine) return;
         const atual = await lerRegistroOffline(escopo);
         if (!Object.values(atual?.respostas ?? {}).some(r => r.revisao === resposta.revisao)) continue;
-        const retorno = await fetch(url + "/respostas", {
+        const retorno = await fetchOffline(url + "/respostas", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -65,7 +82,7 @@ async function executar(
     }
     const restante = await lerRegistroOffline(escopo);
     if (!restante || Object.keys(restante.respostas).length || !restante.evidencias.length) return;
-    const consulta = await fetch(url, { cache: "no-store" });
+    const consulta = await fetchOffline(url, { cache: "no-store" });
     const atualizado = await consulta.json();
     if (!consulta.ok || !atualizado.success || atualizado.auditoria?.usuario_id !== escopo.usuarioId ||
         atualizado.auditoria?.versao?.id !== escopo.versaoId || !atualizado.auditoria?.pode_responder ||
@@ -90,7 +107,7 @@ async function executar(
         if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
         else if (evidencia.evidenciaId) form.append("evidenciaId", evidencia.evidenciaId);
         else continue;
-        const retorno = await fetch(url + "/evidencias", {
+        const retorno = await fetchOffline(url + "/evidencias", {
             method: evidencia.tipo === "adicionar" ? "POST" : "PUT",
             body: form,
         });
