@@ -329,6 +329,7 @@ export default function ExecucaoAuditoriaPage() {
         for (const url of urlsLocais.current.values()) URL.revokeObjectURL(url);
         urlsLocais.current.clear();
     }, []);
+    const [cacheOffline, setCacheOffline] = useState<"preparando" | "confirmado" | "indisponivel">("preparando");
     const [estadoOffline, setEstadoOffline] = useState({ online: true, respostas: 0, fotos: 0, disponivel: false });
     const usuarioOffline = auditoria?.usuario_id;
     const versaoOffline = auditoria?.versao.id;
@@ -446,8 +447,18 @@ export default function ExecucaoAuditoriaPage() {
     }, [id, usuarioOffline, versaoOffline, permiteOffline]);
 
     useEffect(() => {
-        if (!permiteOffline || carregando || !("serviceWorker" in navigator) || !window.isSecureContext) return;
+        if (!permiteOffline || carregando) return;
+        if (!("serviceWorker" in navigator) || !window.isSecureContext) {
+            setCacheOffline("indisponivel");
+            return;
+        }
         let ativo = true;
+        const receber = (evento: MessageEvent) => {
+            if (!ativo || evento.data?.tipo !== "PAGINA_OFFLINE_PREPARADA" ||
+                evento.data.url !== window.location.href) return;
+            setCacheOffline(evento.data.confirmado ? "confirmado" : "indisponivel");
+        };
+        navigator.serviceWorker.addEventListener("message", receber);
         async function preparar() {
             try {
                 const registro = await navigator.serviceWorker.register("/auditoria-sw.js", { scope: "/", updateViaCache: "none" });
@@ -466,6 +477,7 @@ export default function ExecucaoAuditoriaPage() {
                     pronto.active?.postMessage({ tipo: "PREPARAR_PAGINA" });
                 }
             } catch (erro) {
+                if (ativo) setCacheOffline("indisponivel");
                 console.warn("Não foi possível preparar o cache offline:", erro);
             }
         }
@@ -473,6 +485,7 @@ export default function ExecucaoAuditoriaPage() {
         window.addEventListener("online", preparar);
         return () => {
             ativo = false;
+            navigator.serviceWorker.removeEventListener("message", receber);
             window.removeEventListener("online", preparar);
         };
     }, [permiteOffline, carregando, id]);
@@ -1540,6 +1553,7 @@ export default function ExecucaoAuditoriaPage() {
                     <section className="mb-4 rounded-xl border border-gray-300 bg-white p-4 text-gray-800 shadow-sm" aria-live="polite">
                         <h2 className="font-semibold text-[#22365b]">Sincronização da auditoria</h2>
                         <p className="text-sm">{estadoOffline.online ? "Rede conectada" : "Sem conexão"}</p>
+                        <p className="text-sm">{cacheOffline === "confirmado" ? "Página armazenada no cache." : cacheOffline === "indisponivel" ? "Cache indisponível. Evite recarregar sem conexão." : "Cache ainda não confirmado. Evite recarregar sem conexão."}</p>
                         <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
                             <p>Respostas pendentes: <strong>{estadoOffline.respostas}</strong></p>
                             <p>Fotos pendentes: <strong>{estadoOffline.fotos}</strong></p>
