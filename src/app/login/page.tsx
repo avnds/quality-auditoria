@@ -1,5 +1,7 @@
 "use client";
 
+import { bloquearAcessoOffline } from "@/lib/offline/bloquear-acesso";
+
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 export default function LoginPage() {
@@ -39,6 +41,7 @@ export default function LoginPage() {
                 return;
             }
 
+            await bloquearAcessoOffline();
             router.push("/");
             router.refresh();
         } catch {
