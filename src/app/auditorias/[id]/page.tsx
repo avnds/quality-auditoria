@@ -6,7 +6,7 @@ import { sincronizarRespostas } from "@/lib/offline/sincronizar-respostas";
 import { listarRespostasPendentes } from "@/lib/offline/respostas-pendentes";
 import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
 import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada } from "@/lib/offline/evidencias-pendentes";
-import type { RespostaOffline } from "@/lib/offline/registro-auditoria";
+import { lerRegistroOffline, type RespostaOffline } from "@/lib/offline/registro-auditoria";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -293,6 +293,7 @@ export default function ExecucaoAuditoriaPage() {
         }
     }, [id]);
 
+    const [estadoOffline, setEstadoOffline] = useState({ online: true, respostas: 0, fotos: 0, disponivel: false });
     const usuarioOffline = auditoria?.usuario_id;
     const versaoOffline = auditoria?.versao.id;
     const permiteOffline = auditoria?.pode_responder === true &&
@@ -319,6 +320,34 @@ export default function ExecucaoAuditoriaPage() {
             window.clearInterval(intervalo);
         };
     }, [id, usuarioOffline, versaoOffline, permiteOffline, carregando]);
+
+    useEffect(() => {
+        if (!usuarioOffline || !versaoOffline || !permiteOffline) return;
+        let ativo = true;
+        const atualizar = async () => {
+            try {
+                const registro = await lerRegistroOffline({ usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline });
+                if (ativo) setEstadoOffline({
+                    online: navigator.onLine,
+                    respostas: Object.keys(registro?.respostas ?? {}).length,
+                    fotos: registro?.evidencias.length ?? 0,
+                    disponivel: true,
+                });
+            } catch {
+                if (ativo) setEstadoOffline(atual => ({ ...atual, online: navigator.onLine, disponivel: false }));
+            }
+        };
+        const intervalo = window.setInterval(atualizar, 2000);
+        window.addEventListener("online", atualizar);
+        window.addEventListener("offline", atualizar);
+        void atualizar();
+        return () => {
+            ativo = false;
+            window.clearInterval(intervalo);
+            window.removeEventListener("online", atualizar);
+            window.removeEventListener("offline", atualizar);
+        };
+    }, [id, usuarioOffline, versaoOffline, permiteOffline]);
 
     async function salvarResposta(
         auditoriaSetorId: string,
@@ -778,6 +807,20 @@ export default function ExecucaoAuditoriaPage() {
             return;
         }
 
+        if (!navigator.onLine || Object.values(salvando).some(Boolean) || Object.keys(timersObservacao.current).length) {
+            alert("Aguarde a conclusão dos salvamentos antes de enviar a auditoria.");
+            return;
+        }
+        try {
+            const registro = await lerRegistroOffline({ usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id });
+            if (registro && (Object.keys(registro.respostas).length || registro.evidencias.length)) {
+                alert("Aguarde a sincronização das respostas e fotos pendentes.");
+                return;
+            }
+        } catch {
+            alert("Não foi possível verificar as pendências locais.");
+            return;
+        }
         const estaEmCorrecao =
             auditoria.versao.status === "EM_CORRECAO";
 
@@ -1120,6 +1163,7 @@ export default function ExecucaoAuditoriaPage() {
          */
         timersObservacao.current[itemId] =
             setTimeout(() => {
+                delete timersObservacao.current[itemId];
                 salvarResposta(
                     auditoriaSetorId,
                     itemId,
@@ -1328,6 +1372,21 @@ export default function ExecucaoAuditoriaPage() {
                     </p>
                 </div>
 
+                {permiteOffline && (
+                    <section className="mb-4 rounded-xl border border-gray-300 bg-white p-4 text-gray-800 shadow-sm" aria-live="polite">
+                        <h2 className="font-semibold text-[#22365b]">Sincronização da auditoria</h2>
+                        <p className="text-sm">{estadoOffline.online ? "Rede conectada" : "Sem conexão"}</p>
+                        <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
+                            <p>Respostas pendentes: <strong>{estadoOffline.respostas}</strong></p>
+                            <p>Fotos pendentes: <strong>{estadoOffline.fotos}</strong></p>
+                        </div>
+                        <p className="mt-2 text-sm text-gray-600">
+                            {!estadoOffline.disponivel ? "Armazenamento local ainda não disponível." :
+                                estadoOffline.respostas + estadoOffline.fotos > 0 ? "Pendências locais aguardando sincronização." :
+                                "Nenhuma pendência registrada."}
+                        </p>
+                    </section>
+                )}
                 {/* DADOS DA AUDITORIA */}
                 <section className="mb-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div className="mb-5">
