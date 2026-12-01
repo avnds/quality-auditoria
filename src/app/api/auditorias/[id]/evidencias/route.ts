@@ -292,6 +292,11 @@ export async function POST(
         ).trim();
 
         const arquivo = formData.get("arquivo");
+        const operacaoId = String(formData.get("operacaoId") ?? "").trim();
+        if (operacaoId && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operacaoId)) {
+            return NextResponse.json({ success: false, message: "Operação inválida." }, { status: 400 });
+        }
+        const evidenciaId = operacaoId || crypto.randomUUID();
 
         if (!respostaId) {
             return NextResponse.json(
@@ -524,6 +529,15 @@ export async function POST(
             );
         }
 
+        if (operacaoId) {
+            const existente = await db.execute({
+                sql: "SELECT id, ordem FROM evidencias WHERE id = ? AND resposta_id = ?",
+                args: [evidenciaId, respostaId],
+            });
+            if (existente.rows.length) {
+                return NextResponse.json({ success: true, evidencia: { id: evidenciaId, respostaId, ordem: Number(existente.rows[0].ordem) } });
+            }
+        }
         const evidenciasResult =
             await db.execute({
                 sql: `
@@ -552,7 +566,6 @@ export async function POST(
         const ordem = totalEvidencias + 1;
 
         if (process.env.QUALITY_RUNTIME === "desktop") {
-            const evidenciaId = crypto.randomUUID();
             const uri = await salvarEvidenciaLocal(evidenciaId, arquivo);
             try {
                 const insercaoLocal = await db.execute({
@@ -607,8 +620,6 @@ export async function POST(
             url: blob.url,
         };
 
-        const evidenciaId =
-            crypto.randomUUID();
 
         const insercaoEvidencia = await db.execute({
             sql: `
