@@ -296,6 +296,7 @@ export default function ExecucaoAuditoriaPage() {
         }
     }, [id]);
 
+    const [fotoLocalAberta, setFotoLocalAberta] = useState<string | null>(null);
     const [fotosLocais, setFotosLocais] = useState<{ operacaoId: string; itemId: string; tipo: string; url: string }[]>([]);
     const urlsLocais = useRef(new Map<string, string>());
     useEffect(() => () => {
@@ -354,6 +355,7 @@ export default function ExecucaoAuditoriaPage() {
                     }
                 }
                 setFotosLocais(fotos);
+                setFotoLocalAberta(atual => atual && ids.has(atual) ? atual : null);
                 if (ativo) setEstadoOffline({
                     online: navigator.onLine,
                     respostas: Object.keys(registro?.respostas ?? {}).length,
@@ -1987,7 +1989,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                 <div className="flex flex-wrap gap-3">
                                                                                                                     {fotosLocais.filter(f => f.itemId === item.id).map(f => (
                                                                                                                         <div key={f.operacaoId} className="rounded-lg border p-2">
-                                                                                                                            <img src={f.url} alt="Evidência salva no dispositivo" className="h-24 w-24 rounded object-cover" />
+                                                                                                                            <button type="button" onClick={() => setFotoLocalAberta(f.operacaoId)} aria-label="Ampliar foto pendente"><img src={f.url} alt="Evidência salva no dispositivo" className="h-24 w-24 rounded object-cover" /></button>
                                                                                                                             <p className="text-xs">{f.tipo === "substituir" ? "Substituição pendente" : "Envio pendente"}</p>
                                                                                                                         </div>
                                                                                                                     ))}
@@ -2187,6 +2189,18 @@ export default function ExecucaoAuditoriaPage() {
                                 Cancelar
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {fotoLocalAberta && fotosLocais.some(f => f.operacaoId === fotoLocalAberta) && (
+                <div role="dialog" aria-modal="true" aria-label="Fotografia pendente" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setFotoLocalAberta(null)}>
+                    <div className="max-h-[95vh] max-w-5xl rounded-xl bg-white p-4" onClick={e => e.stopPropagation()}>
+                        <div className="mb-3 flex items-center justify-between gap-4">
+                            <p className="font-semibold text-gray-800">Foto aguardando sincronização</p>
+                            <button type="button" className="min-h-[44px] min-w-[44px] rounded border text-gray-800" onClick={() => setFotoLocalAberta(null)} aria-label="Fechar fotografia">×</button>
+                        </div>
+                        <img src={fotosLocais.find(f => f.operacaoId === fotoLocalAberta)?.url} alt="Evidência local ampliada" className="max-h-[75vh] max-w-full object-contain" />
                     </div>
                 </div>
             )}
