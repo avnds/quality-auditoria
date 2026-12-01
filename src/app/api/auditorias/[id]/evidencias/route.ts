@@ -740,6 +740,10 @@ export async function PUT(
         ).trim();
 
         const arquivo = formData.get("arquivo");
+        const operacaoId = String(formData.get("operacaoId") ?? "").trim();
+        if (operacaoId && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operacaoId)) {
+            return NextResponse.json({ success: false, message: "Operação inválida." }, { status: 400 });
+        }
 
         if (!evidenciaId) {
             return NextResponse.json(
@@ -979,6 +983,41 @@ export async function PUT(
         }
 
 
+        if (operacaoId) {
+            const anterior = await db.execute({
+                sql: "SELECT evidencia_id, auditoria_versao_id, usuario_id, tipo FROM evidencias_operacoes WHERE operacao_id = ?",
+                args: [operacaoId],
+            });
+            if (anterior.rows.length) {
+                const op = anterior.rows[0];
+                if (op.evidencia_id !== evidenciaId || op.auditoria_versao_id !== auditoria.auditoria_versao_id || op.usuario_id !== usuario.id || op.tipo !== "substituir") {
+                    return NextResponse.json({ success: false, message: "Identificador de operação em conflito." }, { status: 409 });
+                }
+                return NextResponse.json({ success: true, evidencia: { id: evidenciaId, respostaId: String(evidencia.resposta_id), ordem: Number(evidencia.ordem) } });
+            }
+        }
+
+        async function confirmarTroca(comando: { sql: string; args: string[] }) {
+            if (!operacaoId) return db.execute(comando);
+            const tx = await db.transaction("write");
+            try {
+                const resultado = await tx.execute(comando);
+                if (resultado.rowsAffected === 1) {
+                    await tx.execute({
+                        sql: "INSERT INTO evidencias_operacoes (operacao_id, evidencia_id, auditoria_versao_id, usuario_id, tipo) VALUES (?, ?, ?, ?, 'substituir')",
+                        args: [operacaoId, evidenciaId, String(auditoria.auditoria_versao_id), usuario.id],
+                    });
+                }
+                await tx.commit();
+                return resultado;
+            } catch (erro) {
+                await tx.rollback().catch(() => {});
+                throw erro;
+            } finally {
+                tx.close();
+            }
+        }
+
         if (process.env.QUALITY_RUNTIME === "desktop") {
             // Publica a nova imagem em outro arquivo; a original só é removida
             // depois da confirmação da troca no banco.
@@ -986,7 +1025,7 @@ export async function PUT(
             const uri = await salvarEvidenciaLocal(novoArquivoId, arquivo);
             let substituicaoLocal;
             try {
-                substituicaoLocal = await db.execute({
+                substituicaoLocal = await confirmarTroca({
                     sql: `UPDATE evidencias
                           SET arquivo_uri = ?, capturada_em = CURRENT_TIMESTAMP
                           WHERE id = ?
@@ -1046,7 +1085,7 @@ export async function PUT(
             url: blob.url,
         };
 
-        const substituicao = await db.execute({
+        const substituicao = await confirmarTroca({
             sql: `
                 UPDATE evidencias
                 SET arquivo_uri = ?, capturada_em = CURRENT_TIMESTAMP
