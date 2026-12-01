@@ -189,6 +189,7 @@ export default function ExecucaoAuditoriaPage() {
                     if (!chave) throw erroRede;
                     const escopo = JSON.parse(chave) as { usuarioId: string; auditoriaId: string; versaoId: string };
                     if (escopo.auditoriaId !== id) throw erroRede;
+                    if (localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId) throw erroRede;
                     const registro = await lerRegistroOffline(escopo);
                     const local = registro?.snapshot as Auditoria | undefined;
                     if (!local || local.id !== id || local.usuario_id !== escopo.usuarioId ||
@@ -274,6 +275,7 @@ export default function ExecucaoAuditoriaPage() {
                         if (!recuperadaLocalmente) await guardarSnapshotOffline({
                             usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id,
                         }, auditoriaCarregada);
+                        if (!recuperadaLocalmente) localStorage.setItem("quality:offline:usuario", auditoriaCarregada.usuario_id);
                         if (!recuperadaLocalmente) sessionStorage.setItem(`quality:offline:${id}`, JSON.stringify({ usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id }));
                         const pendentes = await listarRespostasPendentes({
                             usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id,
@@ -308,6 +310,17 @@ export default function ExecucaoAuditoriaPage() {
             carregarAuditoria();
         }
     }, [id]);
+
+    useEffect(() => {
+        const bloquear = (evento: StorageEvent) => {
+            if (evento.key !== "quality:offline:bloqueio" && evento.key !== "quality:offline:usuario" && evento.key !== null) return;
+            if (evento.key === "quality:offline:usuario" && evento.newValue === auditoria?.usuario_id) return;
+            sessionStorage.removeItem(`quality:offline:${id}`);
+            window.location.replace("/login");
+        };
+        window.addEventListener("storage", bloquear);
+        return () => window.removeEventListener("storage", bloquear);
+    }, [id, auditoria?.usuario_id]);
 
     const [fotoLocalAberta, setFotoLocalAberta] = useState<string | null>(null);
     const [fotosLocais, setFotosLocais] = useState<{ operacaoId: string; itemId: string; tipo: string; url: string }[]>([]);
