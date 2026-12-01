@@ -2,6 +2,8 @@
 "use client";
 
 import Link from "next/link";
+import { sincronizarRespostas } from "@/lib/offline/sincronizar-respostas";
+import { listarRespostasPendentes } from "@/lib/offline/respostas-pendentes";
 import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
 import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada } from "@/lib/offline/evidencias-pendentes";
 import type { RespostaOffline } from "@/lib/offline/registro-auditoria";
@@ -255,6 +257,19 @@ export default function ExecucaoAuditoriaPage() {
                     }
                 );
 
+                if (auditoriaCarregada.pode_responder && ["ABERTA", "EM_CORRECAO"].includes(auditoriaCarregada.versao.status)) {
+                    try {
+                        const pendentes = await listarRespostasPendentes({
+                            usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id,
+                        });
+                        for (const resposta of pendentes) {
+                            respostasSalvas[resposta.itemId] = resposta.resultado;
+                            observacoesSalvas[resposta.itemId] = resposta.observacao;
+                        }
+                    } catch (erroLocal) {
+                        console.warn("Não foi possível recuperar respostas locais:", erroLocal);
+                    }
+                }
                 setRespostas(respostasSalvas);
                 setObservacoes(
                     observacoesSalvas
@@ -277,6 +292,33 @@ export default function ExecucaoAuditoriaPage() {
             carregarAuditoria();
         }
     }, [id]);
+
+    const usuarioOffline = auditoria?.usuario_id;
+    const versaoOffline = auditoria?.versao.id;
+    const permiteOffline = auditoria?.pode_responder === true &&
+        ["ABERTA", "EM_CORRECAO"].includes(auditoria.versao.status);
+    useEffect(() => {
+        if (!usuarioOffline || !versaoOffline || !permiteOffline || carregando) return;
+        let ativo = true;
+        const escopo = { usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline };
+        const sincronizar = () => {
+            if (!ativo || !navigator.onLine || document.visibilityState === "hidden") return;
+            void sincronizarRespostas(escopo, (itemId, respostaId) => {
+                if (!ativo) return;
+                setRespostaIds(atual => ({ ...atual, [itemId]: respostaId }));
+            }).catch(erro => console.warn("Sincronização pendente:", erro));
+        };
+        window.addEventListener("online", sincronizar);
+        document.addEventListener("visibilitychange", sincronizar);
+        const intervalo = window.setInterval(sincronizar, 15000);
+        sincronizar();
+        return () => {
+            ativo = false;
+            window.removeEventListener("online", sincronizar);
+            document.removeEventListener("visibilitychange", sincronizar);
+            window.clearInterval(intervalo);
+        };
+    }, [id, usuarioOffline, versaoOffline, permiteOffline, carregando]);
 
     async function salvarResposta(
         auditoriaSetorId: string,
