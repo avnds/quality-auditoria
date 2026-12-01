@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { sincronizarRespostas } from "@/lib/offline/sincronizar-respostas";
+import { sincronizarRespostas, comFilaDeEnvio } from "@/lib/offline/sincronizar-respostas";
 import { listarRespostasPendentes } from "@/lib/offline/respostas-pendentes";
 import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
 import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada } from "@/lib/offline/evidencias-pendentes";
@@ -401,6 +401,7 @@ export default function ExecucaoAuditoriaPage() {
         }));
 
         try {
+            await comFilaDeEnvio(escopo, async () => {
             try {
                 pendente = await registrarRespostaPendente(escopo, { auditoriaSetorId, itemId, resultado, observacao });
             } catch (erroLocal) {
@@ -480,6 +481,7 @@ export default function ExecucaoAuditoriaPage() {
                 };
             });
 
+            });
         } catch (error) {
             console.error(
                 "Erro ao salvar resposta:",
@@ -547,6 +549,7 @@ export default function ExecucaoAuditoriaPage() {
             }
 
             try {
+                await comFilaDeEnvio(escopo, async () => {
                 setErroResposta((estadoAtual) => ({
                     ...estadoAtual,
                     [itemId]: "",
@@ -642,6 +645,7 @@ export default function ExecucaoAuditoriaPage() {
                         ),
                     };
                 });
+                });
             } catch (error) {
                 console.error(
                     "Erro ao enviar evidência:",
@@ -709,6 +713,7 @@ export default function ExecucaoAuditoriaPage() {
             );
 
             try {
+                await comFilaDeEnvio(escopo, async () => {
                 const pendente = await registrarEvidenciaPendente(escopo, {
                     itemId, tipo: "substituir", evidenciaId: evidencia.id, arquivo, nomeArquivo: arquivo.name,
                 });
@@ -813,6 +818,7 @@ export default function ExecucaoAuditoriaPage() {
                             ? evidenciaAtualizada
                             : aberta
                 );
+                });
             } catch (error) {
                 console.error(
                     "Erro ao substituir evidência:",
