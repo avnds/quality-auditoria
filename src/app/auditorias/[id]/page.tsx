@@ -676,6 +676,11 @@ export default function ExecucaoAuditoriaPage() {
                 await comFilaDeEnvio(escopo, async () => {
                 const atual = await lerRegistroOffline(escopo);
                 if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId)) return;
+                // Respostas pendentes têm prioridade sobre qualquer envio de foto.
+                if (Object.keys(atual.respostas).length) {
+                    setErroResposta(estado => ({ ...estado, [itemId]: "Foto salva no dispositivo. Aguardando sincronização da resposta." }));
+                    return;
+                }
                 formData.set("operacaoId", pendente.operacaoId);
                 const response = await fetchOffline(
                     `/api/auditorias/${id}/evidencias`,
@@ -824,6 +829,11 @@ export default function ExecucaoAuditoriaPage() {
                 await comFilaDeEnvio(escopo, async () => {
                 const atual = await lerRegistroOffline(escopo);
                 if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId)) return;
+                // Respostas pendentes têm prioridade sobre qualquer envio de foto.
+                if (Object.keys(atual.respostas).length) {
+                    setErroResposta(estado => ({ ...estado, [itemId]: "Foto salva no dispositivo. Aguardando sincronização da resposta." }));
+                    return;
+                }
                 formData.set("operacaoId", pendente.operacaoId);
                 const response = await fetchOffline(
                     `/api/auditorias/${id}/evidencias`,
