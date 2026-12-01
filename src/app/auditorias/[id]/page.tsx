@@ -312,9 +312,18 @@ export default function ExecucaoAuditoriaPage() {
         if (!usuarioOffline || !versaoOffline || !permiteOffline || carregando) return;
         let ativo = true;
         const escopo = { usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline };
-        const sincronizar = () => {
-            if (!ativo || !navigator.onLine || document.visibilityState === "hidden") return;
-            void sincronizarRespostas(escopo, (itemId, respostaId) => {
+        let sincronizando = false;
+        let precisaAtualizar = false;
+        const sincronizar = async () => {
+            if (!ativo || sincronizando || !navigator.onLine || document.visibilityState === "hidden") return;
+            sincronizando = true;
+            try {
+                const antes = await lerRegistroOffline(escopo);
+                if (!ativo) return;
+                const temPendencias = !!(Object.keys(antes?.respostas ?? {}).length || antes?.evidencias.length);
+                if (!temPendencias && !precisaAtualizar) return;
+                precisaAtualizar = true;
+            await sincronizarRespostas(escopo, (itemId, respostaId) => {
                 if (!ativo) return;
                 setRespostaIds(atual => ({ ...atual, [itemId]: respostaId }));
             }).then(async () => {
@@ -343,7 +352,13 @@ export default function ExecucaoAuditoriaPage() {
                         })),
                     })),
                 } : atual);
-            }).catch(erro => console.warn("Sincronização pendente:", erro));
+                precisaAtualizar = false;
+            });
+            } catch (erro) {
+                console.warn("Sincronização pendente:", erro);
+            } finally {
+                sincronizando = false;
+            }
         };
         window.addEventListener("online", sincronizar);
         document.addEventListener("visibilitychange", sincronizar);
