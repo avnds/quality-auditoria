@@ -1197,6 +1197,10 @@ export default function ExecucaoAuditoriaPage() {
         resultado: Resultado
     ) {
         if (!podeEditarAuditoria()) return;
+        if (timersObservacao.current[itemId]) {
+            clearTimeout(timersObservacao.current[itemId]);
+            delete timersObservacao.current[itemId];
+        }
         setErroResposta((estadoAtual) => ({
             ...estadoAtual,
             [itemId]: "",
@@ -1289,6 +1293,7 @@ export default function ExecucaoAuditoriaPage() {
             clearTimeout(
                 timersObservacao.current[itemId]
             );
+            delete timersObservacao.current[itemId];
         }
 
         const resultadoAtual =
@@ -1348,12 +1353,9 @@ export default function ExecucaoAuditoriaPage() {
             return;
         }
 
-        if (timersObservacao.current[itemId]) {
-            clearTimeout(
-                timersObservacao.current[itemId]
-            );
-            delete timersObservacao.current[itemId];
-        }
+        if (!timersObservacao.current[itemId]) return;
+        clearTimeout(timersObservacao.current[itemId]);
+        delete timersObservacao.current[itemId];
 
         await salvarResposta(
             auditoriaSetorId,
