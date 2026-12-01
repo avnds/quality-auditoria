@@ -1,5 +1,5 @@
 /* Cache exclusivo de recursos estáticos da aplicação. */
-const CACHE = "quality-auditoria-static-v2";
+const CACHE = "quality-auditoria-static-v3";
 const PREFIXO = "quality-auditoria-static-";
 
 self.addEventListener("install", event => {
@@ -50,37 +50,14 @@ self.addEventListener("message", event => {
     })());
 });
 
-/* Recuperação de navegação: somente documentos explicitamente preparados. */
-const PAGINAS = CACHE + "-paginas";
-function paginaAuditoria(url) {
-    return url.origin === self.location.origin &&
-        /^\/auditorias\/[0-9a-f-]{36}\/?$/i.test(url.pathname) && !url.search;
-}
+/* Não armazenar HTML autenticado: pode conter dados de sessão.
+ * A execução aberta continua usando IndexedDB e recursos estáticos.
+ */
 self.addEventListener("message", event => {
     if (event.data?.tipo !== "PREPARAR_PAGINA" || !event.source?.url) return;
-    const url = new URL(event.source.url);
-    if (!paginaAuditoria(url)) return;
-    event.waitUntil((async () => {
-        const resposta = await fetch(url.href, { credentials: "same-origin", cache: "no-store" });
-        if (!resposta.ok || resposta.redirected || !resposta.headers.get("content-type")?.includes("text/html")) return;
-        const cache = await caches.open(PAGINAS);
-        await cache.put(url.href, resposta);
-        const confirmado = !!(await cache.match(url.href));
-        event.source?.postMessage({ tipo: "PAGINA_OFFLINE_PREPARADA", url: url.href, confirmado });
-    })().catch(() => {
-        event.source?.postMessage({ tipo: "PAGINA_OFFLINE_PREPARADA", url: url.href, confirmado: false });
-    }));
-});
-self.addEventListener("fetch", event => {
-    if (event.request.mode !== "navigate" || event.request.method !== "GET" ||
-        !paginaAuditoria(new URL(event.request.url))) return;
-    event.respondWith((async () => {
-        try { return await fetch(event.request); }
-        catch (erro) {
-            const cache = await caches.open(PAGINAS);
-            const salvo = await cache.match(event.request.url);
-            if (salvo) return salvo;
-            throw erro;
-        }
-    })());
+    event.source.postMessage({
+        tipo: "PAGINA_OFFLINE_PREPARADA",
+        url: event.source.url,
+        confirmado: false,
+    });
 });
