@@ -449,6 +449,9 @@ export default function ExecucaoAuditoriaPage() {
                     return url.origin === location.origin && url.pathname.startsWith("/_next/static/");
                 });
                 pronto.active?.postMessage({ tipo: "PREPARAR_RECURSOS", urls });
+                if (navigator.onLine && sessionStorage.getItem(`quality:offline:${id}`)) {
+                    pronto.active?.postMessage({ tipo: "PREPARAR_PAGINA" });
+                }
             } catch (erro) {
                 console.warn("Não foi possível preparar o cache offline:", erro);
             }
