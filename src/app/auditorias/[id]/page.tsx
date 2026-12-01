@@ -645,7 +645,6 @@ export default function ExecucaoAuditoriaPage() {
                         ),
                     };
                 });
-                });
             } catch (error) {
                 console.error(
                     "Erro ao enviar evidência:",
