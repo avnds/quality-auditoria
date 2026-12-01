@@ -2,6 +2,8 @@
 "use client";
 
 import Link from "next/link";
+import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
+import type { RespostaOffline } from "@/lib/offline/registro-auditoria";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -281,7 +283,9 @@ export default function ExecucaoAuditoriaPage() {
         resultado: Resultado,
         observacao: string
     ) {
-        if (!podeEditarAuditoria()) return;
+        if (!podeEditarAuditoria() || !auditoria) return;
+        const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
+        let pendente: RespostaOffline | undefined;
         setSalvando((estadoAtual) => ({
             ...estadoAtual,
             [itemId]: true,
@@ -293,6 +297,16 @@ export default function ExecucaoAuditoriaPage() {
         }));
 
         try {
+            try {
+                pendente = await registrarRespostaPendente(escopo, { auditoriaSetorId, itemId, resultado, observacao });
+            } catch (erroLocal) {
+                console.warn("Armazenamento offline indisponível:", erroLocal);
+                if (!navigator.onLine) throw new Error("Não foi possível salvar no dispositivo.");
+            }
+            if (!navigator.onLine && pendente) {
+                setErroResposta((atual) => ({ ...atual, [itemId]: "Salvo no dispositivo. Aguardando sincronização." }));
+                return;
+            }
             const response = await fetch(
                 `/api/auditorias/${id}/respostas`,
                 {
@@ -317,6 +331,7 @@ export default function ExecucaoAuditoriaPage() {
                     "Não foi possível salvar a resposta."
                 );
             }
+            if (pendente) await confirmarRespostaSincronizada(escopo, pendente);
             if (data.resposta?.id) {
                 setRespostaIds((estadoAtual) => ({
                     ...estadoAtual,
@@ -361,15 +376,6 @@ export default function ExecucaoAuditoriaPage() {
                 };
             });
 
-            setRespostas((estadoAtual) => ({
-                ...estadoAtual,
-                [itemId]: resultado,
-            }));
-
-            setObservacoes((estadoAtual) => ({
-                ...estadoAtual,
-                [itemId]: observacao,
-            }));
         } catch (error) {
             console.error(
                 "Erro ao salvar resposta:",
