@@ -65,7 +65,11 @@ self.addEventListener("message", event => {
         if (!resposta.ok || resposta.redirected || !resposta.headers.get("content-type")?.includes("text/html")) return;
         const cache = await caches.open(PAGINAS);
         await cache.put(url.href, resposta);
-    })());
+        const confirmado = !!(await cache.match(url.href));
+        event.source?.postMessage({ tipo: "PAGINA_OFFLINE_PREPARADA", url: url.href, confirmado });
+    })().catch(() => {
+        event.source?.postMessage({ tipo: "PAGINA_OFFLINE_PREPARADA", url: url.href, confirmado: false });
+    }));
 });
 self.addEventListener("fetch", event => {
     if (event.request.mode !== "navigate" || event.request.method !== "GET" ||
