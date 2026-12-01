@@ -178,22 +178,34 @@ export default function ExecucaoAuditoriaPage() {
                 setCarregando(true);
                 setErro("");
 
-                const response = await fetch(
-                    `/api/auditorias/${id}`
-                );
-
-                const data = await response.json();
-
-                if (!response.ok || !data.success) {
-                    throw new Error(
-                        data.message ||
-                        "Não foi possível carregar a auditoria."
-                    );
+                let auditoriaCarregada: Auditoria | undefined;
+                let recuperadaLocalmente = false;
+                let response: Response | undefined;
+                try {
+                    response = await fetchOffline(`/api/auditorias/${id}`, { cache: "no-store" });
+                } catch (erroRede) {
+                    // Somente a mesma aba previamente autorizada pode recuperar o snapshot.
+                    const chave = sessionStorage.getItem(`quality:offline:${id}`);
+                    if (!chave) throw erroRede;
+                    const escopo = JSON.parse(chave) as { usuarioId: string; auditoriaId: string; versaoId: string };
+                    if (escopo.auditoriaId !== id) throw erroRede;
+                    const registro = await lerRegistroOffline(escopo);
+                    const local = registro?.snapshot as Auditoria | undefined;
+                    if (!local || local.id !== id || local.usuario_id !== escopo.usuarioId ||
+                        local.versao.id !== escopo.versaoId || !local.pode_responder ||
+                        !["ABERTA", "EM_CORRECAO"].includes(local.versao.status)) throw erroRede;
+                    auditoriaCarregada = local;
+                    recuperadaLocalmente = true;
                 }
-
-                const auditoriaCarregada: Auditoria =
-                    data.auditoria;
-
+                if (response) {
+                    const data = await response.json();
+                    if (!response.ok || !data.success) {
+                        sessionStorage.removeItem(`quality:offline:${id}`);
+                        throw new Error(data.message || "Não foi possível carregar a auditoria.");
+                    }
+                    auditoriaCarregada = data.auditoria;
+                }
+                if (!auditoriaCarregada) throw new Error("Auditoria indisponível.");
                 setAuditoria(auditoriaCarregada);
 
                 const respostasSalvas: Record<
@@ -259,9 +271,10 @@ export default function ExecucaoAuditoriaPage() {
 
                 if (auditoriaCarregada.pode_responder && ["ABERTA", "EM_CORRECAO"].includes(auditoriaCarregada.versao.status)) {
                     try {
-                        await guardarSnapshotOffline({
+                        if (!recuperadaLocalmente) await guardarSnapshotOffline({
                             usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id,
                         }, auditoriaCarregada);
+                        if (!recuperadaLocalmente) sessionStorage.setItem(`quality:offline:${id}`, JSON.stringify({ usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id }));
                         const pendentes = await listarRespostasPendentes({
                             usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id,
                         });
