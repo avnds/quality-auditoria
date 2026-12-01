@@ -8,6 +8,7 @@ export type EscopoOffline = {
 
 export type RespostaOffline = {
     itemId: string;
+    auditoriaSetorId: string;
     resultado: "CONFORME" | "PARCIALMENTE_CONFORME" | "NAO_CONFORME" | "NAO_APLICAVEL";
     observacao: string;
     revisao: string;
