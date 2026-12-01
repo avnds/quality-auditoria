@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { sincronizarRespostas, comFilaDeEnvio } from "@/lib/offline/sincronizar-respostas";
+import { sincronizarRespostas, comFilaDeEnvio, fetchOffline } from "@/lib/offline/sincronizar-respostas";
 import { listarRespostasPendentes } from "@/lib/offline/respostas-pendentes";
 import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
 import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada } from "@/lib/offline/evidencias-pendentes";
@@ -416,7 +416,7 @@ export default function ExecucaoAuditoriaPage() {
                 const atual = await lerRegistroOffline(escopo);
                 if (!Object.values(atual?.respostas ?? {}).some(r => r.revisao === pendente?.revisao)) return;
             }
-            const response = await fetch(
+            const response = await fetchOffline(
                 `/api/auditorias/${id}/respostas`,
                 {
                     method: "POST",
@@ -581,7 +581,7 @@ export default function ExecucaoAuditoriaPage() {
                 const atual = await lerRegistroOffline(escopo);
                 if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId)) return;
                 formData.set("operacaoId", pendente.operacaoId);
-                const response = await fetch(
+                const response = await fetchOffline(
                     `/api/auditorias/${id}/evidencias`,
                     {
                         method: "POST",
@@ -729,7 +729,7 @@ export default function ExecucaoAuditoriaPage() {
                 const atual = await lerRegistroOffline(escopo);
                 if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId)) return;
                 formData.set("operacaoId", pendente.operacaoId);
-                const response = await fetch(
+                const response = await fetchOffline(
                     `/api/auditorias/${id}/evidencias`,
                     {
                         method: "PUT",
