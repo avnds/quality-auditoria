@@ -362,6 +362,8 @@ export default function ExecucaoAuditoriaPage() {
                 const remoto = dados.auditoria as Auditoria | undefined;
                 if (!ativo || !retorno.ok || !dados.success || !remoto ||
                     remoto.usuario_id !== usuarioOffline || remoto.versao.id !== versaoOffline) return;
+                await guardarSnapshotOffline(escopo, remoto);
+                if (!ativo) return;
                 const itens = new Map(remoto.setores.flatMap(setor => setor.secoes.flatMap(secao =>
                     secao.itens.map(item => [item.id, item] as const))));
                 setAuditoria(atual => atual && atual.versao.id === versaoOffline ? {
@@ -490,6 +492,21 @@ export default function ExecucaoAuditoriaPage() {
         };
     }, [permiteOffline, carregando, id]);
 
+    async function atualizarSnapshotConfirmado(escopo: { usuarioId: string; auditoriaId: string; versaoId: string }) {
+        try {
+            const retorno = await fetchOffline(`/api/auditorias/${escopo.auditoriaId}`, { cache: "no-store" });
+            const dados = await retorno.json();
+            const remoto = dados.auditoria as Auditoria | undefined;
+            if (retorno.ok && dados.success && remoto?.usuario_id === escopo.usuarioId &&
+                remoto.versao.id === escopo.versaoId && remoto.pode_responder &&
+                ["ABERTA", "EM_CORRECAO"].includes(remoto.versao.status)) {
+                await guardarSnapshotOffline(escopo, remoto);
+            }
+        } catch (erro) {
+            console.warn("Não foi possível atualizar o snapshot offline:", erro);
+        }
+    }
+
     async function salvarResposta(
         auditoriaSetorId: string,
         itemId: string,
@@ -549,6 +566,7 @@ export default function ExecucaoAuditoriaPage() {
                     "Não foi possível salvar a resposta."
                 );
             }
+            await atualizarSnapshotConfirmado(escopo);
             if (pendente) await confirmarRespostaSincronizada(escopo, pendente);
             if (data.resposta?.id) {
                 setRespostaIds((estadoAtual) => ({
@@ -715,6 +733,7 @@ export default function ExecucaoAuditoriaPage() {
                     );
                 }
 
+                await atualizarSnapshotConfirmado(escopo);
                 await confirmarEvidenciaSincronizada(escopo, pendente.operacaoId);
                 const evidenciaSalva: Evidencia = {
                     id: String(data.evidencia.id),
@@ -872,6 +891,7 @@ export default function ExecucaoAuditoriaPage() {
                     );
                 }
 
+                await atualizarSnapshotConfirmado(escopo);
                 await confirmarEvidenciaSincronizada(escopo, pendente.operacaoId);
                 const evidenciaAtualizada: Evidencia = {
                     id: String(data.evidencia.id),
