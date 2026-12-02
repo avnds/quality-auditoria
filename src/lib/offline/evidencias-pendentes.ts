@@ -2,7 +2,8 @@ import { atualizarRegistroOffline, lerRegistroOffline, type EscopoOffline, type 
 
 export async function registrarEvidenciaPendente(
     escopo: EscopoOffline,
-    alteracao: Omit<EvidenciaOffline, "operacaoId">
+    alteracao: Omit<EvidenciaOffline, "operacaoId">,
+    idsConfirmados: string[] = []
 ): Promise<EvidenciaOffline> {
     if (alteracao.tipo !== "remover") {
         if (!alteracao.arquivo || alteracao.arquivo.size > 10 * 1024 * 1024) {
@@ -13,10 +14,18 @@ export async function registrarEvidenciaPendente(
         }
     }
     const operacao = { ...alteracao, operacaoId: crypto.randomUUID() };
-    await atualizarRegistroOffline(escopo, (atual) => ({
-        ...atual,
-        evidencias: [...atual.evidencias, operacao],
-    }));
+    await atualizarRegistroOffline(escopo, (atual) => {
+        if (alteracao.tipo === "adicionar") {
+            const snapshot = atual.snapshot as { setores?: { secoes: { itens: { id: string; resposta?: { evidencias: { id: string }[] } | null }[] }[] }[] } | undefined;
+            const item = snapshot?.setores?.flatMap(s => s.secoes.flatMap(secao => secao.itens)).find(i => i.id === alteracao.itemId);
+            const ids = new Set([...idsConfirmados, ...(item?.resposta?.evidencias ?? []).map(e => e.id)]);
+            for (const e of atual.evidencias) {
+                if (e.itemId === alteracao.itemId && e.tipo === "adicionar") ids.add(e.operacaoId);
+            }
+            if (ids.size >= 2) throw new Error("Limite de duas fotografias por item atingido.");
+        }
+        return { ...atual, evidencias: [...atual.evidencias, operacao] };
+    });
     return operacao;
 }
 
