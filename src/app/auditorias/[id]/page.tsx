@@ -1579,7 +1579,7 @@ export default function ExecucaoAuditoriaPage() {
                     <section className="mb-4 rounded-xl border border-gray-300 bg-white p-4 text-gray-800 shadow-sm" aria-live="polite">
                         <h2 className="font-semibold text-[#22365b]">Sincronização da auditoria</h2>
                         <p className="text-sm">{estadoOffline.online ? "Rede conectada" : "Sem conexão"}</p>
-                        <p className="text-sm">{cacheOffline === "confirmado" ? "Página armazenada no cache." : cacheOffline === "indisponivel" ? "Cache indisponível. Evite recarregar sem conexão." : "Cache ainda não confirmado. Evite recarregar sem conexão."}</p>
+                        <p className="text-sm">{cacheOffline === "confirmado" ? "Página armazenada no cache." : cacheOffline === "indisponivel" ? "Mantenha esta página aberta durante a execução offline. Não recarregue sem conexão." : "Cache ainda não confirmado. Evite recarregar sem conexão."}</p>
                         <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
                             <p>Respostas pendentes: <strong>{estadoOffline.respostas}</strong></p>
                             <p>Fotos pendentes: <strong>{estadoOffline.fotos}</strong></p>
