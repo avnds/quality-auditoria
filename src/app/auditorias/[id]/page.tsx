@@ -353,10 +353,10 @@ export default function ExecucaoAuditoriaPage() {
             await sincronizarRespostas(escopo, (itemId, respostaId) => {
                 if (!ativo) return;
                 setRespostaIds(atual => ({ ...atual, [itemId]: respostaId }));
+            }).catch(erro => {
+                console.warn("Sincronização parcial:", erro);
             }).then(async () => {
                 if (!ativo) return;
-                const registro = await lerRegistroOffline(escopo);
-                if (Object.keys(registro?.respostas ?? {}).length || registro?.evidencias.length) return;
                 const retorno = await fetchOffline(`/api/auditorias/${id}`, { cache: "no-store" });
                 const dados = await retorno.json();
                 const remoto = dados.auditoria as Auditoria | undefined;
@@ -696,7 +696,7 @@ export default function ExecucaoAuditoriaPage() {
 
                 const pendente = await registrarEvidenciaPendente(escopo, {
                     itemId, tipo: "adicionar", arquivo, nomeArquivo: arquivo.name,
-                });
+                }, auditoria.setores.flatMap(s => s.secoes.flatMap(secao => secao.itens)).find(i => i.id === itemId)?.resposta?.evidencias.map(e => e.id) ?? []);
                 if (!navigator.onLine || !respostaId) {
                     setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
                     return;
