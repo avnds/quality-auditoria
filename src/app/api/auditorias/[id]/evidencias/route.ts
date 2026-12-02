@@ -563,14 +563,15 @@ export async function POST(
             );
         }
 
-        const ordem = totalEvidencias + 1;
+        // A posição é escolhida atomicamente pelo INSERT, após o upload.
 
         if (process.env.QUALITY_RUNTIME === "desktop") {
-            const uri = await salvarEvidenciaLocal(evidenciaId, arquivo);
+            const arquivoLocalId = crypto.randomUUID();
+            const uri = await salvarEvidenciaLocal(arquivoLocalId, arquivo);
             try {
                 const insercaoLocal = await db.execute({
                     sql: `INSERT INTO evidencias (id, resposta_id, arquivo_uri, ordem, capturada_em)
-                          SELECT ?, ?, ?, ?, CURRENT_TIMESTAMP
+                          SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM evidencias WHERE resposta_id = ? AND ordem = 1) THEN 2 ELSE 1 END, CURRENT_TIMESTAMP
                           WHERE EXISTS (
                               SELECT 1 FROM auditoria_respostas ar
                               INNER JOIN auditoria_setores aus ON aus.id = ar.auditoria_setor_id
@@ -582,24 +583,23 @@ export async function POST(
                                 AND a.auditor_id = ?
                                 AND ar.resultado IN ('NAO_CONFORME', 'PARCIALMENTE_CONFORME')
                                 AND (SELECT COUNT(*) FROM evidencias e WHERE e.resposta_id = ar.id) < 2
+                                AND NOT EXISTS (SELECT 1 FROM evidencias e WHERE e.id = ?)
                           )`,
-                    args: [evidenciaId, respostaId, uri, ordem, respostaId, String(auditoria.auditoria_versao_id), usuario.id],
+                    args: [evidenciaId, respostaId, uri, respostaId, respostaId, String(auditoria.auditoria_versao_id), usuario.id, evidenciaId],
                 });
                 if (insercaoLocal.rowsAffected !== 1) {
-                    removerEvidenciaLocal(evidenciaId);
+                    removerEvidenciaLocal(arquivoLocalId);
                     return NextResponse.json(
                         { success: false, message: "A auditoria mudou de estado ou o limite de evidências foi atingido." },
                         { status: 409 }
                     );
                 }
             } catch (erro) {
-                removerEvidenciaLocal(evidenciaId);
+                removerEvidenciaLocal(arquivoLocalId);
                 throw erro;
             }
-            return NextResponse.json({
-                success: true,
-                evidencia: { id: evidenciaId, respostaId, arquivoUri: uri, ordem, capturadaEm: new Date().toISOString() },
-            });
+            const gravada = await db.execute({ sql: "SELECT ordem FROM evidencias WHERE id = ? AND resposta_id = ?", args: [evidenciaId, respostaId] });
+            return NextResponse.json({ success: true, evidencia: { id: evidenciaId, respostaId, arquivoUri: uri, ordem: Number(gravada.rows[0]?.ordem), capturadaEm: new Date().toISOString() } });
         }
 
         const pathname =
@@ -630,7 +630,7 @@ export async function POST(
                     ordem,
                     capturada_em
                 )
-                SELECT ?, ?, ?, ?, CURRENT_TIMESTAMP
+                SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM evidencias WHERE resposta_id = ? AND ordem = 1) THEN 2 ELSE 1 END, CURRENT_TIMESTAMP
                 WHERE EXISTS (
                     SELECT 1
                     FROM auditoria_respostas ar
@@ -643,16 +643,18 @@ export async function POST(
                       AND a.auditor_id = ?
                       AND ar.resultado IN ('NAO_CONFORME', 'PARCIALMENTE_CONFORME')
                       AND (SELECT COUNT(*) FROM evidencias e WHERE e.resposta_id = ar.id) < 2
+                                AND NOT EXISTS (SELECT 1 FROM evidencias e WHERE e.id = ?)
                 )
             `,
             args: [
                 evidenciaId,
                 respostaId,
                 blob.url,
-                ordem,
+                respostaId,
                 respostaId,
                 String(auditoria.auditoria_versao_id),
                 usuario.id,
+                evidenciaId,
             ],
         });
 
@@ -665,13 +667,15 @@ export async function POST(
             );
         }
 
+        blobCriado = null;
+        const gravada = await db.execute({ sql: "SELECT ordem FROM evidencias WHERE id = ? AND resposta_id = ?", args: [evidenciaId, respostaId] });
         return NextResponse.json({
             success: true,
             evidencia: {
                 id: evidenciaId,
                 respostaId,
                 arquivoUri: blob.url,
-                ordem,
+                ordem: Number(gravada.rows[0]?.ordem),
                 capturadaEm:
                     new Date().toISOString(),
             },
