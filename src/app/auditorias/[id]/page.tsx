@@ -857,10 +857,12 @@ export default function ExecucaoAuditoriaPage() {
             );
 
             fotosEmGravacao.current++;
+            let gravadaLocalmente = false;
             try {
                 const pendente = await registrarEvidenciaPendente(escopo, {
                     itemId, tipo: "substituir", evidenciaId: evidencia.id, arquivo, nomeArquivo: arquivo.name,
                 });
+                gravadaLocalmente = true;
                 if (!navigator.onLine) {
                     setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
                     return;
@@ -978,6 +980,10 @@ export default function ExecucaoAuditoriaPage() {
                     error
                 );
 
+                if (gravadaLocalmente) {
+                    setErroResposta(atual => ({ ...atual, [itemId]: "Foto salva no dispositivo. Sincronização pendente." }));
+                    return;
+                }
                 alert(
                     error instanceof Error
                         ? error.message
