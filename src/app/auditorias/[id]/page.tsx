@@ -366,6 +366,11 @@ export default function ExecucaoAuditoriaPage() {
                 if (!ativo) return;
                 const itens = new Map(remoto.setores.flatMap(setor => setor.secoes.flatMap(secao =>
                     secao.itens.map(item => [item.id, item] as const))));
+                // A substituição mantém o ID da evidência; altere a URL para invalidar a imagem anterior.
+                const idsSubstituidos = new Set((antes?.evidencias ?? []).filter(e => e.tipo === "substituir").map(e => e.evidenciaId));
+                const versaoImagem = Date.now();
+                const atualizarEvidencia = (e: Evidencia) => idsSubstituidos.has(e.id) ? { ...e, versao: versaoImagem } : e;
+                setEvidenciaAberta(atual => atual ? atualizarEvidencia(atual) : atual);
                 setAuditoria(atual => atual && atual.versao.id === versaoOffline ? {
                     ...atual,
                     setores: atual.setores.map(setor => ({
@@ -373,7 +378,8 @@ export default function ExecucaoAuditoriaPage() {
                         secoes: setor.secoes.map(secao => ({
                             ...secao,
                             itens: secao.itens.map(item => {
-                                const resposta = itens.get(item.id)?.resposta;
+                                const respostaRemota = itens.get(item.id)?.resposta;
+                                const resposta = respostaRemota ? { ...respostaRemota, evidencias: respostaRemota.evidencias.map(atualizarEvidencia) } : null;
                                 return resposta ? { ...item, resposta: item.resposta
                                     ? { ...item.resposta, evidencias: resposta.evidencias }
                                     : resposta } : item;
