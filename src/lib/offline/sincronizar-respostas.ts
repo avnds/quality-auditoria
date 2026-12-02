@@ -19,6 +19,10 @@ export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promi
     }
 }
 
+export function diagnosticoFoto(etapa: string) {
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("quality:diagnostico-foto", { detail: etapa }));
+}
+
 const emExecucao = new Map<string, Promise<void>>();
 
 // Serializa envios no mesmo contexto de execução, inclusive os imediatos.
@@ -87,6 +91,7 @@ async function executar(
         aoConfirmar(resposta.itemId, String(data.resposta.id));
     }
     const restante = await lerRegistroOffline(escopo);
+    diagnosticoFoto("Fila após respostas: " + (restante?.evidencias.length ?? 0) + " fotos; " + Object.keys(restante?.respostas ?? {}).length + " respostas");
     if (!restante || Object.keys(restante.respostas).length || !restante.evidencias.length) return;
     const consulta = await fetchOffline(url, { cache: "no-store" });
     const atualizado = await consulta.json();
@@ -105,20 +110,24 @@ async function executar(
                 setor.secoes.flatMap(secao => secao.itens)
         ) as { id: string; resposta?: { id: string; resultado: string } }[];
         const resposta = itens.find(item => item.id === evidencia.itemId)?.resposta;
-        if (!resposta || !["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(resposta.resultado)) continue;
-        if (evidencia.tipo === "remover" || !evidencia.arquivo) continue;
+        if (!resposta || !["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(resposta.resultado)) { diagnosticoFoto("Foto ignorada: resposta ausente ou resultado incompatível"); continue; }
+        if (evidencia.tipo === "remover" || !evidencia.arquivo) { diagnosticoFoto("Foto ignorada: operação de remoção ou arquivo ausente"); continue; }
+        diagnosticoFoto("Arquivo recuperado: " + evidencia.arquivo.type + " / " + evidencia.arquivo.size + " bytes");
         const form = new FormData();
         form.append("arquivo", evidencia.arquivo, evidencia.nomeArquivo || "evidencia.jpg");
         form.append("operacaoId", evidencia.operacaoId);
         if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
         else if (evidencia.evidenciaId) form.append("evidenciaId", evidencia.evidenciaId);
         else continue;
+        diagnosticoFoto("FormData preparado; iniciando " + evidencia.tipo);
         const retorno = await fetchOffline(url + "/evidencias", {
             method: evidencia.tipo === "adicionar" ? "POST" : "PUT",
             body: form,
         });
         const data = await retorno.json();
+        diagnosticoFoto("Upload HTTP " + retorno.status + "; confirmação: " + Boolean(data.evidencia?.id));
         if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
         await confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId);
+        diagnosticoFoto("Operação confirmada e removida da fila");
     }
 }
