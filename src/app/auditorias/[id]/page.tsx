@@ -322,6 +322,27 @@ export default function ExecucaoAuditoriaPage() {
         return () => window.removeEventListener("storage", bloquear);
     }, [id, auditoria?.usuario_id]);
 
+    const [tentativaMiniatura, setTentativaMiniatura] = useState<Record<string, number>>({});
+    const miniaturasComFalha = useRef(new Set<string>());
+    useEffect(() => {
+        const tentarNovamente = () => {
+            if (!navigator.onLine || !miniaturasComFalha.current.size) return;
+            const ids = Array.from(miniaturasComFalha.current);
+            miniaturasComFalha.current.clear();
+            setTentativaMiniatura(atual => {
+                const proximo = { ...atual };
+                for (const evidenciaId of ids) proximo[evidenciaId] = (atual[evidenciaId] ?? 0) + 1;
+                return proximo;
+            });
+        };
+        window.addEventListener("online", tentarNovamente);
+        const intervalo = window.setInterval(tentarNovamente, 10000);
+        return () => {
+            window.removeEventListener("online", tentarNovamente);
+            window.clearInterval(intervalo);
+        };
+    }, []);
+
     const [fotoLocalAberta, setFotoLocalAberta] = useState<string | null>(null);
     const [fotosLocais, setFotosLocais] = useState<{ operacaoId: string; itemId: string; tipo: string; url: string }[]>([]);
     const urlsLocais = useRef(new Map<string, string>());
@@ -2157,7 +2178,9 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                                     <img
                                                                                                                                         src={`/api/auditorias/${id}/evidencias?evidenciaId=${encodeURIComponent(
                                                                                                                                             evidencia.id
-                                                                                                                                        )}&v=${evidencia.versao ?? 0}`}
+                                                                                                                                        )}&v=${evidencia.versao ?? 0}&retry=${tentativaMiniatura[evidencia.id] ?? 0}`}
+                                                                                                                                        onError={() => miniaturasComFalha.current.add(evidencia.id)}
+                                                                                                                                        onLoad={() => miniaturasComFalha.current.delete(evidencia.id)}
                                                                                                                                         alt={`Evidência ${evidencia.ordem}`}
                                                                                                                                         className="h-28 w-28 object-cover"
                                                                                                                                     />
