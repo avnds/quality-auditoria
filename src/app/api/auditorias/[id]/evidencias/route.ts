@@ -285,7 +285,16 @@ export async function POST(
         const { id: auditoriaId } =
             await context.params;
 
-        const formData = await request.formData();
+        let formData: FormData;
+        try {
+            formData = await request.formData();
+        } catch (erro) {
+            console.error("Falha na leitura multipart da evidência:", erro);
+            return NextResponse.json(
+                { success: false, message: "Não foi possível interpretar o arquivo enviado.", codigo: "MULTIPART_INVALIDO" },
+                { status: 400 }
+            );
+        }
 
         const respostaId = String(
             formData.get("respostaId") ?? ""
@@ -737,7 +746,16 @@ export async function PUT(
         const { id: auditoriaId } =
             await context.params;
 
-        const formData = await request.formData();
+        let formData: FormData;
+        try {
+            formData = await request.formData();
+        } catch (erro) {
+            console.error("Falha na leitura multipart da evidência:", erro);
+            return NextResponse.json(
+                { success: false, message: "Não foi possível interpretar o arquivo enviado.", codigo: "MULTIPART_INVALIDO" },
+                { status: 400 }
+            );
+        }
 
         const evidenciaId = String(
             formData.get("evidenciaId") ?? ""
