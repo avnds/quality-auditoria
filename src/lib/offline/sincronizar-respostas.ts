@@ -114,7 +114,18 @@ async function executar(
         if (evidencia.tipo === "remover" || !evidencia.arquivo) { diagnosticoFoto("Foto ignorada: operação de remoção ou arquivo ausente"); continue; }
         diagnosticoFoto("Arquivo recuperado: " + evidencia.arquivo.type + " / " + evidencia.arquivo.size + " bytes");
         const form = new FormData();
-        form.append("arquivo", evidencia.arquivo, evidencia.nomeArquivo || "evidencia.jpg");
+        // WebKit pode manter referências ao arquivo original após a leitura do IndexedDB.
+        // Materialize os bytes antes de montar o multipart no iOS.
+        const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const nome = evidencia.nomeArquivo || "evidencia.jpg";
+        const arquivo = ios
+            ? new File([await evidencia.arquivo.arrayBuffer()], nome, { type: evidencia.arquivo.type })
+            : evidencia.arquivo;
+        if (arquivo.size !== evidencia.arquivo.size || arquivo.size === 0) {
+            throw new Error("Não foi possível recuperar os bytes da fotografia.");
+        }
+        form.append("arquivo", arquivo, nome);
         form.append("operacaoId", evidencia.operacaoId);
         if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
         else if (evidencia.evidenciaId) form.append("evidenciaId", evidencia.evidenciaId);
