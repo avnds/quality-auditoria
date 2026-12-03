@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { sincronizarRespostas, comFilaDeEnvio, fetchOffline, diagnosticoFoto } from "@/lib/offline/sincronizar-respostas";
+import { sincronizarRespostas, comFilaDeEnvio, fetchOffline } from "@/lib/offline/sincronizar-respostas";
 import { listarRespostasPendentes } from "@/lib/offline/respostas-pendentes";
 import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
 import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada } from "@/lib/offline/evidencias-pendentes";
@@ -350,15 +350,6 @@ export default function ExecucaoAuditoriaPage() {
         for (const url of urlsLocais.current.values()) URL.revokeObjectURL(url);
         urlsLocais.current.clear();
     }, []);
-    const [diagnosticosFoto, setDiagnosticosFoto] = useState<string[]>([]);
-    useEffect(() => {
-        const receber = (evento: Event) => {
-            const etapa = (evento as CustomEvent<string>).detail;
-            setDiagnosticosFoto(atual => [...atual.slice(-79), new Date().toLocaleTimeString() + " — " + etapa]);
-        };
-        window.addEventListener("quality:diagnostico-foto", receber);
-        return () => window.removeEventListener("quality:diagnostico-foto", receber);
-    }, []);
     const [cacheOffline, setCacheOffline] = useState<"preparando" | "confirmado" | "indisponivel">("preparando");
     const [estadoOffline, setEstadoOffline] = useState({ online: true, respostas: 0, fotos: 0, disponivel: false });
     const usuarioOffline = auditoria?.usuario_id;
@@ -388,7 +379,6 @@ export default function ExecucaoAuditoriaPage() {
                 if (!ativo) return;
                 setRespostaIds(atual => ({ ...atual, [itemId]: respostaId }));
             }).catch(erro => {
-                diagnosticoFoto("Falha na sincronização: " + (erro instanceof Error ? erro.name : "erro desconhecido"));
                 console.warn("Sincronização parcial:", erro);
                 falhou = true;
                 falhasConsecutivas++;
@@ -740,12 +730,9 @@ export default function ExecucaoAuditoriaPage() {
                     ...estadoAtual,
                     [itemId]: "",
                 }));
-
-                diagnosticoFoto("Selecionada: " + arquivo.type + " / " + arquivo.size + " bytes");
                 const pendente = await registrarEvidenciaPendente(escopo, {
                     itemId, tipo: "adicionar", arquivo, nomeArquivo: arquivo.name,
                 }, auditoria.setores.flatMap(s => s.secoes.flatMap(secao => secao.itens)).find(i => i.id === itemId)?.resposta?.evidencias.map(e => e.id) ?? []);
-                diagnosticoFoto("Inclusão armazenada localmente");
                 if (!navigator.onLine || !respostaId) {
                     setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
                     return;
@@ -914,7 +901,6 @@ export default function ExecucaoAuditoriaPage() {
             fotosEmGravacao.current++;
             let gravadaLocalmente = false;
             try {
-                diagnosticoFoto("Selecionada: " + arquivo.type + " / " + arquivo.size + " bytes");
                 const pendente = await registrarEvidenciaPendente(escopo, {
                     itemId, tipo: "substituir", evidenciaId: evidencia.id, arquivo, nomeArquivo: arquivo.name,
                 });
@@ -1645,11 +1631,6 @@ export default function ExecucaoAuditoriaPage() {
                                 estadoOffline.respostas + estadoOffline.fotos > 0 ? "Pendências locais aguardando sincronização." :
                                 "Nenhuma pendência registrada."}
                         </p>
-                        <details className="mt-3 border-t pt-2 text-xs">
-                            <summary className="cursor-pointer font-semibold">Diagnóstico temporário de fotografias</summary>
-                            <button type="button" className="my-2 underline" onClick={() => setDiagnosticosFoto([])}>Limpar diagnóstico</button>
-                            <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all">{diagnosticosFoto.join("\n") || "Nenhum evento registrado."}</pre>
-                        </details>
                     </section>
                 )}
                 {/* DADOS DA AUDITORIA */}
