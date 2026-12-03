@@ -1,5 +1,7 @@
 "use client";
 
+import { bloquearAcessoOffline } from "@/lib/offline/bloquear-acesso";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -19,6 +21,7 @@ export default function LogoutButton() {
                 throw new Error("Falha ao realizar logout.");
             }
 
+            await bloquearAcessoOffline();
             router.push("/login");
             router.refresh();
         } catch (error) {

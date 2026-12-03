@@ -285,13 +285,27 @@ export async function POST(
         const { id: auditoriaId } =
             await context.params;
 
-        const formData = await request.formData();
+        let formData: FormData;
+        try {
+            formData = await request.formData();
+        } catch (erro) {
+            console.error("Falha na leitura multipart da evidência:", erro);
+            return NextResponse.json(
+                { success: false, message: "Não foi possível interpretar o arquivo enviado.", codigo: "MULTIPART_INVALIDO" },
+                { status: 400 }
+            );
+        }
 
         const respostaId = String(
             formData.get("respostaId") ?? ""
         ).trim();
 
         const arquivo = formData.get("arquivo");
+        const operacaoId = String(formData.get("operacaoId") ?? "").trim();
+        if (operacaoId && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operacaoId)) {
+            return NextResponse.json({ success: false, message: "Operação inválida." }, { status: 400 });
+        }
+        const evidenciaId = operacaoId || crypto.randomUUID();
 
         if (!respostaId) {
             return NextResponse.json(
@@ -524,6 +538,15 @@ export async function POST(
             );
         }
 
+        if (operacaoId) {
+            const existente = await db.execute({
+                sql: "SELECT id, ordem FROM evidencias WHERE id = ? AND resposta_id = ?",
+                args: [evidenciaId, respostaId],
+            });
+            if (existente.rows.length) {
+                return NextResponse.json({ success: true, evidencia: { id: evidenciaId, respostaId, ordem: Number(existente.rows[0].ordem) } });
+            }
+        }
         const evidenciasResult =
             await db.execute({
                 sql: `
@@ -549,15 +572,15 @@ export async function POST(
             );
         }
 
-        const ordem = totalEvidencias + 1;
+        // A posição é escolhida atomicamente pelo INSERT, após o upload.
 
         if (process.env.QUALITY_RUNTIME === "desktop") {
-            const evidenciaId = crypto.randomUUID();
-            const uri = await salvarEvidenciaLocal(evidenciaId, arquivo);
+            const arquivoLocalId = crypto.randomUUID();
+            const uri = await salvarEvidenciaLocal(arquivoLocalId, arquivo);
             try {
                 const insercaoLocal = await db.execute({
                     sql: `INSERT INTO evidencias (id, resposta_id, arquivo_uri, ordem, capturada_em)
-                          SELECT ?, ?, ?, ?, CURRENT_TIMESTAMP
+                          SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM evidencias WHERE resposta_id = ? AND ordem = 1) THEN 2 ELSE 1 END, CURRENT_TIMESTAMP
                           WHERE EXISTS (
                               SELECT 1 FROM auditoria_respostas ar
                               INNER JOIN auditoria_setores aus ON aus.id = ar.auditoria_setor_id
@@ -569,24 +592,23 @@ export async function POST(
                                 AND a.auditor_id = ?
                                 AND ar.resultado IN ('NAO_CONFORME', 'PARCIALMENTE_CONFORME')
                                 AND (SELECT COUNT(*) FROM evidencias e WHERE e.resposta_id = ar.id) < 2
+                                AND NOT EXISTS (SELECT 1 FROM evidencias e WHERE e.id = ?)
                           )`,
-                    args: [evidenciaId, respostaId, uri, ordem, respostaId, String(auditoria.auditoria_versao_id), usuario.id],
+                    args: [evidenciaId, respostaId, uri, respostaId, respostaId, String(auditoria.auditoria_versao_id), usuario.id, evidenciaId],
                 });
                 if (insercaoLocal.rowsAffected !== 1) {
-                    removerEvidenciaLocal(evidenciaId);
+                    removerEvidenciaLocal(arquivoLocalId);
                     return NextResponse.json(
                         { success: false, message: "A auditoria mudou de estado ou o limite de evidências foi atingido." },
                         { status: 409 }
                     );
                 }
             } catch (erro) {
-                removerEvidenciaLocal(evidenciaId);
+                removerEvidenciaLocal(arquivoLocalId);
                 throw erro;
             }
-            return NextResponse.json({
-                success: true,
-                evidencia: { id: evidenciaId, respostaId, arquivoUri: uri, ordem, capturadaEm: new Date().toISOString() },
-            });
+            const gravada = await db.execute({ sql: "SELECT ordem FROM evidencias WHERE id = ? AND resposta_id = ?", args: [evidenciaId, respostaId] });
+            return NextResponse.json({ success: true, evidencia: { id: evidenciaId, respostaId, arquivoUri: uri, ordem: Number(gravada.rows[0]?.ordem), capturadaEm: new Date().toISOString() } });
         }
 
         const pathname =
@@ -607,8 +629,6 @@ export async function POST(
             url: blob.url,
         };
 
-        const evidenciaId =
-            crypto.randomUUID();
 
         const insercaoEvidencia = await db.execute({
             sql: `
@@ -619,7 +639,7 @@ export async function POST(
                     ordem,
                     capturada_em
                 )
-                SELECT ?, ?, ?, ?, CURRENT_TIMESTAMP
+                SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM evidencias WHERE resposta_id = ? AND ordem = 1) THEN 2 ELSE 1 END, CURRENT_TIMESTAMP
                 WHERE EXISTS (
                     SELECT 1
                     FROM auditoria_respostas ar
@@ -632,16 +652,18 @@ export async function POST(
                       AND a.auditor_id = ?
                       AND ar.resultado IN ('NAO_CONFORME', 'PARCIALMENTE_CONFORME')
                       AND (SELECT COUNT(*) FROM evidencias e WHERE e.resposta_id = ar.id) < 2
+                                AND NOT EXISTS (SELECT 1 FROM evidencias e WHERE e.id = ?)
                 )
             `,
             args: [
                 evidenciaId,
                 respostaId,
                 blob.url,
-                ordem,
+                respostaId,
                 respostaId,
                 String(auditoria.auditoria_versao_id),
                 usuario.id,
+                evidenciaId,
             ],
         });
 
@@ -654,13 +676,15 @@ export async function POST(
             );
         }
 
+        blobCriado = null;
+        const gravada = await db.execute({ sql: "SELECT ordem FROM evidencias WHERE id = ? AND resposta_id = ?", args: [evidenciaId, respostaId] });
         return NextResponse.json({
             success: true,
             evidencia: {
                 id: evidenciaId,
                 respostaId,
                 arquivoUri: blob.url,
-                ordem,
+                ordem: Number(gravada.rows[0]?.ordem),
                 capturadaEm:
                     new Date().toISOString(),
             },
@@ -722,13 +746,26 @@ export async function PUT(
         const { id: auditoriaId } =
             await context.params;
 
-        const formData = await request.formData();
+        let formData: FormData;
+        try {
+            formData = await request.formData();
+        } catch (erro) {
+            console.error("Falha na leitura multipart da evidência:", erro);
+            return NextResponse.json(
+                { success: false, message: "Não foi possível interpretar o arquivo enviado.", codigo: "MULTIPART_INVALIDO" },
+                { status: 400 }
+            );
+        }
 
         const evidenciaId = String(
             formData.get("evidenciaId") ?? ""
         ).trim();
 
         const arquivo = formData.get("arquivo");
+        const operacaoId = String(formData.get("operacaoId") ?? "").trim();
+        if (operacaoId && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operacaoId)) {
+            return NextResponse.json({ success: false, message: "Operação inválida." }, { status: 400 });
+        }
 
         if (!evidenciaId) {
             return NextResponse.json(
@@ -968,6 +1005,41 @@ export async function PUT(
         }
 
 
+        if (operacaoId) {
+            const anterior = await db.execute({
+                sql: "SELECT evidencia_id, auditoria_versao_id, usuario_id, tipo FROM evidencias_operacoes WHERE operacao_id = ?",
+                args: [operacaoId],
+            });
+            if (anterior.rows.length) {
+                const op = anterior.rows[0];
+                if (op.evidencia_id !== evidenciaId || op.auditoria_versao_id !== auditoria.auditoria_versao_id || op.usuario_id !== usuario.id || op.tipo !== "substituir") {
+                    return NextResponse.json({ success: false, message: "Identificador de operação em conflito." }, { status: 409 });
+                }
+                return NextResponse.json({ success: true, evidencia: { id: evidenciaId, respostaId: String(evidencia.resposta_id), ordem: Number(evidencia.ordem) } });
+            }
+        }
+
+        async function confirmarTroca(comando: { sql: string; args: string[] }) {
+            if (!operacaoId) return db.execute(comando);
+            const tx = await db.transaction("write");
+            try {
+                const resultado = await tx.execute(comando);
+                if (resultado.rowsAffected === 1) {
+                    await tx.execute({
+                        sql: "INSERT INTO evidencias_operacoes (operacao_id, evidencia_id, auditoria_versao_id, usuario_id, tipo) VALUES (?, ?, ?, ?, 'substituir')",
+                        args: [operacaoId, evidenciaId, String(auditoria.auditoria_versao_id), usuario.id],
+                    });
+                }
+                await tx.commit();
+                return resultado;
+            } catch (erro) {
+                await tx.rollback().catch(() => {});
+                throw erro;
+            } finally {
+                tx.close();
+            }
+        }
+
         if (process.env.QUALITY_RUNTIME === "desktop") {
             // Publica a nova imagem em outro arquivo; a original só é removida
             // depois da confirmação da troca no banco.
@@ -975,7 +1047,7 @@ export async function PUT(
             const uri = await salvarEvidenciaLocal(novoArquivoId, arquivo);
             let substituicaoLocal;
             try {
-                substituicaoLocal = await db.execute({
+                substituicaoLocal = await confirmarTroca({
                     sql: `UPDATE evidencias
                           SET arquivo_uri = ?, capturada_em = CURRENT_TIMESTAMP
                           WHERE id = ?
@@ -1035,7 +1107,7 @@ export async function PUT(
             url: blob.url,
         };
 
-        const substituicao = await db.execute({
+        const substituicao = await confirmarTroca({
             sql: `
                 UPDATE evidencias
                 SET arquivo_uri = ?, capturada_em = CURRENT_TIMESTAMP
