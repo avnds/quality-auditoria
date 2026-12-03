@@ -371,6 +371,8 @@ export default function ExecucaoAuditoriaPage() {
         const escopo = { usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline };
         let sincronizando = false;
         let precisaAtualizar = false;
+        let falhasConsecutivas = 0;
+        let proximaTentativa = 0;
         const sincronizar = async () => {
             if (!ativo || sincronizando || !navigator.onLine || document.visibilityState === "hidden") return;
             sincronizando = true;
@@ -379,15 +381,29 @@ export default function ExecucaoAuditoriaPage() {
                 if (!ativo) return;
                 const temPendencias = !!(Object.keys(antes?.respostas ?? {}).length || antes?.evidencias.length);
                 if (!temPendencias && !precisaAtualizar) return;
+                if (Date.now() < proximaTentativa && !Object.keys(antes?.respostas ?? {}).length) return;
                 precisaAtualizar = true;
+                let falhou = false;
             await sincronizarRespostas(escopo, (itemId, respostaId) => {
                 if (!ativo) return;
                 setRespostaIds(atual => ({ ...atual, [itemId]: respostaId }));
             }).catch(erro => {
                 diagnosticoFoto("Falha na sincronização: " + (erro instanceof Error ? erro.name : "erro desconhecido"));
                 console.warn("Sincronização parcial:", erro);
+                falhou = true;
+                falhasConsecutivas++;
+                proximaTentativa = Date.now() + Math.min(300000, 15000 * 2 ** Math.min(falhasConsecutivas, 5));
             }).then(async () => {
                 if (!ativo) return;
+                if (falhou) {
+                    const depois = await lerRegistroOffline(escopo);
+                    // Atualize a interface somente se houve progresso parcial.
+                    if (Object.keys(antes?.respostas ?? {}).length === Object.keys(depois?.respostas ?? {}).length &&
+                        (antes?.evidencias.length ?? 0) === (depois?.evidencias.length ?? 0)) return;
+                } else {
+                    falhasConsecutivas = 0;
+                    proximaTentativa = 0;
+                }
                 const retorno = await fetchOffline(`/api/auditorias/${id}`, { cache: "no-store" });
                 const dados = await retorno.json();
                 const remoto = dados.auditoria as Auditoria | undefined;
