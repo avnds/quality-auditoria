@@ -467,6 +467,24 @@ export default function ExecucaoAuditoriaPage() {
                         urlsLocais.current.delete(operacaoId);
                     }
                 }
+                // Limpe somente avisos de pendência, preservando erros reais.
+                const fotosPendentes = new Set((registro?.evidencias ?? []).map(e => e.itemId));
+                const respostasPendentes = new Set(Object.values(registro?.respostas ?? {}).map(r => r.itemId));
+                setErroResposta(atual => {
+                    let novo = atual;
+                    for (const [itemId, mensagem] of Object.entries(atual)) {
+                        const avisoFoto = mensagem === "Foto salva no dispositivo. Aguardando sincronização." ||
+                            mensagem === "Foto salva no dispositivo. Aguardando sincronização da resposta." ||
+                            mensagem === "Foto salva no dispositivo. Sincronização pendente.";
+                        const avisoResposta = mensagem === "Salvo no dispositivo. Aguardando sincronização.";
+                        if ((avisoFoto && !fotosPendentes.has(itemId)) ||
+                            (avisoResposta && !respostasPendentes.has(itemId))) {
+                            if (novo === atual) novo = { ...atual };
+                            delete novo[itemId];
+                        }
+                    }
+                    return novo;
+                });
                 setFotosLocais(fotos);
                 setFotoLocalAberta(atual => atual && ids.has(atual) ? atual : null);
                 if (ativo) setEstadoOffline({
