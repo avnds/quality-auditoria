@@ -51,7 +51,7 @@ export default function LoginPage() {
         }
     }
     return (
-        <main className="min-h-screen bg-white flex items-center justify-center px-4">
+        <main className="min-h-screen bg-surface flex items-center justify-center px-4">
             <div className="w-full max-w-md">
                 <div className="text-center mb-8">
                     <div className="flex items-center justify-center gap-3">
@@ -61,9 +61,9 @@ export default function LoginPage() {
                             className="h-15 w-15 object-contain"
                         />
 
-                        <h1 className="text-4xl font-bold text-[#12223f] font-['Montserrat']">
+                        <h1 className="text-4xl font-bold text-heading font-['Montserrat']">
                             Quality{" "}
-                            <span className="text-[#12223f] font-['Pacifico']">
+                            <span className="text-heading font-['Pacifico']">
                                 Auditoria
                             </span>
                         </h1>
@@ -71,17 +71,17 @@ export default function LoginPage() {
 
                     <div className="mx-auto mt-3 h-1 w-30 rounded-full bg-[#c22a2e]" />
 
-                    <p className="mt-4 text-gray-600">
+                    <p className="mt-4 text-muted-text">
                         Sistema de gestão de auditorias da qualidade
                     </p>
                 </div>
 
-                <div className="rounded-2xl border-2 border-[#12223f] bg-white p-8 shadow-sm">
-                    <h2 className="text-2xl font-semibold text-[#12223f]">
+                <div className="rounded-2xl border-2 border-[#12223f] bg-surface p-8 shadow-sm">
+                    <h2 className="text-2xl font-semibold text-heading">
                         Entrar
                     </h2>
 
-                    <p className="mt-2 text-sm text-gray-500">
+                    <p className="mt-2 text-sm text-muted-text">
                         Acesse sua conta para continuar.
                     </p>
 
@@ -93,7 +93,7 @@ export default function LoginPage() {
                         <div>
                             <label
                                 htmlFor="email"
-                                className="mb-2 block text-sm font-medium text-gray-700"
+                                className="mb-2 block text-sm font-medium text-foreground"
                             >
                                 E-mail
                             </label>
@@ -104,7 +104,7 @@ export default function LoginPage() {
                                 type="email"
                                 placeholder="seu@email.com"
                                 autoComplete="email"
-                                className="w-full rounded-lg border text-gray-900 border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
+                                className="w-full rounded-lg border text-foreground border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
                             />
                         </div>
 
@@ -112,7 +112,7 @@ export default function LoginPage() {
                         <div>
                             <label
                                 htmlFor="password"
-                                className="mb-2 block text-sm font-medium text-gray-700"
+                                className="mb-2 block text-sm font-medium text-foreground"
                             >
                                 Senha
                             </label>
@@ -124,7 +124,7 @@ export default function LoginPage() {
                                     type={showPassword ? "text" : "password"}
                                     placeholder="Digite sua senha"
                                     autoComplete="current-password"
-                                    className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 text-gray-900 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
+                                    className="w-full rounded-lg border border-ui-border px-4 py-3 pr-12 text-foreground outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
                                 />
 
                                 <button
@@ -132,7 +132,7 @@ export default function LoginPage() {
                                     onClick={() =>
                                         setShowPassword((previous) => !previous)
                                     }
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-500 hover:text-[#12223f]"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted-text hover:text-heading"
                                     aria-label={
                                         showPassword
                                             ? "Ocultar senha"
@@ -146,7 +146,7 @@ export default function LoginPage() {
                         {error && (
                             <div
                                 role="alert"
-                                className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                                className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300"
                             >
                                 {error}
                             </div>
