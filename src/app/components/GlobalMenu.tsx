@@ -117,8 +117,8 @@ export default async function GlobalMenu() {
 
     return (
         <header className="sticky top-0 z-50 border-b border-ui-border bg-surface shadow-sm">
-            <div className="mx-auto flex min-h-20 max-w-7xl items-center gap-x-4 px-4 sm:gap-x-6 sm:px-6 lg:px-8">
-                <div className="flex min-w-0 items-center gap-4 sm:gap-8">
+            <div className="mx-auto flex min-h-20 max-w-7xl items-center gap-x-2 px-2 sm:gap-x-6 sm:px-6 lg:px-8">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-8">
                     <GlobalMenuMobile itens={itensVisiveis} />
                     <Link
                         href="/"
@@ -128,7 +128,7 @@ export default async function GlobalMenu() {
                         <img
                             src="/icone1.png"
                             alt="Quality Consultoria"
-                            className="h-12 w-auto object-contain"
+                            className="h-10 w-auto object-contain sm:h-12"
                         />
                     </Link>
 
@@ -137,8 +137,8 @@ export default async function GlobalMenu() {
                     </div>
                 </div>
 
-                <div className="ml-auto flex min-w-0 items-center gap-3 sm:gap-6">
-                    <div className="w-[100px] min-w-0 text-center sm:w-[160px] lg:w-[200px]">
+                <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-6">
+                    <div className="w-[76px] min-w-0 text-center sm:w-[160px] lg:w-[200px]">
                         <p className="break-words text-xs font-semibold leading-tight text-heading sm:text-sm">
                             {usuario.nome}
                         </p>
