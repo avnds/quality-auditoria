@@ -81,7 +81,7 @@ export default function AlterarPublicacaoVersaoButton({
             disabled={carregando}
             className={
                 publicada
-                    ? "rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    ? "rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-3 py-2 text-center text-xs font-semibold text-red-700 dark:text-red-300 transition hover:bg-red-100 dark:hover:bg-red-950 disabled:cursor-not-allowed disabled:opacity-50"
                     : "rounded-lg border border-[#22365b] bg-[#22365b] px-3 py-2 text-center text-xs font-semibold text-white transition hover:bg-[#1b2b49] disabled:cursor-not-allowed disabled:opacity-50"
             }
         >
