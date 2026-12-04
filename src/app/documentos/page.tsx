@@ -12,8 +12,8 @@ export default async function DocumentosPage({ searchParams }: PageProps) {
     if (!usuario) redirect("/login");
     if (!(await temPermissao(usuario.id, "documentos.visualizar"))) {
         return (
-            <main className="min-h-screen bg-slate-50 p-6">
-                <div className="mx-auto max-w-5xl rounded-xl bg-white p-8 text-red-700">
+            <main className="min-h-screen bg-muted-surface p-6">
+                <div className="mx-auto max-w-5xl rounded-xl bg-surface p-8 text-red-700 dark:text-red-300">
                     Você não possui permissão para visualizar documentos.
                 </div>
             </main>
@@ -46,17 +46,17 @@ export default async function DocumentosPage({ searchParams }: PageProps) {
     const podeGerenciarCatalogo = amplo && await temPermissao(usuario.id, "documentos.gerenciar_catalogo");
 
     return (
-        <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-8">
+        <main className="min-h-screen bg-muted-surface px-4 py-8 sm:px-8">
             <div className="mx-auto max-w-6xl">
                 <header className="mb-8">
                     {selecionada && (
-                        <Link href="/documentos" className="text-sm font-semibold text-[#22365b] hover:underline">
+                        <Link href="/documentos" className="text-sm font-semibold text-heading hover:underline">
                             ← Voltar para lojas
                         </Link>
                     )}
-                    <h1 className="mt-3 text-3xl font-bold text-[#12223f]">Documentação</h1>
+                    <h1 className="mt-3 text-3xl font-bold text-heading">Documentação</h1>
                     <div className="mt-2 h-1 w-20 rounded bg-[#c22a2e]" />
-                    <p className="mt-3 text-slate-600">
+                    <p className="mt-3 text-muted-text">
                         {selecionada
                             ? `${selecionada.cliente} • ${selecionada.nome}`
                             : "Selecione uma loja para acompanhar a situação dos documentos."}
@@ -66,7 +66,7 @@ export default async function DocumentosPage({ searchParams }: PageProps) {
                 {selecionada ? (
                     <DocumentosLoja key={selecionada.id} lojaId={selecionada.id} podeGerenciarInstancias={podeGerenciarInstancias} podeGerenciarLojas={podeGerenciarLojas} podeGerenciarCatalogo={podeGerenciarCatalogo} />
                 ) : lojas.length === 0 ? (
-                    <div className="rounded-xl border bg-white p-8 text-slate-600">
+                    <div className="rounded-xl border bg-surface p-8 text-muted-text">
                         Nenhuma loja disponível para seu usuário.
                     </div>
                 ) : (
@@ -75,13 +75,13 @@ export default async function DocumentosPage({ searchParams }: PageProps) {
                             <Link
                                 key={loja.id}
                                 href={`/documentos?lojaId=${encodeURIComponent(loja.id)}`}
-                                className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-[#22365b] hover:shadow-md"
+                                className="rounded-xl border border-ui-border bg-surface p-5 shadow-sm transition hover:border-[#22365b] hover:shadow-md"
                             >
-                                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-muted-text">
                                     {loja.cliente}
                                 </p>
-                                <h2 className="mt-2 text-lg font-semibold text-[#12223f]">{loja.nome}</h2>
-                                <p className="mt-4 text-sm font-semibold text-[#22365b]">Consultar documentos →</p>
+                                <h2 className="mt-2 text-lg font-semibold text-heading">{loja.nome}</h2>
+                                <p className="mt-4 text-sm font-semibold text-heading">Consultar documentos →</p>
                             </Link>
                         ))}
                     </section>
