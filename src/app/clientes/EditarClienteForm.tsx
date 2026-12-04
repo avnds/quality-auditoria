@@ -134,14 +134,14 @@ export default function EditarClienteForm({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
-                <div className="flex items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6">
+            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface shadow-xl">
+                <div className="flex items-start justify-between border-b border-ui-border px-5 py-4 sm:px-6">
                     <div>
-                        <h2 className="text-xl font-semibold text-[#12223f]">
+                        <h2 className="text-xl font-semibold text-heading">
                             Editar cliente
                         </h2>
 
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm text-muted-text">
                             Atualize os dados do cliente.
                         </p>
                     </div>
@@ -150,7 +150,7 @@ export default function EditarClienteForm({
                         type="button"
                         onClick={onClose}
                         disabled={ocupado}
-                        className="ml-4 text-2xl leading-none text-gray-400 transition hover:text-gray-700 disabled:opacity-50"
+                        className="ml-4 text-2xl leading-none text-muted-text transition hover:text-foreground disabled:opacity-50"
                         aria-label="Fechar"
                     >
                         ×
@@ -159,7 +159,7 @@ export default function EditarClienteForm({
 
                 <div className="space-y-5 p-5 sm:p-6">
                     <div>
-                        <label className="mb-1 block text-sm font-semibold text-gray-700">
+                        <label className="mb-1 block text-sm font-semibold text-foreground">
                             Razão social
                         </label>
 
@@ -170,12 +170,12 @@ export default function EditarClienteForm({
                                 setRazaoSocial(e.target.value)
                             }
                             disabled={ocupado}
-                            className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                            className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                         />
                     </div>
 
                     <div>
-                        <label className="mb-1 block text-sm font-semibold text-gray-700">
+                        <label className="mb-1 block text-sm font-semibold text-foreground">
                             Nome fantasia
                         </label>
 
@@ -186,12 +186,12 @@ export default function EditarClienteForm({
                                 setNomeFantasia(e.target.value)
                             }
                             disabled={ocupado}
-                            className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                            className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                         />
                     </div>
 
                     <div>
-                        <label className="mb-1 block text-sm font-semibold text-gray-700">
+                        <label className="mb-1 block text-sm font-semibold text-foreground">
                             CNPJ
                         </label>
 
@@ -202,12 +202,12 @@ export default function EditarClienteForm({
                                 setCnpj(e.target.value)
                             }
                             disabled={ocupado}
-                            className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                            className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                         />
                     </div>
 
                     <div>
-                        <label className="mb-1 block text-sm font-semibold text-gray-700">
+                        <label className="mb-1 block text-sm font-semibold text-foreground">
                             E-mail
                         </label>
 
@@ -218,24 +218,24 @@ export default function EditarClienteForm({
                                 setEmail(e.target.value)
                             }
                             disabled={ocupado}
-                            className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                            className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                         />
                     </div>
 
-                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                    <div className="rounded-xl border border-ui-border bg-muted-surface p-4">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                                <p className="text-sm font-semibold text-gray-700">
+                                <p className="text-sm font-semibold text-foreground">
                                     Status do cliente
                                 </p>
 
-                                <p className="mt-1 text-sm text-gray-500">
+                                <p className="mt-1 text-sm text-muted-text">
                                     Atualmente:{" "}
                                     <span
                                         className={
                                             cliente.ativo === 1
-                                                ? "font-semibold text-green-700"
-                                                : "font-semibold text-red-700"
+                                                ? "font-semibold text-green-700 dark:text-green-300"
+                                                : "font-semibold text-red-700 dark:text-red-300"
                                         }
                                     >
                                         {cliente.ativo === 1
@@ -251,8 +251,8 @@ export default function EditarClienteForm({
                                 disabled={ocupado}
                                 className={
                                     cliente.ativo === 1
-                                        ? "w-full rounded-lg border border-red-200 px-4 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60 sm:w-auto"
-                                        : "w-full rounded-lg border border-green-200 px-4 py-3 text-sm font-semibold text-green-700 transition hover:bg-green-50 disabled:opacity-60 sm:w-auto"
+                                        ? "w-full rounded-lg border border-red-200 dark:border-red-800 px-4 py-3 text-sm font-semibold text-red-700 dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950 disabled:opacity-60 sm:w-auto"
+                                        : "w-full rounded-lg border border-green-200 dark:border-green-800 px-4 py-3 text-sm font-semibold text-green-700 dark:text-green-300 transition hover:bg-green-50 dark:hover:bg-green-950 disabled:opacity-60 sm:w-auto"
                                 }
                             >
                                 {alterandoStatus
@@ -265,17 +265,17 @@ export default function EditarClienteForm({
                     </div>
 
                     {erro && (
-                        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                        <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300">
                             {erro}
                         </div>
                     )}
 
-                    <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
+                    <div className="flex flex-col-reverse gap-3 border-t border-ui-border pt-5 sm:flex-row sm:justify-end">
                         <button
                             type="button"
                             onClick={onClose}
                             disabled={ocupado}
-                            className="w-full rounded-lg border border-gray-300 px-5 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 sm:w-auto"
+                            className="w-full rounded-lg border border-ui-border px-5 py-3 font-semibold text-foreground transition hover:bg-muted-surface disabled:opacity-60 sm:w-auto"
                         >
                             Cancelar
                         </button>
