@@ -38,7 +38,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <script dangerouslySetInnerHTML={{ __html: `(function(){var t;try{t=localStorage.getItem("quality-theme")}catch(e){}document.documentElement.dataset.theme=t==="light"||t==="dark"?t:(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");})();` }} />
+        <script dangerouslySetInnerHTML={{ __html: `(function(){var t;try{t=localStorage.getItem("quality-theme")}catch(e){}var r=document.documentElement;t=t==="light"||t==="dark"?t:"system";var d=t==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;r.dataset.themePreference=t;r.dataset.theme=d;r.style.colorScheme=d;})();` }} />
         <ThemeController />
         <GlobalMenu />
 
