@@ -299,7 +299,7 @@ export default function TreinamentosManager({ lojaId }: Props) {
                                 <h3 className="font-semibold text-heading">Participantes *</h3>
                                 <p className="text-xs text-muted-text">Somente colaboradores ativos desta loja.</p>
                             </div>
-                            <span className="rounded-full bg-[#22365b]/10 px-3 py-1 text-xs font-semibold text-heading">
+                            <span className="rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-heading">
                                 {selecionados.length} selecionado(s)
                             </span>
                         </div>
@@ -417,7 +417,7 @@ export default function TreinamentosManager({ lojaId }: Props) {
                                             Validade: {treinamento.validade_meses ? `${treinamento.validade_meses} meses · vence em ${formatarData(calcularVencimento(treinamento.data_realizacao, treinamento.validade_meses))}` : "Não informada para este registro"}
                                         </p>
                                     </div>
-                                    <span className="w-fit rounded-full bg-[#22365b]/10 px-3 py-1 text-xs font-semibold text-heading">
+                                    <span className="w-fit rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-heading">
                                         {Number(treinamento.total_participantes)} participante(s)
                                     </span>
                                 </div>
