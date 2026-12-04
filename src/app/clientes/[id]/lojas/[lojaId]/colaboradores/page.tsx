@@ -20,10 +20,10 @@ export default async function ColaboradoresPage({ params }: PageProps) {
 
     if (!permitido) {
         return (
-            <main className="min-h-screen bg-gray-50 p-8">
-                <div className="mx-auto max-w-5xl rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
-                    <h1 className="text-xl font-semibold text-[#c22a2e]">Acesso não permitido</h1>
-                    <p className="mt-2 text-slate-600">Você não possui permissão para visualizar colaboradores.</p>
+            <main className="min-h-screen bg-muted-surface p-8">
+                <div className="mx-auto max-w-5xl rounded-2xl border border-red-200 dark:border-red-800 bg-surface p-8 shadow-sm">
+                    <h1 className="text-xl font-semibold text-[#c22a2e] dark:text-red-300">Acesso não permitido</h1>
+                    <p className="mt-2 text-muted-text">Você não possui permissão para visualizar colaboradores.</p>
                 </div>
             </main>
         );
@@ -69,18 +69,18 @@ export default async function ColaboradoresPage({ params }: PageProps) {
         await temPermissao(usuario.id, "colaboradores.gerenciar");
 
     return (
-        <main className="min-h-screen bg-gray-50 p-6 sm:p-8">
+        <main className="min-h-screen bg-muted-surface p-6 sm:p-8">
             <div className="mx-auto max-w-5xl">
                 <div className="mb-6">
                     <Link
                         href={`/clientes/${clienteId}/lojas`}
-                        className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                        className="inline-flex items-center rounded-lg border border-ui-border bg-surface px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted-surface"
                     >
                         ← Voltar para lojas
                     </Link>
-                    <h1 className="mt-5 text-3xl font-bold text-[#12223f]">Colaboradores</h1>
+                    <h1 className="mt-5 text-3xl font-bold text-heading">Colaboradores</h1>
                     <div className="mt-2 h-1 w-20 rounded-full bg-[#c22a2e]" />
-                    <p className="mt-3 text-slate-600">
+                    <p className="mt-3 text-muted-text">
                         {String(loja.nome)} • {String(loja.nome_fantasia)}
                     </p>
                 </div>
@@ -88,11 +88,11 @@ export default async function ColaboradoresPage({ params }: PageProps) {
                 {podeGerenciar ? (
                     <ColaboradoresManager lojaId={lojaId} lojaNome={String(loja.nome)} podeAlterarStatus={podeAlterarStatus} />
                 ) : (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                        <p className="text-sm text-slate-600">
+                    <div className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm">
+                        <p className="text-sm text-muted-text">
                             Você possui acesso de consulta aos colaboradores desta loja.
                         </p>
-                        <p className="mt-2 text-sm text-slate-500">
+                        <p className="mt-2 text-sm text-muted-text">
                             A edição e o cadastro são restritos à supervisão.
                         </p>
                     </div>
