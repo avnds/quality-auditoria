@@ -33,49 +33,49 @@ export default function ChecklistsTable({
     const [checklists] = useState(checklistsIniciais);
 
     return (
-        <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+        <div className="mt-6 overflow-hidden rounded-2xl border border-ui-border/80 bg-surface shadow-sm">
             {/* Desktop */}
             <div className="hidden md:block">
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[800px]">
                         <thead>
-                            <tr className="border-b border-slate-200 bg-slate-50">
-                                <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            <tr className="border-b border-ui-border bg-muted-surface">
+                                <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-text">
                                     Checklist
                                 </th>
 
-                                <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-text">
                                     Setor
                                 </th>
 
-                                <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-text">
                                     Descrição
                                 </th>
 
-                                <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted-text">
                                     Status
                                 </th>
 
                                 {podeGerenciar && (
-                                    <th className="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                    <th className="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wide text-muted-text">
                                         Ações
                                     </th>
                                 )}
                             </tr>
                         </thead>
 
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-ui-border">
                             {checklists.length === 0 ? (
                                 <tr>
                                     <td
                                         colSpan={podeGerenciar ? 5 : 4}
                                         className="px-6 py-12 text-center"
                                     >
-                                        <p className="text-sm font-medium text-slate-600">
+                                        <p className="text-sm font-medium text-muted-text">
                                             Nenhum checklist cadastrado.
                                         </p>
 
-                                        <p className="mt-1 text-sm text-slate-400">
+                                        <p className="mt-1 text-sm text-muted-text">
                                             Os checklists cadastrados aparecerão
                                             aqui.
                                         </p>
@@ -85,33 +85,33 @@ export default function ChecklistsTable({
                                 checklists.map((checklist) => (
                                     <tr
                                         key={checklist.id}
-                                        className="transition hover:bg-slate-50/70"
+                                        className="transition hover:bg-muted-surface/70"
                                     >
                                         <td className="px-6 py-4">
-                                            <div className="font-medium text-slate-800">
+                                            <div className="font-medium text-foreground">
                                                 {checklist.nome}
                                             </div>
                                         </td>
 
                                         <td className="px-6 py-4">
-                                            <span className="inline-flex rounded-lg bg-slate-100 px-3 py-1 text-sm font-medium text-[#22365b]">
+                                            <span className="inline-flex rounded-lg bg-muted-surface px-3 py-1 text-sm font-medium text-heading">
                                                 {checklist.setorNome}
                                             </span>
                                         </td>
 
                                         <td className="max-w-md px-6 py-4">
-                                            <p className="truncate text-sm text-slate-600">
+                                            <p className="truncate text-sm text-muted-text">
                                                 {checklist.descricao || "—"}
                                             </p>
                                         </td>
 
                                         <td className="px-6 py-4">
                                             {checklist.ativo ? (
-                                                <span className="inline-flex rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
+                                                <span className="inline-flex rounded-full bg-green-50 dark:bg-green-950 px-3 py-1 text-xs font-semibold text-green-700 dark:text-green-300">
                                                     Ativo
                                                 </span>
                                             ) : (
-                                                <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
+                                                <span className="inline-flex rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-muted-text">
                                                     Inativo
                                                 </span>
                                             )}
@@ -128,7 +128,7 @@ export default function ChecklistsTable({
 
                                                     <Link
                                                         href={`/checklists/${checklist.id}/versoes`}
-                                                        className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#22365b] transition hover:bg-slate-50"
+                                                        className="rounded-lg border border-ui-border px-3 py-2 text-xs font-semibold text-heading transition hover:bg-muted-surface"
                                                     >
                                                         Versões
                                                     </Link>
@@ -154,16 +154,16 @@ export default function ChecklistsTable({
             <div className="md:hidden">
                 {checklists.length === 0 ? (
                     <div className="px-6 py-12 text-center">
-                        <p className="text-sm font-medium text-slate-600">
+                        <p className="text-sm font-medium text-muted-text">
                             Nenhum checklist cadastrado.
                         </p>
 
-                        <p className="mt-1 text-sm text-slate-400">
+                        <p className="mt-1 text-sm text-muted-text">
                             Os checklists cadastrados aparecerão aqui.
                         </p>
                     </div>
                 ) : (
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-ui-border">
                         {checklists.map((checklist) => (
                             <div
                                 key={checklist.id}
@@ -171,37 +171,37 @@ export default function ChecklistsTable({
                             >
                                 <div className="flex items-start justify-between gap-4">
                                     <div className="min-w-0">
-                                        <h3 className="font-semibold text-slate-800">
+                                        <h3 className="font-semibold text-foreground">
                                             {checklist.nome}
                                         </h3>
 
                                         <div className="mt-2">
-                                            <span className="inline-flex rounded-lg bg-slate-100 px-3 py-1 text-xs font-medium text-[#22365b]">
+                                            <span className="inline-flex rounded-lg bg-muted-surface px-3 py-1 text-xs font-medium text-heading">
                                                 {checklist.setorNome}
                                             </span>
                                         </div>
                                     </div>
 
                                     {checklist.ativo ? (
-                                        <span className="shrink-0 rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
+                                        <span className="shrink-0 rounded-full bg-green-50 dark:bg-green-950 px-3 py-1 text-xs font-semibold text-green-700 dark:text-green-300">
                                             Ativo
                                         </span>
                                     ) : (
-                                        <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
+                                        <span className="shrink-0 rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-muted-text">
                                             Inativo
                                         </span>
                                     )}
                                 </div>
 
                                 <div className="mt-4">
-                                    <p className="text-sm leading-6 text-slate-600">
+                                    <p className="text-sm leading-6 text-muted-text">
                                         {checklist.descricao ||
                                             "Sem descrição cadastrada."}
                                     </p>
                                 </div>
 
                                 {podeGerenciar && (
-                                    <div className="mt-4 flex justify-end border-t border-slate-100 pt-4">
+                                    <div className="mt-4 flex justify-end border-t border-ui-border pt-4">
                                         <div className="flex flex-wrap justify-end gap-2">
                                             <EditarChecklistButton
                                                 checklist={checklist}
@@ -211,7 +211,7 @@ export default function ChecklistsTable({
 
                                             <Link
                                                 href={`/checklists/${checklist.id}/versoes`}
-                                                className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#22365b] transition hover:bg-slate-50"
+                                                className="rounded-lg border border-ui-border px-3 py-2 text-xs font-semibold text-heading transition hover:bg-muted-surface"
                                             >
                                                 Versões
                                             </Link>
