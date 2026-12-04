@@ -120,8 +120,8 @@ export default function SetoresLoja({
 
     if (carregando) {
         return (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-                <p className="text-sm text-slate-500">
+            <div className="rounded-2xl border border-ui-border/80 bg-surface p-5 shadow-sm">
+                <p className="text-sm text-muted-text">
                     Carregando setores...
                 </p>
             </div>
@@ -129,13 +129,13 @@ export default function SetoresLoja({
     }
 
     return (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl border border-ui-border/80 bg-surface p-5 shadow-sm">
             <div className="mb-5">
-                <h3 className="text-lg font-bold text-[#12223f]">
+                <h3 className="text-lg font-bold text-heading">
                     Setores da loja
                 </h3>
 
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-sm text-muted-text">
                     {podeGerenciar
                         ? "Selecione os setores que fazem parte desta loja."
                         : "Setores configurados para esta loja."}
@@ -143,19 +143,19 @@ export default function SetoresLoja({
             </div>
 
             {erro && (
-                <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <div className="mb-4 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300">
                     {erro}
                 </div>
             )}
 
             {mensagem && (
-                <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+                <div className="mb-4 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 px-4 py-3 text-sm text-green-700 dark:text-green-300">
                     {mensagem}
                 </div>
             )}
 
             {setores.length === 0 ? (
-                <div className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                <div className="rounded-xl bg-muted-surface px-4 py-6 text-center text-sm text-muted-text">
                     Nenhum setor ativo cadastrado.
                 </div>
             ) : (
@@ -165,12 +165,12 @@ export default function SetoresLoja({
                             key={setor.id}
                             className={`flex items-center gap-3 rounded-xl border px-4 py-3 transition ${
                                 podeGerenciar
-                                    ? "cursor-pointer hover:bg-slate-50"
+                                    ? "cursor-pointer hover:bg-muted-surface"
                                     : "cursor-default"
                             } ${
                                 setor.associado
-                                    ? "border-[#12223f]/20 bg-slate-50"
-                                    : "border-slate-200"
+                                    ? "border-[#12223f]/20 bg-muted-surface"
+                                    : "border-ui-border"
                             }`}
                         >
                             <input
@@ -186,12 +186,12 @@ export default function SetoresLoja({
                             />
 
                             <div className="min-w-0">
-                                <p className="text-sm font-semibold text-slate-800">
+                                <p className="text-sm font-semibold text-foreground">
                                     {setor.nome}
                                 </p>
 
                                 {setor.descricao && (
-                                    <p className="mt-0.5 text-xs text-slate-500">
+                                    <p className="mt-0.5 text-xs text-muted-text">
                                         {setor.descricao}
                                     </p>
                                 )}
