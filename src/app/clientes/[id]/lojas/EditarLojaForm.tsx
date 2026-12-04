@@ -144,14 +144,14 @@ export default function EditarLojaForm({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
-                <div className="flex items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6">
+            <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-surface shadow-xl">
+                <div className="flex items-start justify-between border-b border-ui-border px-5 py-4 sm:px-6">
                     <div>
-                        <h2 className="text-xl font-semibold text-[#12223f]">
+                        <h2 className="text-xl font-semibold text-heading">
                             Editar loja
                         </h2>
 
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm text-muted-text">
                             Altere os dados do estabelecimento.
                         </p>
                     </div>
@@ -160,7 +160,7 @@ export default function EditarLojaForm({
                         type="button"
                         onClick={onClose}
                         disabled={salvando}
-                        className="ml-4 text-2xl leading-none text-gray-400 transition hover:text-gray-700 disabled:opacity-50"
+                        className="ml-4 text-2xl leading-none text-muted-text transition hover:text-foreground disabled:opacity-50"
                         aria-label="Fechar"
                     >
                         ×
@@ -168,13 +168,13 @@ export default function EditarLojaForm({
                 </div>
 
                 {carregando ? (
-                    <div className="p-6 text-sm text-gray-500">
+                    <div className="p-6 text-sm text-muted-text">
                         Carregando dados da loja...
                     </div>
                 ) : (
                     <div className="space-y-5 p-5 sm:p-6">
                         <div>
-                            <label className="mb-1 block text-sm font-semibold text-gray-700">
+                            <label className="mb-1 block text-sm font-semibold text-foreground">
                                 Nome da loja *
                             </label>
                             <input
@@ -182,12 +182,12 @@ export default function EditarLojaForm({
                                 value={nome}
                                 onChange={(e) => setNome(e.target.value)}
                                 disabled={salvando}
-                                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                                className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                             />
                         </div>
 
                         <div>
-                            <label className="mb-1 block text-sm font-semibold text-gray-700">
+                            <label className="mb-1 block text-sm font-semibold text-foreground">
                                 CNPJ
                             </label>
                             <input
@@ -196,12 +196,12 @@ export default function EditarLojaForm({
                                 onChange={(e) => setCnpj(e.target.value)}
                                 disabled={salvando}
                                 placeholder="00.000.000/0000-00"
-                                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                                className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                             />
                         </div>
 
                         <div>
-                            <label className="mb-1 block text-sm font-semibold text-gray-700">
+                            <label className="mb-1 block text-sm font-semibold text-foreground">
                                 Endereço *
                             </label>
                             <input
@@ -209,13 +209,13 @@ export default function EditarLojaForm({
                                 value={endereco}
                                 onChange={(e) => setEndereco(e.target.value)}
                                 disabled={salvando}
-                                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                                className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                             />
                         </div>
 
                         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                             <div>
-                                <label className="mb-1 block text-sm font-semibold text-gray-700">
+                                <label className="mb-1 block text-sm font-semibold text-foreground">
                                     Número
                                 </label>
                                 <input
@@ -223,12 +223,12 @@ export default function EditarLojaForm({
                                     value={numero}
                                     onChange={(e) => setNumero(e.target.value)}
                                     disabled={salvando}
-                                    className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                                    className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                                 />
                             </div>
 
                             <div>
-                                <label className="mb-1 block text-sm font-semibold text-gray-700">
+                                <label className="mb-1 block text-sm font-semibold text-foreground">
                                     Complemento
                                 </label>
                                 <input
@@ -238,13 +238,13 @@ export default function EditarLojaForm({
                                         setComplemento(e.target.value)
                                     }
                                     disabled={salvando}
-                                    className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                                    className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                                 />
                             </div>
                         </div>
 
                         <div>
-                            <label className="mb-1 block text-sm font-semibold text-gray-700">
+                            <label className="mb-1 block text-sm font-semibold text-foreground">
                                 Bairro
                             </label>
                             <input
@@ -252,13 +252,13 @@ export default function EditarLojaForm({
                                 value={bairro}
                                 onChange={(e) => setBairro(e.target.value)}
                                 disabled={salvando}
-                                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                                className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                             />
                         </div>
 
                         <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
                             <div className="sm:col-span-2">
-                                <label className="mb-1 block text-sm font-semibold text-gray-700">
+                                <label className="mb-1 block text-sm font-semibold text-foreground">
                                     Cidade *
                                 </label>
                                 <input
@@ -266,12 +266,12 @@ export default function EditarLojaForm({
                                     value={cidade}
                                     onChange={(e) => setCidade(e.target.value)}
                                     disabled={salvando}
-                                    className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                                    className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                                 />
                             </div>
 
                             <div>
-                                <label className="mb-1 block text-sm font-semibold text-gray-700">
+                                <label className="mb-1 block text-sm font-semibold text-foreground">
                                     Estado *
                                 </label>
                                 <input
@@ -282,13 +282,13 @@ export default function EditarLojaForm({
                                         setEstado(e.target.value.toUpperCase())
                                     }
                                     disabled={salvando}
-                                    className="w-full rounded-lg border border-gray-300 px-4 py-3 uppercase outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                                    className="w-full rounded-lg border border-ui-border px-4 py-3 uppercase outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                                 />
                             </div>
                         </div>
 
                         <div>
-                            <label className="mb-1 block text-sm font-semibold text-gray-700">
+                            <label className="mb-1 block text-sm font-semibold text-foreground">
                                 CEP
                             </label>
                             <input
@@ -297,22 +297,22 @@ export default function EditarLojaForm({
                                 onChange={(e) => setCep(e.target.value)}
                                 disabled={salvando}
                                 placeholder="00000-000"
-                                className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-50"
+                                className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                             />
                         </div>
 
                         {erro && (
-                            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                            <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300">
                                 {erro}
                             </div>
                         )}
 
-                        <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
+                        <div className="flex flex-col-reverse gap-3 border-t border-ui-border pt-5 sm:flex-row sm:justify-end">
                             <button
                                 type="button"
                                 onClick={onClose}
                                 disabled={salvando}
-                                className="w-full rounded-lg border border-gray-300 px-5 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 sm:w-auto"
+                                className="w-full rounded-lg border border-ui-border px-5 py-3 font-semibold text-foreground transition hover:bg-muted-surface disabled:opacity-60 sm:w-auto"
                             >
                                 Cancelar
                             </button>
