@@ -36,14 +36,14 @@ export default async function ClientesPage() {
         perfil !== "CONSULTOR"
     ) {
         return (
-            <main className="min-h-screen bg-gray-50 p-8">
+            <main className="min-h-screen bg-muted-surface p-8">
                 <div className="mx-auto max-w-7xl">
-                    <div className="rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
-                        <h1 className="text-xl font-semibold text-[#c22a2e]">
+                    <div className="rounded-2xl border border-red-200 dark:border-red-800 bg-surface p-8 shadow-sm">
+                        <h1 className="text-xl font-semibold text-[#c22a2e] dark:text-red-300">
                             Acesso não permitido
                         </h1>
 
-                        <p className="mt-2 text-gray-600">
+                        <p className="mt-2 text-muted-text">
                             Você não possui permissão para visualizar os clientes.
                         </p>
                     </div>
@@ -105,30 +105,30 @@ export default async function ClientesPage() {
     }));
 
     return (
-        <main className="min-h-screen bg-gray-50 p-8">
+        <main className="min-h-screen bg-muted-surface p-8">
             <div className="mx-auto max-w-7xl">
 
                 <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-[#12223f] font-['Montserrat']">
+                    <h1 className="text-3xl font-bold text-heading font-['Montserrat']">
                         Clientes
                     </h1>
 
                     <div className="mt-2 h-1 w-20 rounded-full bg-[#c22a2e]" />
 
-                    <p className="mt-3 text-gray-600">
+                    <p className="mt-3 text-muted-text">
                         Gerencie os clientes e seus respectivos estabelecimentos.
                     </p>
                 </div>
 
-                <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <div className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm">
 
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            <h2 className="text-xl font-semibold text-[#12223f]">
+                            <h2 className="text-xl font-semibold text-heading">
                                 Clientes cadastrados
                             </h2>
 
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Consulte e gerencie os clientes do sistema.
                             </p>
                         </div>
@@ -142,7 +142,7 @@ export default async function ClientesPage() {
                     <div className="mt-8">
 
                         {clientes.length === 0 ? (
-                            <div className="rounded-xl border border-gray-200 px-5 py-12 text-center text-gray-500">
+                            <div className="rounded-xl border border-ui-border px-5 py-12 text-center text-muted-text">
                                 Nenhum cliente cadastrado.
                             </div>
                         ) : (
