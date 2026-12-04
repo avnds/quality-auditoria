@@ -31,14 +31,14 @@ export default async function UsuariosPage() {
 
     if (perfil !== "MASTER" && perfil !== "SUPERVISORA") {
         return (
-            <main className="min-h-screen bg-gray-50 p-8">
+            <main className="min-h-screen bg-muted-surface p-8">
                 <div className="mx-auto max-w-7xl">
-                    <div className="rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
-                        <h1 className="text-xl font-semibold text-[#c22a2e]">
+                    <div className="rounded-2xl border border-red-200 dark:border-red-800 bg-surface p-8 shadow-sm">
+                        <h1 className="text-xl font-semibold text-[#c22a2e] dark:text-red-300">
                             Acesso não permitido
                         </h1>
 
-                        <p className="mt-2 text-gray-600">
+                        <p className="mt-2 text-muted-text">
                             Você não possui permissão para visualizar os usuários.
                         </p>
                     </div>
@@ -82,28 +82,28 @@ export default async function UsuariosPage() {
     }));
 
     return (
-        <main className="min-h-screen bg-gray-50 p-8">
+        <main className="min-h-screen bg-muted-surface p-8">
             <div className="mx-auto max-w-7xl">
                 <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-[#12223f] font-['Montserrat']">
+                    <h1 className="text-3xl font-bold text-heading font-['Montserrat']">
                         Usuários
                     </h1>
 
                     <div className="mt-2 h-1 w-20 rounded-full bg-[#c22a2e]" />
 
-                    <p className="mt-3 text-gray-600">
+                    <p className="mt-3 text-muted-text">
                         Gerencie os usuários e seus respectivos acessos ao sistema.
                     </p>
                 </div>
 
-                <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <div className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            <h2 className="text-xl font-semibold text-[#12223f]">
+                            <h2 className="text-xl font-semibold text-heading">
                                 Usuários cadastrados
                             </h2>
 
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Consulte e gerencie os usuários do sistema.
                             </p>
                         </div>
