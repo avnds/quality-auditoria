@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ThemeSelector from "@/app/components/ThemeSelector";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { temPermissao } from "@/lib/auth/authorization";
 import LogoutButton from "@/app/components/LogoutButton";
@@ -115,7 +116,7 @@ export default async function GlobalMenu() {
     }
 
     return (
-        <header className="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm">
+        <header className="sticky top-0 z-50 border-b border-ui-border bg-surface shadow-sm">
             <div className="mx-auto flex min-h-20 max-w-7xl items-center gap-x-4 px-4 sm:gap-x-6 sm:px-6 lg:px-8">
                 <div className="flex min-w-0 items-center gap-4 sm:gap-8">
                     <GlobalMenuMobile itens={itensVisiveis} />
@@ -138,16 +139,17 @@ export default async function GlobalMenu() {
 
                 <div className="ml-auto flex min-w-0 items-center gap-3 sm:gap-6">
                     <div className="w-[100px] min-w-0 text-center sm:w-[160px] lg:w-[200px]">
-                        <p className="break-words text-xs font-semibold leading-tight text-[#22365b] sm:text-sm">
+                        <p className="break-words text-xs font-semibold leading-tight text-heading sm:text-sm">
                             {usuario.nome}
                         </p>
 
-                        <p className="text-xs font-medium text-slate-500">
+                        <p className="text-xs font-medium text-muted-text">
                             {usuario.perfil}
                         </p>
                     </div>
 
-                    <div className="shrink-0 pt-0">
+                    <div className="flex shrink-0 flex-col items-end gap-1 py-2">
+                        <ThemeSelector />
                         <LogoutButton />
                     </div>
                 </div>
