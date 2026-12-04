@@ -86,44 +86,44 @@ export default async function VersoesPage({
         usuario.perfil === "SUPERVISORA";
 
     return (
-        <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+        <main className="min-h-screen bg-muted-surface px-4 py-8 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-6xl">
                 <div className="mb-6">
                     <Link
                         href="/checklists"
-                        className="text-sm font-medium text-[#22365b] hover:underline"
+                        className="text-sm font-medium text-heading hover:underline"
                     >
                         ← Voltar para Checklists
                     </Link>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+                <div className="rounded-2xl border border-ui-border/80 bg-surface p-6 shadow-sm">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                             <div className="flex items-center gap-3">
-                                <h1 className="text-2xl font-bold text-[#12223f]">
+                                <h1 className="text-2xl font-bold text-heading">
                                     {String(checklist.nome)}
                                 </h1>
 
                                 {Number(checklist.ativo) === 1 ? (
-                                    <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
+                                    <span className="rounded-full bg-green-50 dark:bg-green-950 px-3 py-1 text-xs font-semibold text-green-700 dark:text-green-300">
                                         Ativo
                                     </span>
                                 ) : (
-                                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
+                                    <span className="rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-muted-text">
                                         Inativo
                                     </span>
                                 )}
                             </div>
 
                             <div className="mt-2">
-                                <span className="inline-flex rounded-lg bg-slate-100 px-3 py-1 text-xs font-medium text-[#22365b]">
+                                <span className="inline-flex rounded-lg bg-muted-surface px-3 py-1 text-xs font-medium text-heading">
                                     {String(checklist.setor_nome)}
                                 </span>
                             </div>
 
                             {checklist.descricao && (
-                                <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-600">
+                                <p className="mt-4 max-w-3xl text-sm leading-6 text-muted-text">
                                     {String(checklist.descricao)}
                                 </p>
                             )}
@@ -135,25 +135,25 @@ export default async function VersoesPage({
                     </div>
                 </div>
 
-                <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                    <div className="border-b border-slate-200 bg-slate-50 px-6 py-4">
-                        <h2 className="text-sm font-semibold text-slate-700">
+                <div className="mt-6 overflow-hidden rounded-2xl border border-ui-border/80 bg-surface shadow-sm">
+                    <div className="border-b border-ui-border bg-muted-surface px-6 py-4">
+                        <h2 className="text-sm font-semibold text-foreground">
                             Versões do Checklist
                         </h2>
                     </div>
 
                     {versoes.length === 0 ? (
                         <div className="px-6 py-12 text-center">
-                            <p className="text-sm font-medium text-slate-600">
+                            <p className="text-sm font-medium text-muted-text">
                                 Nenhuma versão cadastrada.
                             </p>
 
-                            <p className="mt-1 text-sm text-slate-400">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Crie a primeira versão deste checklist.
                             </p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-slate-100">
+                        <div className="divide-y divide-ui-border">
                             {versoes.map((versao) => (
                                 <div
                                     key={versao.id}
@@ -161,23 +161,23 @@ export default async function VersoesPage({
                                 >
                                     <div>
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <h3 className="font-semibold text-slate-800">
+                                            <h3 className="font-semibold text-foreground">
                                                 Versão {versao.numero}
                                             </h3>
 
                                             {versao.publicada && (
-                                                <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
+                                                <span className="rounded-full bg-green-50 dark:bg-green-950 px-3 py-1 text-xs font-semibold text-green-700 dark:text-green-300">
                                                     Publicada
                                                 </span>
                                             )}
                                         </div>
 
-                                        <p className="mt-1 text-sm text-slate-600">
+                                        <p className="mt-1 text-sm text-muted-text">
                                             {versao.descricao ||
                                                 "Sem descrição cadastrada."}
                                         </p>
 
-                                        <p className="mt-2 text-xs text-slate-400">
+                                        <p className="mt-2 text-xs text-muted-text">
                                             Criada em {versao.criadaEm}
                                         </p>
 
@@ -188,7 +188,7 @@ export default async function VersoesPage({
                                     {podeGerenciar && !versao.publicada && Number(checklist.ativo) === 1 && <EditarVersaoButton checklistId={id} versaoId={versao.id} numero={versao.numero} descricao={versao.descricao} />}
                                     <Link
                                         href={`/checklists/${id}/versoes/${versao.id}/secoes`}
-                                        className="rounded-lg border border-slate-200 px-3 py-2 text-center text-xs font-semibold text-[#22365b] transition hover:bg-slate-50"
+                                        className="rounded-lg border border-ui-border px-3 py-2 text-center text-xs font-semibold text-heading transition hover:bg-muted-surface"
                                     >
                                         Seções
                                     </Link>
