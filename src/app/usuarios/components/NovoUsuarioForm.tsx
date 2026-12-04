@@ -68,14 +68,14 @@ export default function NovoUsuarioForm({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
-                <div className="flex items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6">
+            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface shadow-xl">
+                <div className="flex items-start justify-between border-b border-ui-border px-5 py-4 sm:px-6">
                     <div>
-                        <h2 className="text-xl font-semibold text-[#12223f]">
+                        <h2 className="text-xl font-semibold text-heading">
                             Novo usuário
                         </h2>
 
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm text-muted-text">
                             Cadastre um novo usuário no sistema.
                         </p>
                     </div>
@@ -83,7 +83,7 @@ export default function NovoUsuarioForm({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="ml-4 text-2xl leading-none text-gray-400 transition hover:text-gray-700"
+                        className="ml-4 text-2xl leading-none text-muted-text transition hover:text-foreground"
                         aria-label="Fechar"
                     >
                         ×
@@ -94,7 +94,7 @@ export default function NovoUsuarioForm({
                     <div>
                         <label
                             htmlFor="novo-usuario-nome"
-                            className="mb-2 block text-sm font-semibold text-gray-700"
+                            className="mb-2 block text-sm font-semibold text-foreground"
                         >
                             Nome
                         </label>
@@ -107,14 +107,14 @@ export default function NovoUsuarioForm({
                                 setNome(event.target.value)
                             }
                             placeholder="Nome completo"
-                            className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
+                            className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
                         />
                     </div>
 
                     <div>
                         <label
                             htmlFor="novo-usuario-email"
-                            className="mb-2 block text-sm font-semibold text-gray-700"
+                            className="mb-2 block text-sm font-semibold text-foreground"
                         >
                             E-mail
                         </label>
@@ -127,14 +127,14 @@ export default function NovoUsuarioForm({
                                 setEmail(event.target.value)
                             }
                             placeholder="usuario@exemplo.com"
-                            className="w-full min-w-0 rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
+                            className="w-full min-w-0 rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
                         />
                     </div>
 
                     <div>
                         <label
                             htmlFor="novo-usuario-senha"
-                            className="mb-2 block text-sm font-semibold text-gray-700"
+                            className="mb-2 block text-sm font-semibold text-foreground"
                         >
                             Senha
                         </label>
@@ -147,14 +147,14 @@ export default function NovoUsuarioForm({
                                 setSenha(event.target.value)
                             }
                             placeholder="Digite a senha"
-                            className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
+                            className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
                         />
                     </div>
 
                     <div>
                         <label
                             htmlFor="novo-usuario-perfil"
-                            className="mb-2 block text-sm font-semibold text-gray-700"
+                            className="mb-2 block text-sm font-semibold text-foreground"
                         >
                             Perfil
                         </label>
@@ -165,7 +165,7 @@ export default function NovoUsuarioForm({
                             onChange={(event) =>
                                 setPerfil(event.target.value)
                             }
-                            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
+                            className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
                         >
                             <option value="CONSULTOR">
                                 Consultor
@@ -180,17 +180,17 @@ export default function NovoUsuarioForm({
                     </div>
 
                     {erro && (
-                        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                        <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm font-medium text-red-700 dark:text-red-300">
                             {erro}
                         </div>
                     )}
 
-                    <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
+                    <div className="flex flex-col-reverse gap-3 border-t border-ui-border pt-5 sm:flex-row sm:justify-end">
                         <button
                             type="button"
                             onClick={onClose}
                             disabled={salvando}
-                            className="w-full rounded-lg border border-gray-300 px-5 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 sm:w-auto"
+                            className="w-full rounded-lg border border-ui-border px-5 py-3 font-semibold text-foreground transition hover:bg-muted-surface disabled:opacity-60 sm:w-auto"
                         >
                             Cancelar
                         </button>
