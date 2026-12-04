@@ -1485,10 +1485,10 @@ export default function ExecucaoAuditoriaPage() {
 
     if (carregando) {
         return (
-            <main className="min-h-screen bg-gray-50 p-6">
+            <main className="min-h-screen bg-muted-surface p-6">
                 <div className="mx-auto max-w-7xl">
-                    <div className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-                        <p className="text-gray-600">
+                    <div className="rounded-xl border border-ui-border bg-surface p-8 text-center shadow-sm">
+                        <p className="text-muted-text">
                             Carregando auditoria...
                         </p>
                     </div>
@@ -1499,21 +1499,21 @@ export default function ExecucaoAuditoriaPage() {
 
     if (erro || !auditoria) {
         return (
-            <main className="min-h-screen bg-gray-50 p-6">
+            <main className="min-h-screen bg-muted-surface p-6">
                 <div className="mx-auto max-w-7xl">
                     <Link
                         href="/auditorias"
-                        className="mb-6 inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 transition hover:bg-gray-50"
+                        className="mb-6 inline-flex min-h-[44px] items-center rounded-lg border border-ui-border bg-surface px-4 py-2 font-medium text-foreground transition hover:bg-muted-surface"
                     >
                         ← Voltar para auditorias
                     </Link>
 
-                    <div className="rounded-xl border border-red-200 bg-white p-8 text-center shadow-sm">
-                        <h1 className="text-lg font-semibold text-red-700">
+                    <div className="rounded-xl border border-red-200 dark:border-red-800 bg-surface p-8 text-center shadow-sm">
+                        <h1 className="text-lg font-semibold text-red-700 dark:text-red-300">
                             Não foi possível carregar a auditoria
                         </h1>
 
-                        <p className="mt-2 text-sm text-gray-600">
+                        <p className="mt-2 text-sm text-muted-text">
                             {erro ||
                                 "Auditoria não encontrada."}
                         </p>
@@ -1601,12 +1601,12 @@ export default function ExecucaoAuditoriaPage() {
 
 
     return (
-        <main className="min-h-screen bg-gray-50 p-6">
+        <main className="min-h-screen bg-muted-surface p-6">
             <div className="mx-auto max-w-7xl">
                 <div className="mb-6">
                     <Link
                         href="/auditorias"
-                        className="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 transition hover:bg-gray-50"
+                        className="inline-flex min-h-[44px] items-center rounded-lg border border-ui-border bg-surface px-4 py-2 font-medium text-foreground transition hover:bg-muted-surface"
                     >
                         ← Voltar para auditorias
                     </Link>
@@ -1629,22 +1629,22 @@ export default function ExecucaoAuditoriaPage() {
                         }}
                     />
 
-                    <p className="mt-3 text-gray-600">
+                    <p className="mt-3 text-muted-text">
                         Avalie cada item do checklist
                         durante a execução da auditoria.
                     </p>
                 </div>
 
                 {permiteOffline && (
-                    <section className="mb-4 rounded-xl border border-gray-300 bg-white p-4 text-gray-800 shadow-sm" aria-live="polite">
-                        <h2 className="font-semibold text-[#22365b]">Sincronização da auditoria</h2>
+                    <section className="mb-4 rounded-xl border border-ui-border bg-surface p-4 text-foreground shadow-sm" aria-live="polite">
+                        <h2 className="font-semibold text-heading">Sincronização da auditoria</h2>
                         <p className="text-sm">{estadoOffline.online ? "Rede conectada" : "Sem conexão"}</p>
                         <p className="text-sm">{cacheOffline === "confirmado" ? "Página armazenada no cache." : cacheOffline === "indisponivel" ? "Mantenha esta página aberta durante a execução offline. Não recarregue sem conexão." : "Cache ainda não confirmado. Evite recarregar sem conexão."}</p>
                         <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
                             <p>Respostas pendentes: <strong>{estadoOffline.respostas}</strong></p>
                             <p>Fotos pendentes: <strong>{estadoOffline.fotos}</strong></p>
                         </div>
-                        <p className="mt-2 text-sm text-gray-600">
+                        <p className="mt-2 text-sm text-muted-text">
                             {!estadoOffline.disponivel ? "Armazenamento local ainda não disponível." :
                                 estadoOffline.respostas + estadoOffline.fotos > 0 ? "Pendências locais aguardando sincronização." :
                                 "Nenhuma pendência registrada."}
@@ -1652,20 +1652,20 @@ export default function ExecucaoAuditoriaPage() {
                     </section>
                 )}
                 {/* DADOS DA AUDITORIA */}
-                <section className="mb-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                <section className="mb-8 rounded-xl border border-ui-border bg-surface p-6 shadow-sm">
                     <div className="mb-5">
-                        <h2 className="text-xl font-bold text-gray-800">
+                        <h2 className="text-xl font-bold text-foreground">
                             Dados da Auditoria
                         </h2>
                     </div>
 
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                         <div>
-                            <p className="text-sm font-medium text-gray-500">
+                            <p className="text-sm font-medium text-muted-text">
                                 Cliente
                             </p>
 
-                            <p className="mt-1 font-semibold text-gray-800">
+                            <p className="mt-1 font-semibold text-foreground">
                                 {
                                     auditoria.cliente_nome
                                 }
@@ -1673,21 +1673,21 @@ export default function ExecucaoAuditoriaPage() {
                         </div>
 
                         <div>
-                            <p className="text-sm font-medium text-gray-500">
+                            <p className="text-sm font-medium text-muted-text">
                                 Loja
                             </p>
 
-                            <p className="mt-1 font-semibold text-gray-800">
+                            <p className="mt-1 font-semibold text-foreground">
                                 {auditoria.loja_nome}
                             </p>
                         </div>
 
                         <div>
-                            <p className="text-sm font-medium text-gray-500">
+                            <p className="text-sm font-medium text-muted-text">
                                 Auditor
                             </p>
 
-                            <p className="mt-1 font-semibold text-gray-800">
+                            <p className="mt-1 font-semibold text-foreground">
                                 {
                                     auditoria.auditor_nome
                                 }
@@ -1695,11 +1695,11 @@ export default function ExecucaoAuditoriaPage() {
                         </div>
 
                         <div>
-                            <p className="text-sm font-medium text-gray-500">
+                            <p className="text-sm font-medium text-muted-text">
                                 Gerente da Loja
                             </p>
 
-                            <p className="mt-1 font-semibold text-gray-800">
+                            <p className="mt-1 font-semibold text-foreground">
                                 {
                                     auditoria.gerente_loja_nome ||
                                     "—"
@@ -1708,11 +1708,11 @@ export default function ExecucaoAuditoriaPage() {
                         </div>
 
                         <div>
-                            <p className="text-sm font-medium text-gray-500">
+                            <p className="text-sm font-medium text-muted-text">
                                 Encarregado do Setor
                             </p>
 
-                            <p className="mt-1 font-semibold text-gray-800">
+                            <p className="mt-1 font-semibold text-foreground">
                                 {
                                     auditoria.encarregado_nome ||
                                     "—"
@@ -1721,11 +1721,11 @@ export default function ExecucaoAuditoriaPage() {
                         </div>
 
                         <div>
-                            <p className="text-sm font-medium text-gray-500">
+                            <p className="text-sm font-medium text-muted-text">
                                 Gerente do Setor
                             </p>
 
-                            <p className="mt-1 font-semibold text-gray-800">
+                            <p className="mt-1 font-semibold text-foreground">
                                 {
                                     auditoria.gerente_setor_nome ||
                                     "—"
@@ -1734,21 +1734,21 @@ export default function ExecucaoAuditoriaPage() {
                         </div>
 
                         <div>
-                            <p className="text-sm font-medium text-gray-500">
+                            <p className="text-sm font-medium text-muted-text">
                                 Versão da Auditoria
                             </p>
 
-                            <p className="mt-1 font-semibold text-gray-800">
+                            <p className="mt-1 font-semibold text-foreground">
                                 {auditoria.versao.numero}
                             </p>
                         </div>
 
                         <div>
-                            <p className="text-sm font-medium text-gray-500">
+                            <p className="text-sm font-medium text-muted-text">
                                 Status
                             </p>
 
-                            <span className="mt-1 inline-flex rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700">
+                            <span className="mt-1 inline-flex rounded-full bg-blue-100 dark:bg-blue-950 px-3 py-1 text-sm font-semibold text-blue-700 dark:text-blue-300">
                                 {
                                     auditoria.versao.status
                                 }
@@ -1758,107 +1758,107 @@ export default function ExecucaoAuditoriaPage() {
                 </section>
 
                 {/* RESULTADO GERAL DA AUDITORIA */}
-                <section className="mb-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                    <h2 className="text-xl font-bold text-[#12223f]">
+                <section className="mb-8 rounded-xl border border-ui-border bg-surface p-6 shadow-sm">
+                    <h2 className="text-xl font-bold text-heading">
                         Resultado Geral da Auditoria
                     </h2>
 
                     <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        <div className="rounded-lg bg-gray-50 p-4">
-                            <p className="text-sm text-gray-500">
+                        <div className="rounded-lg bg-muted-surface p-4">
+                            <p className="text-sm text-muted-text">
                                 Percentual obtido
                             </p>
-                            <p className="mt-1 text-2xl font-bold text-[#22365b]">
+                            <p className="mt-1 text-2xl font-bold text-heading">
                                 {resultadosGerais.percentual === null
                                     ? "—"
                                     : `${resultadosGerais.percentual.toFixed(2).replace(".", ",")}%`}
                             </p>
                         </div>
 
-                        <div className="rounded-lg bg-gray-50 p-4">
-                            <p className="text-sm text-gray-500">
+                        <div className="rounded-lg bg-muted-surface p-4">
+                            <p className="text-sm text-muted-text">
                                 Pontos obtidos
                             </p>
-                            <p className="mt-1 text-2xl font-bold text-[#22365b]">
+                            <p className="mt-1 text-2xl font-bold text-heading">
                                 {resultadosGerais.pontosObtidos} /{" "}
                                 {resultadosGerais.maximoAplicavel}
                             </p>
                         </div>
 
-                        <div className="rounded-lg bg-gray-50 p-4">
-                            <p className="text-sm text-gray-500">
+                        <div className="rounded-lg bg-muted-surface p-4">
+                            <p className="text-sm text-muted-text">
                                 Itens respondidos
                             </p>
-                            <p className="mt-1 text-2xl font-bold text-[#22365b]">
+                            <p className="mt-1 text-2xl font-bold text-heading">
                                 {resultadosGerais.totalRespondidos} /{" "}
                                 {resultadosGerais.totalItens}
                             </p>
                         </div>
 
-                        <div className="rounded-lg bg-gray-50 p-4">
-                            <p className="text-sm text-gray-500">
+                        <div className="rounded-lg bg-muted-surface p-4">
+                            <p className="text-sm text-muted-text">
                                 Itens pendentes
                             </p>
-                            <p className="mt-1 text-2xl font-bold text-[#22365b]">
+                            <p className="mt-1 text-2xl font-bold text-heading">
                                 {resultadosGerais.totalPendentes}
                             </p>
                         </div>
                     </div>
 
                     <div className="mt-4 flex flex-wrap gap-3 text-sm">
-                        <span className="rounded-full bg-green-100 px-3 py-1 font-medium text-green-800">
+                        <span className="rounded-full bg-green-100 dark:bg-green-950 px-3 py-1 font-medium text-green-800 dark:text-green-300">
                             Conformes: {resultadosGerais.totalConformes}
                         </span>
 
-                        <span className="rounded-full bg-yellow-100 px-3 py-1 font-medium text-yellow-800">
+                        <span className="rounded-full bg-yellow-100 dark:bg-yellow-950 px-3 py-1 font-medium text-yellow-800 dark:text-yellow-300">
                             Parciais: {resultadosGerais.totalParcialmenteConformes}
                         </span>
 
-                        <span className="rounded-full bg-red-100 px-3 py-1 font-medium text-red-800">
+                        <span className="rounded-full bg-red-100 dark:bg-red-950 px-3 py-1 font-medium text-red-800 dark:text-red-300">
                             Não conformes: {resultadosGerais.totalNaoConformes}
                         </span>
 
-                        <span className="rounded-full bg-gray-100 px-3 py-1 font-medium text-gray-700">
+                        <span className="rounded-full bg-muted-surface px-3 py-1 font-medium text-foreground">
                             Não aplicáveis: {resultadosGerais.totalNaoAplicaveis}
                         </span>
                     </div>
 
                     {resultadosGerais.alertaAbaixoDe60 && (
-                        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
-                            <p className="font-semibold text-red-800">
+                        <div className="mt-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 p-4">
+                            <p className="font-semibold text-red-800 dark:text-red-300">
                                 Atenção: resultado abaixo de 60%
                             </p>
-                            <p className="mt-1 text-sm text-red-700">
+                            <p className="mt-1 text-sm text-red-700 dark:text-red-300">
                                 O percentual atual está abaixo do limite de referência.
                             </p>
                         </div>
                     )}
 
                     {resultadosGerais.percentual === null && (
-                        <p className="mt-4 text-sm text-gray-500">
+                        <p className="mt-4 text-sm text-muted-text">
                             O percentual será calculado quando houver itens aplicáveis respondidos.
                         </p>
                     )}
                 </section>
 
                 {auditoria.versao.status === "EM_CORRECAO" && (
-                    <section className="mb-8 rounded-xl border border-amber-300 bg-amber-50 p-5">
-                        <h2 className="text-lg font-bold text-amber-900">
+                    <section className="mb-8 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-5">
+                        <h2 className="text-lg font-bold text-amber-900 dark:text-amber-300">
                             Auditoria devolvida para correção
                         </h2>
 
-                        <p className="mt-2 text-sm text-amber-800">
+                        <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">
                             A supervisora solicitou correções nesta mesma versão.
                             Revise o motivo abaixo, ajuste as respostas necessárias
                             e reenvie a auditoria para validação.
                         </p>
 
-                        <div className="mt-4 rounded-lg border border-amber-200 bg-white p-4">
-                            <p className="text-sm font-semibold text-gray-700">
+                        <div className="mt-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-surface p-4">
+                            <p className="text-sm font-semibold text-foreground">
                                 Motivo da devolução
                             </p>
 
-                            <p className="mt-2 whitespace-pre-wrap text-sm text-gray-800">
+                            <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">
                                 {auditoria.versao.motivo_devolucao ||
                                     "O motivo não foi informado."}
                             </p>
@@ -1870,8 +1870,8 @@ export default function ExecucaoAuditoriaPage() {
                 <div className="space-y-8">
                     {auditoria.setores.length ===
                         0 ? (
-                        <section className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-                            <p className="text-gray-600">
+                        <section className="rounded-xl border border-ui-border bg-surface p-8 text-center shadow-sm">
+                            <p className="text-muted-text">
                                 Nenhum setor foi associado
                                 a esta auditoria.
                             </p>
@@ -1883,7 +1883,7 @@ export default function ExecucaoAuditoriaPage() {
                                     key={
                                         setor.auditoria_setor_id
                                     }
-                                    className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+                                    className="overflow-hidden rounded-xl border border-ui-border bg-surface shadow-sm"
                                 >
 
                                     {(() => {
@@ -1897,21 +1897,21 @@ export default function ExecucaoAuditoriaPage() {
                                         }
 
                                         return (
-                                            <div className="border-b border-gray-200 px-6 py-3">
+                                            <div className="border-b border-ui-border px-6 py-3">
                                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                                     <div>
-                                                        <p className="text-sm text-gray-500">
+                                                        <p className="text-sm text-muted-text">
                                                             Resultado do setor
                                                         </p>
 
-                                                        <p className="text-lg font-bold text-[#22365b]">
+                                                        <p className="text-lg font-bold text-heading">
                                                             {resultadoSetor.percentual === null
                                                                 ? "Sem pontuação"
                                                                 : `${resultadoSetor.percentual.toFixed(2).replace(".", ",")}%`}
                                                         </p>
                                                     </div>
 
-                                                    <div className="text-sm text-gray-600">
+                                                    <div className="text-sm text-muted-text">
                                                         <p>
                                                             Pontos: {resultadoSetor.pontosObtidos} /{" "}
                                                             {resultadoSetor.maximoAplicavel}
@@ -1924,7 +1924,7 @@ export default function ExecucaoAuditoriaPage() {
                                                 </div>
 
                                                 {resultadoSetor.alertaAbaixoDe60 && (
-                                                    <p className="mt-2 text-sm font-semibold text-red-700">
+                                                    <p className="mt-2 text-sm font-semibold text-red-700 dark:text-red-300">
                                                         Atenção: setor abaixo de 60%.
                                                     </p>
                                                 )}
@@ -1939,7 +1939,7 @@ export default function ExecucaoAuditoriaPage() {
                                                 setor.auditoria_setor_id
                                             )
                                         }
-                                        className="w-full border-b border-gray-200 px-6 py-5 text-left transition hover:bg-gray-100"
+                                        className="w-full border-b border-ui-border px-6 py-5 text-left transition hover:bg-muted-surface"
                                         style={{
                                             backgroundColor:
                                                 "#f8fafc",
@@ -1947,7 +1947,7 @@ export default function ExecucaoAuditoriaPage() {
                                     >
                                         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                                             <div>
-                                                <p className="text-sm font-medium text-gray-500">
+                                                <p className="text-sm font-medium text-muted-text">
                                                     Setor{" "}
                                                     {
                                                         setor.ordem
@@ -1967,24 +1967,24 @@ export default function ExecucaoAuditoriaPage() {
                                                             : "▶"}
                                                     </span>
 
-                                                    <h2 className="text-2xl font-bold text-gray-800">
+                                                    <h2 className="text-2xl font-bold text-foreground">
                                                         {setor.setor_nome}
                                                     </h2>
                                                 </div>
                                             </div>
 
                                             <div className="text-left sm:text-right">
-                                                <p className="text-sm text-gray-500">
+                                                <p className="text-sm text-muted-text">
                                                     Checklist
                                                 </p>
 
-                                                <p className="font-semibold text-gray-800">
+                                                <p className="font-semibold text-foreground">
                                                     {
                                                         setor.checklist_nome
                                                     }
                                                 </p>
 
-                                                <p className="text-sm text-gray-500">
+                                                <p className="text-sm text-muted-text">
                                                     Versão{" "}
                                                     {
                                                         setor.checklist_versao_numero
@@ -1996,10 +1996,10 @@ export default function ExecucaoAuditoriaPage() {
 
                                     {/* SEÇÕES */}
                                     {setoresAbertos[setor.auditoria_setor_id] && (
-                                        <div className="divide-y divide-gray-200">
+                                        <div className="divide-y divide-ui-border">
                                             {setor.secoes.length === 0 ? (
                                                 <div className="p-6">
-                                                    <p className="text-gray-500">
+                                                    <p className="text-muted-text">
                                                         Este checklist não possui seções.
                                                     </p>
                                                 </div>
@@ -2010,12 +2010,12 @@ export default function ExecucaoAuditoriaPage() {
                                                         className="p-6"
                                                     >
                                                         <div className="mb-5">
-                                                            <h3 className="text-lg font-bold text-gray-800">
+                                                            <h3 className="text-lg font-bold text-foreground">
                                                                 {secao.nome}
                                                             </h3>
 
                                                             {secao.descricao && (
-                                                                <p className="mt-1 text-sm text-gray-500">
+                                                                <p className="mt-1 text-sm text-muted-text">
                                                                     {secao.descricao}
                                                                 </p>
                                                             )}
@@ -2024,7 +2024,7 @@ export default function ExecucaoAuditoriaPage() {
                                                         {/* ITENS */}
                                                         <div className="space-y-3">
                                                             {secao.itens.length === 0 ? (
-                                                                <p className="text-sm text-gray-500">
+                                                                <p className="text-sm text-muted-text">
                                                                     Nenhum item cadastrado nesta seção.
                                                                 </p>
                                                             ) : (
@@ -2041,25 +2041,25 @@ export default function ExecucaoAuditoriaPage() {
                                                                     return (
                                                                         <div
                                                                             key={item.id}
-                                                                            className="rounded-lg border border-gray-200 bg-gray-50 p-4"
+                                                                            className="rounded-lg border border-ui-border bg-muted-surface p-4"
                                                                         >
                                                                             <div className="flex gap-3">
-                                                                                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-200 text-sm font-bold text-gray-700">
+                                                                                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted-surface text-sm font-bold text-foreground">
                                                                                     {item.ordem}
                                                                                 </div>
 
                                                                                 <div className="min-w-0 flex-1">
-                                                                                    <p className="font-medium leading-relaxed text-gray-800">
+                                                                                    <p className="font-medium leading-relaxed text-foreground">
                                                                                         {item.texto}
                                                                                     </p>
 
                                                                                     {item.orientacao && (
-                                                                                        <div className="mt-2 rounded-md border border-blue-100 bg-blue-50 p-3">
-                                                                                            <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                                                                                        <div className="mt-2 rounded-md border border-blue-100 dark:border-blue-800 bg-blue-50 dark:bg-blue-950 p-3">
+                                                                                            <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">
                                                                                                 Orientação
                                                                                             </p>
 
-                                                                                            <p className="mt-1 text-sm text-blue-900">
+                                                                                            <p className="mt-1 text-sm text-blue-900 dark:text-blue-300">
                                                                                                 {item.orientacao}
                                                                                             </p>
                                                                                         </div>
@@ -2068,12 +2068,12 @@ export default function ExecucaoAuditoriaPage() {
                                                                                     {/* RESULTADO */}
                                                                                     <div className="mt-4">
                                                                                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                                                                                            <p className="text-sm font-semibold text-gray-700">
+                                                                                            <p className="text-sm font-semibold text-foreground">
                                                                                                 Resultado
                                                                                             </p>
 
                                                                                             {salvando[item.id] && (
-                                                                                                <span className="text-xs font-medium text-gray-500">
+                                                                                                <span className="text-xs font-medium text-muted-text">
                                                                                                     Salvando...
                                                                                                 </span>
                                                                                             )}
@@ -2093,7 +2093,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                 className={`min-h-[44px] rounded-lg border px-3 py-2 text-sm font-semibold transition ${resultadoAtual ===
                                                                                                     "CONFORME"
                                                                                                     ? "border-green-600 bg-green-600 text-white"
-                                                                                                    : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                                                                                                    : "border-ui-border bg-surface text-foreground hover:bg-muted-surface"
                                                                                                     }`}
                                                                                             >
                                                                                                 Conforme
@@ -2112,7 +2112,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                 className={`min-h-[44px] rounded-lg border px-3 py-2 text-sm font-semibold transition ${resultadoAtual ===
                                                                                                     "PARCIALMENTE_CONFORME"
                                                                                                     ? "border-yellow-500 bg-yellow-500 text-white"
-                                                                                                    : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                                                                                                    : "border-ui-border bg-surface text-foreground hover:bg-muted-surface"
                                                                                                     }`}
                                                                                             >
                                                                                                 Parcialmente Conforme
@@ -2131,7 +2131,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                 className={`min-h-[44px] rounded-lg border px-3 py-2 text-sm font-semibold transition ${resultadoAtual ===
                                                                                                     "NAO_CONFORME"
                                                                                                     ? "border-red-600 bg-red-600 text-white"
-                                                                                                    : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                                                                                                    : "border-ui-border bg-surface text-foreground hover:bg-muted-surface"
                                                                                                     }`}
                                                                                             >
                                                                                                 Não Conforme
@@ -2150,7 +2150,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                 className={`min-h-[44px] rounded-lg border px-3 py-2 text-sm font-semibold transition ${resultadoAtual ===
                                                                                                     "NAO_APLICAVEL"
                                                                                                     ? "border-gray-600 bg-gray-600 text-white"
-                                                                                                    : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                                                                                                    : "border-ui-border bg-surface text-foreground hover:bg-muted-surface"
                                                                                                     }`}
                                                                                             >
                                                                                                 Não Aplicável
@@ -2167,7 +2167,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                             onClick={() =>
                                                                                                                 adicionarEvidencia(item.id)
                                                                                                             }
-                                                                                                            className="rounded-lg border border-[#22365b] px-3 py-2 text-sm font-medium text-[#22365b] hover:bg-[#22365b] hover:text-white"
+                                                                                                            className="rounded-lg border border-[#22365b] px-3 py-2 text-sm font-medium text-heading hover:bg-[#22365b] hover:text-white"
                                                                                                         >
                                                                                                             {item.resposta?.evidencias.length
                                                                                                                 ? "Adicionar outra foto"
@@ -2176,7 +2176,7 @@ export default function ExecucaoAuditoriaPage() {
 
                                                                                                         {fotosLocais.some(f => f.itemId === item.id) && (
                                                                                                             <div className="mt-3 w-full">
-                                                                                                                <p className="mb-2 text-sm font-semibold text-amber-700">Fotos aguardando sincronização</p>
+                                                                                                                <p className="mb-2 text-sm font-semibold text-amber-700 dark:text-amber-300">Fotos aguardando sincronização</p>
                                                                                                                 <div className="flex flex-wrap gap-3">
                                                                                                                     {fotosLocais.filter(f => f.itemId === item.id).map(f => (
                                                                                                                         <div key={f.operacaoId} className="rounded-lg border p-2">
@@ -2189,7 +2189,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                         )}
                                                                                                         {item.resposta?.evidencias.length ? (
                                                                                                             <div className="mt-3 w-full">
-                                                                                                                <p className="mb-2 text-sm font-semibold text-gray-700">
+                                                                                                                <p className="mb-2 text-sm font-semibold text-foreground">
                                                                                                                     Evidências
                                                                                                                 </p>
 
@@ -2198,7 +2198,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                         (evidencia) => (
                                                                                                                             <div
                                                                                                                                 key={evidencia.id}
-                                                                                                                                className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm"
+                                                                                                                                className="overflow-hidden rounded-lg border border-ui-border bg-surface shadow-sm"
                                                                                                                             >
                                                                                                                                 <button
                                                                                                                                     type="button"
@@ -2219,7 +2219,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                                     />
                                                                                                                                 </button>
 
-                                                                                                                                <div className="px-2 py-1 text-center text-xs font-medium text-gray-600">
+                                                                                                                                <div className="px-2 py-1 text-center text-xs font-medium text-muted-text">
                                                                                                                                     Foto {evidencia.ordem}
                                                                                                                                 </div>
 
@@ -2232,7 +2232,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                                         )
                                                                                                                                     }
                                                                                                                                     disabled={!podeEditarAuditoria()}
-                                                                                                                                    className="w-full border-t border-gray-200 px-2 py-2 text-xs font-semibold text-[#c22a2e] hover:bg-gray-50 disabled:opacity-50"
+                                                                                                                                    className="w-full border-t border-ui-border px-2 py-2 text-xs font-semibold text-[#c22a2e] dark:text-red-300 hover:bg-muted-surface disabled:opacity-50"
                                                                                                                                 >
                                                                                                                                     Substituir foto
                                                                                                                                 </button>
@@ -2251,11 +2251,11 @@ export default function ExecucaoAuditoriaPage() {
                                                                                             <div className="mt-4">
                                                                                                 <label
                                                                                                     htmlFor={`observacao-${item.id}`}
-                                                                                                    className="block text-sm font-semibold text-gray-700"
+                                                                                                    className="block text-sm font-semibold text-foreground"
                                                                                                 >
                                                                                                     Observação /
                                                                                                     Justificativa
-                                                                                                    <span className="ml-1 text-red-600">
+                                                                                                    <span className="ml-1 text-red-600 dark:text-red-300">
                                                                                                         *
                                                                                                     </span>
                                                                                                 </label>
@@ -2282,10 +2282,10 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                     }
                                                                                                     placeholder="Informe a justificativa ou descreva a situação encontrada..."
                                                                                                     rows={4}
-                                                                                                    className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                                                                                    className="mt-2 w-full rounded-lg border border-ui-border bg-surface px-3 py-3 text-sm text-foreground outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                                                                                                 />
 
-                                                                                                <p className="mt-1 text-xs text-gray-500">
+                                                                                                <p className="mt-1 text-xs text-muted-text">
                                                                                                     A observação é obrigatória
                                                                                                     para este resultado e é
                                                                                                     salva automaticamente.
@@ -2294,7 +2294,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                         )}
 
                                                                                         {erroResposta[item.id] && (
-                                                                                            <p className="mt-2 text-sm font-medium text-red-600">
+                                                                                            <p className="mt-2 text-sm font-medium text-red-600 dark:text-red-300">
                                                                                                 {erroResposta[item.id]}
                                                                                             </p>
                                                                                         )}
@@ -2340,7 +2340,7 @@ export default function ExecucaoAuditoriaPage() {
                         <button
                             type="button"
                             onClick={devolverParaCorrecao}
-                            className="min-h-[44px] rounded-lg border border-[#c22a2e] px-6 py-3 text-sm font-semibold text-[#c22a2e] transition hover:bg-red-50"
+                            className="min-h-[44px] rounded-lg border border-[#c22a2e] px-6 py-3 text-sm font-semibold text-[#c22a2e] dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950"
                         >
                             Devolver para correção
                         </button>
@@ -2364,21 +2364,21 @@ export default function ExecucaoAuditoriaPage() {
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="titulo-origem-evidencia"
-                        className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl"
+                        className="w-full max-w-sm rounded-2xl bg-surface p-5 shadow-2xl"
                         onClick={(event) => event.stopPropagation()}
                     >
-                        <h2 id="titulo-origem-evidencia" className="text-lg font-bold text-[#22365b]">
+                        <h2 id="titulo-origem-evidencia" className="text-lg font-bold text-heading">
                             {escolhaEvidencia.tipo === "adicionar" ? "Adicionar evidência" : "Substituir evidência"}
                         </h2>
-                        <p className="mt-1 text-sm text-slate-600">Como deseja selecionar a foto?</p>
+                        <p className="mt-1 text-sm text-muted-text">Como deseja selecionar a foto?</p>
                         <div className="mt-5 flex flex-col gap-3">
                             <button type="button" onClick={() => escolherOrigemEvidencia("camera")} className="min-h-[48px] rounded-xl bg-[#22365b] px-4 py-3 text-sm font-semibold text-white hover:bg-[#182947]">
                                 Tirar foto com a câmera
                             </button>
-                            <button type="button" onClick={() => escolherOrigemEvidencia("arquivo")} className="min-h-[48px] rounded-xl border border-[#22365b] px-4 py-3 text-sm font-semibold text-[#22365b] hover:bg-slate-50">
+                            <button type="button" onClick={() => escolherOrigemEvidencia("arquivo")} className="min-h-[48px] rounded-xl border border-[#22365b] px-4 py-3 text-sm font-semibold text-heading hover:bg-muted-surface">
                                 Escolher da galeria ou arquivos
                             </button>
-                            <button type="button" onClick={() => setEscolhaEvidencia(null)} className="min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
+                            <button type="button" onClick={() => setEscolhaEvidencia(null)} className="min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium text-muted-text hover:bg-muted-surface">
                                 Cancelar
                             </button>
                         </div>
@@ -2388,10 +2388,10 @@ export default function ExecucaoAuditoriaPage() {
 
             {fotoLocalAberta && fotosLocais.some(f => f.operacaoId === fotoLocalAberta) && (
                 <div role="dialog" aria-modal="true" aria-label="Fotografia pendente" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setFotoLocalAberta(null)}>
-                    <div className="max-h-[95vh] max-w-5xl rounded-xl bg-white p-4" onClick={e => e.stopPropagation()}>
+                    <div className="max-h-[95vh] max-w-5xl rounded-xl bg-surface p-4" onClick={e => e.stopPropagation()}>
                         <div className="mb-3 flex items-center justify-between gap-4">
-                            <p className="font-semibold text-gray-800">Foto aguardando sincronização</p>
-                            <button type="button" className="min-h-[44px] min-w-[44px] rounded border text-gray-800" onClick={() => setFotoLocalAberta(null)} aria-label="Fechar fotografia">×</button>
+                            <p className="font-semibold text-foreground">Foto aguardando sincronização</p>
+                            <button type="button" className="min-h-[44px] min-w-[44px] rounded border text-foreground" onClick={() => setFotoLocalAberta(null)} aria-label="Fechar fotografia">×</button>
                         </div>
                         <img src={fotosLocais.find(f => f.operacaoId === fotoLocalAberta)?.url} alt="Evidência local ampliada" className="max-h-[75vh] max-w-full object-contain" />
                     </div>
@@ -2406,13 +2406,13 @@ export default function ExecucaoAuditoriaPage() {
                     }
                 >
                     <div
-                        className="relative flex max-h-[95vh] max-w-5xl flex-col items-center rounded-xl bg-white p-4 shadow-2xl"
+                        className="relative flex max-h-[95vh] max-w-5xl flex-col items-center rounded-xl bg-surface p-4 shadow-2xl"
                         onClick={(event) =>
                             event.stopPropagation()
                         }
                     >
                         <div className="mb-3 flex w-full items-center justify-between gap-4">
-                            <h2 className="text-lg font-bold text-gray-800">
+                            <h2 className="text-lg font-bold text-foreground">
                                 Foto {evidenciaAberta.ordem}
                             </h2>
 
@@ -2421,7 +2421,7 @@ export default function ExecucaoAuditoriaPage() {
                                 onClick={() =>
                                     setEvidenciaAberta(null)
                                 }
-                                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-xl font-semibold text-gray-700 hover:bg-gray-100"
+                                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-ui-border bg-surface px-3 text-xl font-semibold text-foreground hover:bg-muted-surface"
                                 aria-label="Fechar visualização"
                             >
                                 ×
