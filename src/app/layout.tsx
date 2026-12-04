@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import GlobalMenu from "@/app/components/GlobalMenu";
+import { ThemeController } from "@/app/components/ThemeSelector";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -38,6 +39,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <script dangerouslySetInnerHTML={{ __html: `(function(){var t;try{t=localStorage.getItem("quality-theme")}catch(e){}document.documentElement.dataset.theme=t==="light"||t==="dark"?t:(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");})();` }} />
+        <ThemeController />
         <GlobalMenu />
 
         <main className="flex-1">
