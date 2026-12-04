@@ -116,7 +116,7 @@ export default async function GlobalMenu() {
     }
 
     return (
-        <header className="sticky top-0 z-50 border-b border-ui-border bg-surface shadow-sm">
+        <header className="quality-global-header sticky top-0 z-50 border-b border-ui-border bg-surface shadow-sm">
             <div className="mx-auto flex min-h-20 max-w-7xl items-center gap-x-2 px-2 sm:gap-x-6 sm:px-6 lg:px-8">
                 <div className="flex min-w-0 items-center gap-2 sm:gap-8">
                     <GlobalMenuMobile itens={itensVisiveis} />
