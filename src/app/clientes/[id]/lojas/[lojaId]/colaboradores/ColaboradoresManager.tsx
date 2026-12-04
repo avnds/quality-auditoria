@@ -14,7 +14,7 @@ type Colaborador = {
 type Props = { lojaId: string; lojaNome: string; podeAlterarStatus: boolean };
 
 const campo =
-    "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10";
+    "w-full rounded-lg border border-ui-border px-3 py-2 text-sm outline-none focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10";
 
 export default function ColaboradoresManager({ lojaId, lojaNome, podeAlterarStatus }: Props) {
     const [colaboradores, setColaboradores] = useState<Colaborador[]>([]);
@@ -141,28 +141,28 @@ export default function ColaboradoresManager({ lojaId, lojaNome, podeAlterarStat
 
     return (
         <div className="space-y-6">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 className="text-xl font-semibold text-[#12223f]">
+            <section className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm">
+                <h2 className="text-xl font-semibold text-heading">
                     {editando ? "Editar colaborador" : "Cadastrar colaborador"}
                 </h2>
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-sm text-muted-text">
                     Cadastro vinculado exclusivamente à loja {lojaNome}.
                 </p>
 
                 <form onSubmit={salvar} className="mt-5 grid gap-4 sm:grid-cols-2">
-                    <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                    <label className="text-sm font-medium text-foreground sm:col-span-2">
                         Nome completo *
                         <input className={campo} value={nome} onChange={(e) => setNome(e.target.value)} required maxLength={180} />
                     </label>
-                    <label className="text-sm font-medium text-slate-700">
+                    <label className="text-sm font-medium text-foreground">
                         Cargo / função
                         <input className={campo} value={cargo} onChange={(e) => setCargo(e.target.value)} maxLength={120} />
                     </label>
-                    <label className="text-sm font-medium text-slate-700">
+                    <label className="text-sm font-medium text-foreground">
                         Telefone
                         <input className={campo} value={telefone} onChange={(e) => setTelefone(e.target.value)} maxLength={30} />
                     </label>
-                    <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                    <label className="text-sm font-medium text-foreground sm:col-span-2">
                         E-mail
                         <input className={campo} type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={180} />
                     </label>
@@ -176,43 +176,43 @@ export default function ColaboradoresManager({ lojaId, lojaNome, podeAlterarStat
                             {salvando ? "Salvando..." : editando ? "Salvar alterações" : "Cadastrar colaborador"}
                         </button>
                         {editando && (
-                            <button type="button" onClick={limparFormulario} className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                            <button type="button" onClick={limparFormulario} className="rounded-lg border border-ui-border px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-muted-surface">
                                 Cancelar edição
                             </button>
                         )}
                     </div>
                 </form>
-                {mensagem && <p role="status" className="mt-4 text-sm text-slate-700">{mensagem}</p>}
+                {mensagem && <p role="status" className="mt-4 text-sm text-foreground">{mensagem}</p>}
             </section>
 
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="border-b border-slate-200 px-6 py-4">
-                    <h2 className="text-xl font-semibold text-[#12223f]">Colaboradores cadastrados</h2>
-                    <p className="mt-1 text-sm text-slate-500">Colaboradores inativos permanecem no histórico e não poderão ser selecionados em novos treinamentos.</p>
+            <section className="overflow-hidden rounded-2xl border border-ui-border bg-surface shadow-sm">
+                <div className="border-b border-ui-border px-6 py-4">
+                    <h2 className="text-xl font-semibold text-heading">Colaboradores cadastrados</h2>
+                    <p className="mt-1 text-sm text-muted-text">Colaboradores inativos permanecem no histórico e não poderão ser selecionados em novos treinamentos.</p>
                 </div>
 
                 {carregando ? (
-                    <p className="p-6 text-sm text-slate-500">Carregando colaboradores...</p>
+                    <p className="p-6 text-sm text-muted-text">Carregando colaboradores...</p>
                 ) : colaboradores.length === 0 ? (
-                    <p className="p-8 text-center text-sm text-slate-500">Nenhum colaborador cadastrado nesta loja.</p>
+                    <p className="p-8 text-center text-sm text-muted-text">Nenhum colaborador cadastrado nesta loja.</p>
                 ) : (
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-ui-border">
                         {colaboradores.map((colaborador) => (
                             <div key={colaborador.id} className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
-                                    <p className="font-semibold text-slate-800">{colaborador.nome}</p>
-                                    <p className="mt-1 text-sm text-slate-500">
+                                    <p className="font-semibold text-foreground">{colaborador.nome}</p>
+                                    <p className="mt-1 text-sm text-muted-text">
                                         {[colaborador.cargo, colaborador.email, colaborador.telefone].filter(Boolean).join(" • ") || "Sem informações adicionais"}
                                     </p>
-                                    <span className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${colaborador.ativo ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                                    <span className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${colaborador.ativo ? "bg-emerald-100 text-emerald-700" : "bg-muted-surface text-muted-text"}`}>
                                         {colaborador.ativo ? "Ativo" : "Inativo"}
                                     </span>
                                 </div>
                                 <div className="flex gap-2">
-                                    <button type="button" onClick={() => iniciarEdicao(colaborador)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                    <button type="button" onClick={() => iniciarEdicao(colaborador)} className="rounded-lg border border-ui-border px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted-surface">
                                         Editar
                                     </button>
-                                    {podeAlterarStatus && <button type="button" onClick={() => alterarStatus(colaborador)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                    {podeAlterarStatus && <button type="button" onClick={() => alterarStatus(colaborador)} className="rounded-lg border border-ui-border px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted-surface">
                                         {colaborador.ativo ? "Inativar" : "Reativar"}
                                     </button>}
                                 </div>
