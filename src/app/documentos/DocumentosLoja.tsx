@@ -27,8 +27,8 @@ const rotulos: Record<string, string> = {
 function StatusEtiqueta({ status }: { status: string }) {
     const cor = status === "EM_DIA"
         ? "bg-emerald-50 text-emerald-800"
-        : status === "NAO_VERIFICADO" ? "bg-slate-100 text-slate-700"
-        : "bg-amber-50 text-amber-900";
+        : status === "NAO_VERIFICADO" ? "bg-muted-surface text-foreground"
+        : "bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-300";
     return <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${cor}`}>
         {rotulos[status] ?? status}
     </span>;
@@ -121,30 +121,30 @@ export default function DocumentosLoja({ lojaId, podeGerenciarInstancias, podeGe
         }
     }
 
-    if (carregando && !carregado) return <div className="rounded-xl bg-white p-8 text-slate-600">Carregando documentos...</div>;
-    if (erro && !carregado) return <div role="alert" className="rounded-xl border border-red-200 bg-white p-6 text-red-700">{erro}</div>;
+    if (carregando && !carregado) return <div className="rounded-xl bg-surface p-8 text-muted-text">Carregando documentos...</div>;
+    if (erro && !carregado) return <div role="alert" className="rounded-xl border border-red-200 dark:border-red-800 bg-surface p-6 text-red-700 dark:text-red-300">{erro}</div>;
 
     return (
         <div className="space-y-6">
-            {erro && <p role="alert" className="rounded-lg border border-red-200 bg-white p-3 text-sm text-red-700">{erro}</p>}
+            {erro && <p role="alert" className="rounded-lg border border-red-200 dark:border-red-800 bg-surface p-3 text-sm text-red-700 dark:text-red-300">{erro}</p>}
             {podeGerenciarLojas && <GerenciarDocumentos lojaId={lojaId} documentos={documentos} podeGerenciarCatalogo={podeGerenciarCatalogo} aoAtualizar={() => setRevisao((valor) => valor + 1)} />}
             {resumo && <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Documentos e ASOs</p><p className="mt-1 text-2xl font-bold text-[#22365b]">{resumo.total}</p></div>
-                <div className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Verificados</p><p className="mt-1 text-2xl font-bold text-[#22365b]">{resumo.verificados}</p></div>
-                <div className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Exigem atenção</p><p className="mt-1 text-2xl font-bold text-[#c22a2e]">{resumo.exigem_atencao}</p></div>
+                <div className="rounded-xl border bg-surface p-4"><p className="text-sm text-muted-text">Documentos e ASOs</p><p className="mt-1 text-2xl font-bold text-heading">{resumo.total}</p></div>
+                <div className="rounded-xl border bg-surface p-4"><p className="text-sm text-muted-text">Verificados</p><p className="mt-1 text-2xl font-bold text-heading">{resumo.verificados}</p></div>
+                <div className="rounded-xl border bg-surface p-4"><p className="text-sm text-muted-text">Exigem atenção</p><p className="mt-1 text-2xl font-bold text-[#c22a2e] dark:text-red-300">{resumo.exigem_atencao}</p></div>
             </div>}
             {documentos.length === 0 ? (
-                <div className="rounded-xl border bg-white p-8 text-slate-600">Nenhum documento vinculado a esta loja.</div>
+                <div className="rounded-xl border bg-surface p-8 text-muted-text">Nenhum documento vinculado a esta loja.</div>
             ) : (
                 <div className="space-y-3">
                     {documentos.map((doc) => {
                         const registros = status.filter((item) => item.documento_loja_id === doc.id);
                         const loja = registros.find((item) => item.instancia_id === null);
-                        return <section key={doc.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                        return <section key={doc.id} className="rounded-xl border border-ui-border bg-surface p-5 shadow-sm">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
-                                    <h2 className="font-semibold text-[#12223f]">{doc.nome}</h2>
-                                    <p className="mt-1 text-xs text-slate-500">
+                                    <h2 className="font-semibold text-heading">{doc.nome}</h2>
+                                    <p className="mt-1 text-xs text-muted-text">
                                         {doc.modalidade === "COLABORADOR" ? "Individual por colaborador" : doc.tipo_controle === "REVISAO" ? "Controle por revisão" : "Controle por validade"}
                                         {Number(doc.ativo) !== 1 ? " • Vínculo inativo" : ""}
                                     </p>
@@ -154,12 +154,12 @@ export default function DocumentosLoja({ lojaId, podeGerenciarInstancias, podeGe
                                     : null}
                             </div>
                             {doc.modalidade === "LOJA" && loja?.data_prazo && (
-                                <p className="mt-3 text-sm text-slate-600">Prazo: {loja.data_prazo.split("-").reverse().join("/")}</p>
+                                <p className="mt-3 text-sm text-muted-text">Prazo: {loja.data_prazo.split("-").reverse().join("/")}</p>
                             )}
                             {doc.modalidade === "LOJA" && Number(doc.ativo) === 1 && (
                                 <div className="mt-4">
                                     <button type="button" onClick={() => setAberto(aberto === doc.id ? null : doc.id)}
-                                        className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-semibold text-[#22365b]">
+                                        className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-semibold text-heading">
                                         {aberto === doc.id ? "Fechar formulário" : "Registrar verificação"}
                                     </button>
                                     {aberto === doc.id && <FormularioVerificacao lojaId={lojaId} vinculoId={doc.id}
@@ -169,12 +169,12 @@ export default function DocumentosLoja({ lojaId, podeGerenciarInstancias, podeGe
                             {doc.modalidade === "COLABORADOR" && (
                                 <div className="mt-4 border-t pt-4">
                                     <button type="button" onClick={() => void abrirASO(doc.id)}
-                                        className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-semibold text-[#22365b]">
+                                        className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-semibold text-heading">
                                         {aberto === doc.id ? "Ocultar colaboradores" : "Ver ASOs por colaborador"}
                                     </button>
                                     {aberto === doc.id && (
                                         <div className="mt-4 space-y-3">
-                                            {erroASO && <p role="alert" className="text-sm text-red-700">{erroASO}</p>}
+                                            {erroASO && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{erroASO}</p>}
                                             <input type="search" placeholder="Buscar colaborador..."
                                                 value={buscas[doc.id] ?? ""}
                                                 onChange={(e) => setBuscas((atual) => ({ ...atual, [doc.id]: e.target.value }))}
@@ -183,13 +183,13 @@ export default function DocumentosLoja({ lojaId, podeGerenciarInstancias, podeGe
                                                 && c.nome.toLocaleLowerCase("pt-BR").includes((buscas[doc.id] ?? "").toLocaleLowerCase("pt-BR")))
                                                 .map((c) => {
                                                     const item = registros.find((r) => r.instancia_id === c.instancia_id);
-                                                    return <div key={c.colaborador_id} className="rounded-lg border border-slate-200 p-4">
+                                                    return <div key={c.colaborador_id} className="rounded-lg border border-ui-border p-4">
                                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                                            <div><p className="font-semibold text-slate-800">{c.nome}</p>
-                                                                <p className="text-xs text-slate-500">{c.cargo ?? "Cargo não informado"}</p></div>
+                                                            <div><p className="font-semibold text-foreground">{c.nome}</p>
+                                                                <p className="text-xs text-muted-text">{c.cargo ?? "Cargo não informado"}</p></div>
                                                             <StatusEtiqueta status={item?.status ?? "NAO_VERIFICADO"} />
                                                         </div>
-                                                        {!c.instancia_id && <p className="mt-2 text-sm text-amber-800">ASO ainda não cadastrado para este colaborador.</p>}
+                                                        {!c.instancia_id && <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">ASO ainda não cadastrado para este colaborador.</p>}
                                                         {podeGerenciarInstancias && Number(doc.ativo) === 1 &&
                                                             (!c.instancia_id || Number(c.instancia_ativa) !== 1) && (
                                                                 <button type="button" disabled={operandoASO !== null}
@@ -203,7 +203,7 @@ export default function DocumentosLoja({ lojaId, podeGerenciarInstancias, podeGe
                                                                 vinculoId={doc.id} instanciaId={c.instancia_id}
                                                                 aoConfirmar={() => { setRevisao((valor) => valor + 1); }} />
                                                         )}
-                                                        {c.instancia_id && Number(c.instancia_ativa) !== 1 && <p className="mt-2 text-sm text-red-700">ASO individual inativo.</p>}
+                                                        {c.instancia_id && Number(c.instancia_ativa) !== 1 && <p className="mt-2 text-sm text-red-700 dark:text-red-300">ASO individual inativo.</p>}
                                                     </div>;
                                                 })}
                                         </div>
