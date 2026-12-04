@@ -260,27 +260,27 @@ export default function TelefonesLoja({
     }
 
     return (
-        <section className="mt-8 rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
-                <h2 className="text-lg font-semibold text-[#12223f]">
+        <section className="mt-8 rounded-2xl border border-ui-border bg-surface shadow-sm">
+            <div className="border-b border-ui-border px-5 py-4 sm:px-6">
+                <h2 className="text-lg font-semibold text-heading">
                     Telefones
                 </h2>
 
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-muted-text">
                     Telefones de contato desta loja.
                 </p>
             </div>
 
             <div className="space-y-5 p-5 sm:p-6">
                 {podeGerenciar && (
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <h3 className="mb-4 text-sm font-semibold text-[#12223f]">
+                    <div className="rounded-xl border border-ui-border bg-muted-surface p-4">
+                        <h3 className="mb-4 text-sm font-semibold text-heading">
                             Adicionar telefone
                         </h3>
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <div className="sm:col-span-2">
-                                <label className="mb-1 block text-sm font-semibold text-gray-700">
+                                <label className="mb-1 block text-sm font-semibold text-foreground">
                                     Número *
                                 </label>
 
@@ -292,12 +292,12 @@ export default function TelefonesLoja({
                                     }
                                     disabled={salvando}
                                     placeholder="(85) 99999-9999"
-                                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-100"
+                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                                 />
                             </div>
 
                             <div>
-                                <label className="mb-1 block text-sm font-semibold text-gray-700">
+                                <label className="mb-1 block text-sm font-semibold text-foreground">
                                     Tipo
                                 </label>
 
@@ -307,7 +307,7 @@ export default function TelefonesLoja({
                                         setTipo(e.target.value)
                                     }
                                     disabled={salvando}
-                                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-100"
+                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                                 >
                                     <option value="">
                                         Selecione
@@ -326,7 +326,7 @@ export default function TelefonesLoja({
                         </div>
 
                         <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                            <label className="flex items-center gap-2 text-sm text-gray-700">
+                            <label className="flex items-center gap-2 text-sm text-foreground">
                                 <input
                                     type="checkbox"
                                     checked={principal}
@@ -334,7 +334,7 @@ export default function TelefonesLoja({
                                         setPrincipal(e.target.checked)
                                     }
                                     disabled={salvando}
-                                    className="h-4 w-4 rounded border-gray-300"
+                                    className="h-4 w-4 rounded border-ui-border"
                                 />
 
                                 Telefone principal
@@ -355,24 +355,24 @@ export default function TelefonesLoja({
                 )}
 
                 {erro && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300">
                         {erro}
                     </div>
                 )}
 
                 {sucesso && (
-                    <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+                    <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 px-4 py-3 text-sm text-green-700 dark:text-green-300">
                         {sucesso}
                     </div>
                 )}
 
                 {carregando ? (
-                    <p className="text-sm text-gray-500">
+                    <p className="text-sm text-muted-text">
                         Carregando telefones...
                     </p>
                 ) : telefones.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-300 px-5 py-8 text-center">
-                        <p className="text-sm font-medium text-gray-600">
+                    <div className="rounded-xl border border-dashed border-ui-border px-5 py-8 text-center">
+                        <p className="text-sm font-medium text-muted-text">
                             Nenhum telefone cadastrado.
                         </p>
                     </div>
@@ -385,13 +385,13 @@ export default function TelefonesLoja({
                             return (
                                 <div
                                     key={telefone.id}
-                                    className="rounded-xl border border-slate-200 px-4 py-4"
+                                    className="rounded-xl border border-ui-border px-4 py-4"
                                 >
                                     {editando ? (
                                         <div className="space-y-4">
                                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                                                 <div className="sm:col-span-2">
-                                                    <label className="mb-1 block text-sm font-semibold text-gray-700">
+                                                    <label className="mb-1 block text-sm font-semibold text-foreground">
                                                         Número *
                                                     </label>
 
@@ -406,12 +406,12 @@ export default function TelefonesLoja({
                                                             )
                                                         }
                                                         disabled={salvando}
-                                                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-100"
+                                                        className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                                                     />
                                                 </div>
 
                                                 <div>
-                                                    <label className="mb-1 block text-sm font-semibold text-gray-700">
+                                                    <label className="mb-1 block text-sm font-semibold text-foreground">
                                                         Tipo
                                                     </label>
 
@@ -428,7 +428,7 @@ export default function TelefonesLoja({
                                                         disabled={
                                                             salvando
                                                         }
-                                                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-gray-100"
+                                                        className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                                                     >
                                                         <option value="">
                                                             Selecione
@@ -446,7 +446,7 @@ export default function TelefonesLoja({
                                                 </div>
                                             </div>
 
-                                            <label className="flex items-center gap-2 text-sm text-gray-700">
+                                            <label className="flex items-center gap-2 text-sm text-foreground">
                                                 <input
                                                     type="checkbox"
                                                     checked={
@@ -459,7 +459,7 @@ export default function TelefonesLoja({
                                                         )
                                                     }
                                                     disabled={salvando}
-                                                    className="h-4 w-4 rounded border-gray-300"
+                                                    className="h-4 w-4 rounded border-ui-border"
                                                 />
 
                                                 Telefone principal
@@ -472,7 +472,7 @@ export default function TelefonesLoja({
                                                         handleEditar
                                                     }
                                                     disabled={salvando}
-                                                    className="text-sm font-semibold text-[#12223f] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                                                    className="text-sm font-semibold text-heading hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
                                                     {salvando
                                                         ? "Salvando..."
@@ -485,7 +485,7 @@ export default function TelefonesLoja({
                                                         cancelarEdicao
                                                     }
                                                     disabled={salvando}
-                                                    className="text-sm font-semibold text-gray-500 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                                                    className="text-sm font-semibold text-muted-text hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
                                                     Cancelar
                                                 </button>
@@ -495,14 +495,14 @@ export default function TelefonesLoja({
                                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                             <div>
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="font-semibold text-gray-800">
+                                                    <span className="font-semibold text-foreground">
                                                         {
                                                             telefone.numero
                                                         }
                                                     </span>
 
                                                     {telefone.tipo && (
-                                                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-gray-600">
+                                                        <span className="rounded-full bg-muted-surface px-2.5 py-1 text-xs font-medium text-muted-text">
                                                             {
                                                                 telefone.tipo
                                                             }
@@ -511,7 +511,7 @@ export default function TelefonesLoja({
 
                                                     {telefone.principal ===
                                                         1 && (
-                                                            <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700">
+                                                            <span className="rounded-full bg-green-100 dark:bg-green-950 px-2.5 py-1 text-xs font-semibold text-green-700 dark:text-green-300">
                                                                 Principal
                                                             </span>
                                                         )}
@@ -532,7 +532,7 @@ export default function TelefonesLoja({
                                                             excluindoId !==
                                                             null
                                                         }
-                                                        className="text-sm font-semibold text-[#12223f] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                                                        className="text-sm font-semibold text-heading hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                                                     >
                                                         Editar
                                                     </button>
@@ -549,7 +549,7 @@ export default function TelefonesLoja({
                                                             excluindoId !==
                                                             null
                                                         }
-                                                        className="text-sm font-semibold text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                                                        className="text-sm font-semibold text-red-600 dark:text-red-300 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                                                     >
                                                         {excluindoId ===
                                                             telefone.id
