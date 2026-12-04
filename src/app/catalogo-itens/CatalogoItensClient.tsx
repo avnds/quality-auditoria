@@ -184,9 +184,9 @@ export default function CatalogoItensClient() {
         <div className="space-y-8">
             <section
                 ref={formularioRef}
-                className="scroll-mt-24 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+                className="scroll-mt-24 rounded-xl border border-ui-border bg-surface p-5 shadow-sm sm:p-6"
             >
-                <h2 className="text-lg font-semibold text-[#22365b]">
+                <h2 className="text-lg font-semibold text-heading">
                     {itemEditando ? "Editar item" : "Cadastrar item"}
                 </h2>
 
@@ -194,7 +194,7 @@ export default function CatalogoItensClient() {
                     <div>
                         <label
                             htmlFor="texto-item"
-                            className="mb-2 block text-sm font-medium text-slate-700"
+                            className="mb-2 block text-sm font-medium text-foreground"
                         >
                             Texto do item
                         </label>
@@ -207,7 +207,7 @@ export default function CatalogoItensClient() {
                             required
                             rows={3}
                             placeholder="Digite o texto do item de checklist"
-                            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/15"
+                            className="w-full rounded-lg border border-ui-border px-4 py-3 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/15"
                         />
                     </div>
 
@@ -229,7 +229,7 @@ export default function CatalogoItensClient() {
                                 type="button"
                                 onClick={cancelarEdicao}
                                 disabled={salvando}
-                                className="rounded-lg border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                                className="rounded-lg border border-ui-border px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-muted-surface"
                             >
                                 Cancelar edição
                             </button>
@@ -241,7 +241,7 @@ export default function CatalogoItensClient() {
             {erro && (
                 <div
                     role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                    className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-800 dark:text-red-300"
                 >
                     {erro}
                 </div>
@@ -250,20 +250,20 @@ export default function CatalogoItensClient() {
             {sucesso && (
                 <div
                     role="status"
-                    className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800"
+                    className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 px-4 py-3 text-sm text-green-800 dark:text-green-300"
                 >
                     {sucesso}
                 </div>
             )}
 
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
+            <section className="overflow-hidden rounded-xl border border-ui-border bg-surface shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ui-border px-5 py-4 sm:px-6">
                     <div>
-                        <h2 className="text-lg font-semibold text-[#22365b]">
+                        <h2 className="text-lg font-semibold text-heading">
                             Itens cadastrados
                         </h2>
 
-                        <p className="mt-1 text-sm text-slate-500">
+                        <p className="mt-1 text-sm text-muted-text">
                             Total: {itens.length}
                         </p>
                     </div>
@@ -272,33 +272,33 @@ export default function CatalogoItensClient() {
                         type="button"
                         onClick={() => void carregarItens()}
                         disabled={carregando}
-                        className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                        className="rounded-lg border border-ui-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted-surface disabled:opacity-60"
                     >
                         Atualizar lista
                     </button>
                 </div>
 
                 {carregando ? (
-                    <p className="px-5 py-8 text-sm text-slate-500 sm:px-6">
+                    <p className="px-5 py-8 text-sm text-muted-text sm:px-6">
                         Carregando itens...
                     </p>
                 ) : itens.length === 0 ? (
-                    <p className="px-5 py-8 text-sm text-slate-500 sm:px-6">
+                    <p className="px-5 py-8 text-sm text-muted-text sm:px-6">
                         Nenhum item cadastrado no catálogo.
                     </p>
                 ) : (
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-ui-border">
                         {itens.map((item) => (
                             <div
                                 key={item.id}
                                 className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
                             >
                                 <div className="min-w-0">
-                                    <p className="whitespace-pre-wrap break-words font-medium text-slate-800">
+                                    <p className="whitespace-pre-wrap break-words font-medium text-foreground">
                                         {item.texto}
                                     </p>
 
-                                    <p className="mt-1 break-all text-xs text-slate-400">
+                                    <p className="mt-1 break-all text-xs text-muted-text">
                                         ID: {item.id}
                                     </p>
                                 </div>
@@ -307,7 +307,7 @@ export default function CatalogoItensClient() {
                                     <button
                                         type="button"
                                         onClick={() => iniciarEdicao(item)}
-                                        className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-medium text-[#22365b] transition hover:bg-slate-50"
+                                        className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-medium text-heading transition hover:bg-muted-surface"
                                     >
                                         Editar
                                     </button>
@@ -316,7 +316,7 @@ export default function CatalogoItensClient() {
                                         type="button"
                                         onClick={() => void excluirItem(item)}
                                         disabled={excluindoId === item.id}
-                                        className="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                        className="rounded-lg border border-red-200 dark:border-red-800 px-4 py-2 text-sm font-medium text-red-700 dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950 disabled:cursor-not-allowed disabled:opacity-60"
                                     >
                                         {excluindoId === item.id
                                             ? "Excluindo..."
