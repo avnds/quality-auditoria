@@ -74,8 +74,8 @@ export default function AlterarStatusChecklistButton({
                 disabled={alterando}
                 className={`rounded-lg px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     ativo
-                        ? "border border-red-200 text-red-700 hover:bg-red-50"
-                        : "border border-green-200 text-green-700 hover:bg-green-50"
+                        ? "border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950"
+                        : "border border-green-200 dark:border-green-800 text-green-700 dark:text-green-300 hover:bg-green-50 dark:hover:bg-green-950"
                 }`}
             >
                 {alterando
@@ -86,7 +86,7 @@ export default function AlterarStatusChecklistButton({
             </button>
 
             {erro && (
-                <span className="text-xs text-red-600">
+                <span className="text-xs text-red-600 dark:text-red-300">
                     {erro}
                 </span>
             )}
