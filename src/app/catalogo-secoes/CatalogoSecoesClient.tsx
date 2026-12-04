@@ -307,7 +307,7 @@ export default function CatalogoSecoesClient() {
                                     <button
                                         type="button"
                                         onClick={() => iniciarEdicao(secao)}
-                                        className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-medium text-heading transition hover:bg-muted-surface"
+                                        className="rounded-lg border border-ui-border px-4 py-2 text-sm font-medium text-heading transition hover:bg-muted-surface"
                                     >
                                         Editar
                                     </button>
