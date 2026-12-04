@@ -344,7 +344,7 @@ export default function RelatorioPreviewPage() {
                         <button
                             type="button"
                             onClick={baixarPdf}
-                            className="rounded-lg border border-[#002B5C] px-5 py-3 text-sm font-semibold text-heading hover:bg-muted-surface"
+                            className="rounded-lg border border-ui-border px-5 py-3 text-sm font-semibold text-heading hover:bg-muted-surface"
                         >
                             Baixar PDF
                         </button>
