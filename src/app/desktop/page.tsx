@@ -25,7 +25,7 @@ export default async function DesktopPage() {
     const vinculo = origem ? `qualitydesktop://setup?origin=${encodeURIComponent(origem)}` : null;
     if (ambiente === "production_offline") redirect("/");
     return (
-        <main className="mx-auto max-w-3xl px-6 py-12 text-[#22365b]">
+        <main className="mx-auto max-w-3xl px-6 py-12 text-heading">
             <Link href="/" className="text-sm underline">Voltar ao Quality</Link>
             <h1 className="mt-8 text-3xl font-bold">Quality Desktop</h1>
             <p className="mt-3 text-slate-600">
@@ -43,7 +43,7 @@ export default async function DesktopPage() {
                         className="rounded-lg bg-[#22365b] px-5 py-3 font-semibold text-white">
                         Verificar disponibilidade
                     </a>
-                    {vinculo && <a href={vinculo} className="rounded-lg border border-[#22365b] px-5 py-3 font-semibold text-[#22365b]">Conectar aplicativo instalado</a>}
+                    {vinculo && <a href={vinculo} className="rounded-lg border border-ui-border px-5 py-3 font-semibold text-heading">Conectar aplicativo instalado</a>}
                     <a href="/api/desktop/instalador" className="rounded-lg bg-[#c22a2e] px-5 py-3 font-semibold text-white">Baixar instalador Windows (.exe)</a>
                 </div>
             </div>
