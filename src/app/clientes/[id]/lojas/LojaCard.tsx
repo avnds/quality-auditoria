@@ -26,19 +26,19 @@ export default function LojaCard({
     podeGerenciar,
 }: LojaCardProps) {
     return (
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
+        <div className="rounded-2xl border border-ui-border bg-surface shadow-sm p-5">
             <div className="flex flex-col gap-4">
                 <div>
-                    <h3 className="text-lg font-semibold text-slate-900">
+                    <h3 className="text-lg font-semibold text-foreground">
                         {loja.nome}
                     </h3>
 
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="mt-1 text-sm text-muted-text">
                         {loja.cidade}/{loja.estado}
                     </p>
                 </div>
 
-                <div className="text-sm text-slate-600">
+                <div className="text-sm text-muted-text">
                     <p>
                         <strong>Endereço:</strong>{" "}
                         {loja.endereco}
@@ -76,7 +76,7 @@ export default function LojaCard({
                         className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
                             loja.ativo
                                 ? "bg-emerald-100 text-emerald-700"
-                                : "bg-slate-100 text-slate-600"
+                                : "bg-muted-surface text-muted-text"
                         }`}
                     >
                         {loja.ativo ? "Ativa" : "Inativa"}

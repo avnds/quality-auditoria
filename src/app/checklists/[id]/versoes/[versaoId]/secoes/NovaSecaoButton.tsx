@@ -112,18 +112,18 @@ export default function NovaSecaoButton({
 
             {aberto && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                    <div className="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl">
                         <div className="mb-5">
-                            <h2 className="text-lg font-bold text-[#12223f]">
+                            <h2 className="text-lg font-bold text-heading">
                                 Nova Seção
                             </h2>
 
-                            <p className="mt-1 text-sm text-slate-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Cadastre uma seção para esta versão do
                                 checklist.
                             </p>
 
-                            <div className="mt-4 flex rounded-lg border border-slate-200 p-1">
+                            <div className="mt-4 flex rounded-lg border border-ui-border p-1">
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -135,7 +135,7 @@ export default function NovaSecaoButton({
                                     className={`flex-1 rounded-md px-3 py-2 text-sm font-semibold transition ${
                                         modo === "nova"
                                             ? "bg-[#22365b] text-white"
-                                            : "text-slate-600 hover:bg-slate-50"
+                                            : "text-muted-text hover:bg-muted-surface"
                                     }`}
                                 >
                                     Criar nova
@@ -152,7 +152,7 @@ export default function NovaSecaoButton({
                                     className={`flex-1 rounded-md px-3 py-2 text-sm font-semibold transition ${
                                         modo === "catalogo"
                                             ? "bg-[#22365b] text-white"
-                                            : "text-slate-600 hover:bg-slate-50"
+                                            : "text-muted-text hover:bg-muted-surface"
                                     }`}
                                 >
                                     Reutilizar do catálogo
@@ -165,7 +165,7 @@ export default function NovaSecaoButton({
                                 <div>
                                     <label
                                         htmlFor="nome"
-                                        className="mb-1.5 block text-sm font-medium text-slate-700"
+                                        className="mb-1.5 block text-sm font-medium text-foreground"
                                     >
                                         Nome da seção
                                     </label>
@@ -179,7 +179,7 @@ export default function NovaSecaoButton({
                                         }
                                         placeholder="Ex.: Higiene e organização"
                                         maxLength={200}
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
+                                        className="w-full rounded-lg border border-ui-border px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
                                         disabled={salvando}
                                     />
                                 </div>
@@ -189,7 +189,7 @@ export default function NovaSecaoButton({
                                 <div>
                                     <label
                                         htmlFor="catalogoSecao"
-                                        className="mb-1.5 block text-sm font-medium text-slate-700"
+                                        className="mb-1.5 block text-sm font-medium text-foreground"
                                     >
                                         Seção do catálogo
                                     </label>
@@ -203,7 +203,7 @@ export default function NovaSecaoButton({
                                             )
                                         }
                                         disabled={salvando}
-                                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
+                                        className="w-full rounded-lg border border-ui-border bg-surface px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
                                     >
                                         <option value="">
                                             Selecione uma seção
@@ -224,7 +224,7 @@ export default function NovaSecaoButton({
                             <div>
                                 <label
                                     htmlFor="descricao"
-                                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                                    className="mb-1.5 block text-sm font-medium text-foreground"
                                 >
                                     Descrição
                                 </label>
@@ -238,13 +238,13 @@ export default function NovaSecaoButton({
                                     placeholder="Descrição opcional da seção"
                                     maxLength={500}
                                     rows={4}
-                                    className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
+                                    className="w-full resize-none rounded-lg border border-ui-border px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
                                     disabled={salvando}
                                 />
                             </div>
 
                             {erro && (
-                                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                                <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-3 py-2.5 text-sm text-red-700 dark:text-red-300">
                                     {erro}
                                 </div>
                             )}
@@ -255,7 +255,7 @@ export default function NovaSecaoButton({
                                 type="button"
                                 onClick={fecharModal}
                                 disabled={salvando}
-                                className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="rounded-lg border border-ui-border px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-muted-surface disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Cancelar
                             </button>

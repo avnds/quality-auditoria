@@ -125,59 +125,59 @@ export default async function ItensPage({
         usuario.perfil === "SUPERVISORA";
 
     return (
-        <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+        <main className="min-h-screen bg-muted-surface px-4 py-8 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-6xl">
                 <div className="mb-6 flex flex-col gap-2">
                     <Link
                         href={`/checklists/${id}/versoes/${versaoId}/secoes`}
-                        className="text-sm font-medium text-[#22365b] hover:underline"
+                        className="text-sm font-medium text-heading hover:underline"
                     >
                         ← Voltar para Seções
                     </Link>
 
                     <Link
                         href={`/checklists/${id}/versoes`}
-                        className="text-xs font-medium text-slate-500 hover:text-[#22365b] hover:underline"
+                        className="text-xs font-medium text-muted-text hover:text-heading hover:underline"
                     >
                         Voltar para Versões
                     </Link>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+                <div className="rounded-2xl border border-ui-border/80 bg-surface p-6 shadow-sm">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <p className="text-sm font-medium text-slate-500">
+                            <p className="text-sm font-medium text-muted-text">
                                 {String(secao.checklist_nome)}
                             </p>
 
                             <div className="mt-1 flex flex-wrap items-center gap-3">
-                                <h1 className="text-2xl font-bold text-[#12223f]">
+                                <h1 className="text-2xl font-bold text-heading">
                                     {String(secao.secao_nome)}
                                 </h1>
 
-                                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#22365b]">
+                                <span className="rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-heading">
                                     Versão {Number(secao.versao_numero)}
                                 </span>
 
                                 {Number(secao.publicada) === 1 && (
-                                    <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
+                                    <span className="rounded-full bg-green-50 dark:bg-green-950 px-3 py-1 text-xs font-semibold text-green-700 dark:text-green-300">
                                         Publicada
                                     </span>
                                 )}
 
                                 {Number(secao.checklist_ativo) === 1 ? (
-                                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#22365b]">
+                                    <span className="rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-heading">
                                         Checklist ativo
                                     </span>
                                 ) : (
-                                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
+                                    <span className="rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-muted-text">
                                         Checklist inativo
                                     </span>
                                 )}
                             </div>
 
                             {secao.secao_descricao && (
-                                <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-600">
+                                <p className="mt-4 max-w-3xl text-sm leading-6 text-muted-text">
                                     {String(secao.secao_descricao)}
                                 </p>
                             )}
@@ -198,25 +198,25 @@ export default async function ItensPage({
                     </div>
                 </div>
 
-                <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                    <div className="border-b border-slate-200 bg-slate-50 px-6 py-4">
-                        <h2 className="text-sm font-semibold text-slate-700">
+                <div className="mt-6 overflow-hidden rounded-2xl border border-ui-border/80 bg-surface shadow-sm">
+                    <div className="border-b border-ui-border bg-muted-surface px-6 py-4">
+                        <h2 className="text-sm font-semibold text-foreground">
                             Itens da Seção
                         </h2>
                     </div>
 
                     {itens.length === 0 ? (
                         <div className="px-6 py-12 text-center">
-                            <p className="text-sm font-medium text-slate-600">
+                            <p className="text-sm font-medium text-muted-text">
                                 Nenhum item cadastrado.
                             </p>
 
-                            <p className="mt-1 text-sm text-slate-400">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Crie o primeiro item desta seção.
                             </p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-slate-100">
+                        <div className="divide-y divide-ui-border">
                             {itens.map((item) => (
                                 <div
                                     key={item.id}
@@ -229,22 +229,22 @@ export default async function ItensPage({
 
                                         <div className="min-w-0">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <h3 className="font-semibold text-slate-800">
+                                                <h3 className="font-semibold text-foreground">
                                                     {item.texto}
                                                 </h3>
 
                                                 {item.ativo ? (
-                                                    <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
+                                                    <span className="rounded-full bg-green-50 dark:bg-green-950 px-2.5 py-1 text-xs font-semibold text-green-700 dark:text-green-300">
                                                         Ativo
                                                     </span>
                                                 ) : (
-                                                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500">
+                                                    <span className="rounded-full bg-muted-surface px-2.5 py-1 text-xs font-semibold text-muted-text">
                                                         Inativo
                                                     </span>
                                                 )}
                                             </div>
 
-                                            <p className="mt-1 text-sm text-slate-600">
+                                            <p className="mt-1 text-sm text-muted-text">
                                                 {item.orientacao ||
                                                     "Sem orientação cadastrada."}
                                             </p>

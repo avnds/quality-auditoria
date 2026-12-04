@@ -9,9 +9,9 @@ export default async function AuditoriasPage() {
 
     if (!token) {
         return (
-            <main className="min-h-screen bg-gray-50 p-8">
+            <main className="min-h-screen bg-muted-surface p-8">
                 <div className="mx-auto max-w-7xl">
-                    <p className="text-gray-600">
+                    <p className="text-muted-text">
                         Usuário não autenticado.
                     </p>
                 </div>
@@ -23,9 +23,9 @@ export default async function AuditoriasPage() {
 
     if (!session) {
         return (
-            <main className="min-h-screen bg-gray-50 p-8">
+            <main className="min-h-screen bg-muted-surface p-8">
                 <div className="mx-auto max-w-7xl">
-                    <p className="text-gray-600">
+                    <p className="text-muted-text">
                         Sessão inválida ou expirada.
                     </p>
                 </div>
@@ -83,13 +83,13 @@ export default async function AuditoriasPage() {
     const auditorias = result.rows;
 
     return (
-        <main className="min-h-screen bg-gray-50 p-8">
+        <main className="min-h-screen bg-muted-surface p-8">
             <div className="mx-auto max-w-7xl">
                 <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <h1
                             className="text-3xl font-bold"
-                            style={{ color: "#12223f" }}
+                            style={{ color: "var(--heading)" }}
                         >
                             Auditorias
                         </h1>
@@ -99,7 +99,7 @@ export default async function AuditoriasPage() {
                             style={{ backgroundColor: "#c22a2e" }}
                         />
 
-                        <p className="mt-3 text-gray-600">
+                        <p className="mt-3 text-muted-text">
                             Gerencie as auditorias realizadas nos
                             estabelecimentos.
                         </p>
@@ -114,14 +114,14 @@ export default async function AuditoriasPage() {
                     </Link>
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                <div className="overflow-hidden rounded-xl border border-ui-border bg-surface shadow-sm">
                     {auditorias.length === 0 ? (
                         <div className="px-6 py-16 text-center">
-                            <div className="text-lg font-semibold text-gray-700">
+                            <div className="text-lg font-semibold text-foreground">
                                 Nenhuma auditoria cadastrada
                             </div>
 
-                            <p className="mt-2 text-sm text-gray-500">
+                            <p className="mt-2 text-sm text-muted-text">
                                 Clique em “Nova Auditoria” para iniciar a
                                 primeira auditoria.
                             </p>
@@ -131,63 +131,63 @@ export default async function AuditoriasPage() {
                             {/* DESKTOP */}
                             <div className="hidden overflow-x-auto md:block">
                                 <table className="min-w-full">
-                                    <thead className="border-b border-gray-200 bg-gray-50">
+                                    <thead className="border-b border-ui-border bg-muted-surface">
                                         <tr>
-                                            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
+                                            <th className="px-6 py-4 text-left text-sm font-semibold text-foreground">
                                                 Cliente
                                             </th>
 
-                                            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
+                                            <th className="px-6 py-4 text-left text-sm font-semibold text-foreground">
                                                 Loja
                                             </th>
 
-                                            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
+                                            <th className="px-6 py-4 text-left text-sm font-semibold text-foreground">
                                                 Auditor
                                             </th>
 
-                                            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
+                                            <th className="px-6 py-4 text-left text-sm font-semibold text-foreground">
                                                 Versão
                                             </th>
 
-                                            <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
+                                            <th className="px-6 py-4 text-left text-sm font-semibold text-foreground">
                                                 Status
                                             </th>
 
-                                            <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">
+                                            <th className="px-6 py-4 text-right text-sm font-semibold text-foreground">
                                                 Ação
                                             </th>
                                         </tr>
                                     </thead>
 
-                                    <tbody className="divide-y divide-gray-100">
+                                    <tbody className="divide-y divide-ui-border">
                                         {auditorias.map((auditoria) => (
                                             <tr key={String(auditoria.id)}>
-                                                <td className="px-6 py-4 text-sm text-gray-700">
+                                                <td className="px-6 py-4 text-sm text-foreground">
                                                     {String(
                                                         auditoria.cliente_nome
                                                     )}
                                                 </td>
 
-                                                <td className="px-6 py-4 text-sm text-gray-700">
+                                                <td className="px-6 py-4 text-sm text-foreground">
                                                     {String(
                                                         auditoria.loja_nome
                                                     )}
                                                 </td>
 
-                                                <td className="px-6 py-4 text-sm text-gray-700">
+                                                <td className="px-6 py-4 text-sm text-foreground">
                                                     {String(
                                                         auditoria.auditor_nome
                                                     )}
                                                 </td>
 
-                                                <td className="px-6 py-4 text-sm text-gray-700">
+                                                <td className="px-6 py-4 text-sm text-foreground">
                                                     v
                                                     {String(
                                                         auditoria.versao_numero
                                                     )}
                                                 </td>
 
-                                                <td className="px-6 py-4 text-sm font-medium text-gray-700">
+                                                <td className="px-6 py-4 text-sm font-medium text-foreground">
                                                     {String(
                                                         auditoria.status
                                                     )}
@@ -214,27 +214,27 @@ export default async function AuditoriasPage() {
                             </div>
 
                             {/* MOBILE */}
-                            <div className="divide-y divide-gray-100 md:hidden">
+                            <div className="divide-y divide-ui-border md:hidden">
                                 {auditorias.map((auditoria) => (
                                     <div
                                         key={String(auditoria.id)}
                                         className="p-5"
                                     >
-                                        <div className="font-semibold text-gray-800">
+                                        <div className="font-semibold text-foreground">
                                             {String(auditoria.loja_nome)}
                                         </div>
 
-                                        <div className="mt-1 text-sm text-gray-500">
+                                        <div className="mt-1 text-sm text-muted-text">
                                             {String(auditoria.cliente_nome)}
                                         </div>
 
                                         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                                             <div>
-                                                <div className="text-xs text-gray-400">
+                                                <div className="text-xs text-muted-text">
                                                     Auditor
                                                 </div>
 
-                                                <div className="font-medium text-gray-700">
+                                                <div className="font-medium text-foreground">
                                                     {String(
                                                         auditoria.auditor_nome
                                                     )}
@@ -242,11 +242,11 @@ export default async function AuditoriasPage() {
                                             </div>
 
                                             <div>
-                                                <div className="text-xs text-gray-400">
+                                                <div className="text-xs text-muted-text">
                                                     Status
                                                 </div>
 
-                                                <div className="font-medium text-gray-700">
+                                                <div className="font-medium text-foreground">
                                                     {String(
                                                         auditoria.status
                                                     )}
@@ -254,11 +254,11 @@ export default async function AuditoriasPage() {
                                             </div>
 
                                             <div>
-                                                <div className="text-xs text-gray-400">
+                                                <div className="text-xs text-muted-text">
                                                     Versão
                                                 </div>
 
-                                                <div className="font-medium text-gray-700">
+                                                <div className="font-medium text-foreground">
                                                     v
                                                     {String(
                                                         auditoria.versao_numero

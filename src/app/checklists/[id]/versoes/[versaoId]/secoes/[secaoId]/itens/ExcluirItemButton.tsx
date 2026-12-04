@@ -68,7 +68,7 @@ export default function ExcluirItemButton({
                 type="button"
                 onClick={handleExcluir}
                 disabled={excluindo}
-                className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-lg border border-red-200 dark:border-red-800 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950 disabled:cursor-not-allowed disabled:opacity-60"
             >
                 {excluindo ? "Excluindo..." : "Excluir"}
             </button>
@@ -76,7 +76,7 @@ export default function ExcluirItemButton({
             {erro && (
                 <p
                     role="alert"
-                    className="max-w-xs text-xs leading-5 text-red-700"
+                    className="max-w-xs text-xs leading-5 text-red-700 dark:text-red-300"
                 >
                     {erro}
                 </p>

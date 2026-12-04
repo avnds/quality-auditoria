@@ -91,20 +91,20 @@ export default function EditarSetorButton({
             <button
                 type="button"
                 onClick={abrir}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                className="rounded-lg border border-ui-border px-3 py-2 text-xs font-semibold text-foreground transition hover:bg-muted-surface"
             >
                 Editar
             </button>
 
             {aberto && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                    <div className="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl">
                         <div className="mb-6">
-                            <h2 className="text-xl font-bold text-[#12223f]">
+                            <h2 className="text-xl font-bold text-heading">
                                 Editar Setor
                             </h2>
 
-                            <p className="mt-1 text-sm text-slate-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Atualize os dados do setor.
                             </p>
                         </div>
@@ -116,7 +116,7 @@ export default function EditarSetorButton({
                             <div>
                                 <label
                                     htmlFor={`nome-${setor.id}`}
-                                    className="mb-2 block text-sm font-medium text-slate-700"
+                                    className="mb-2 block text-sm font-medium text-foreground"
                                 >
                                     Nome *
                                 </label>
@@ -131,14 +131,14 @@ export default function EditarSetorButton({
                                     required
                                     autoFocus
                                     disabled={salvando}
-                                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
+                                    className="w-full rounded-xl border border-ui-border px-4 py-3 text-sm outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
                                 />
                             </div>
 
                             <div>
                                 <label
                                     htmlFor={`descricao-${setor.id}`}
-                                    className="mb-2 block text-sm font-medium text-slate-700"
+                                    className="mb-2 block text-sm font-medium text-foreground"
                                 >
                                     Descrição
                                 </label>
@@ -151,12 +151,12 @@ export default function EditarSetorButton({
                                     }
                                     disabled={salvando}
                                     rows={4}
-                                    className="w-full resize-none rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
+                                    className="w-full resize-none rounded-xl border border-ui-border px-4 py-3 text-sm outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
                                 />
                             </div>
 
                             {erro && (
-                                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                                <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300">
                                     {erro}
                                 </div>
                             )}
@@ -166,7 +166,7 @@ export default function EditarSetorButton({
                                     type="button"
                                     onClick={fechar}
                                     disabled={salvando}
-                                    className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="rounded-xl border border-ui-border px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-muted-surface disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     Cancelar
                                 </button>

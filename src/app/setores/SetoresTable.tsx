@@ -36,24 +36,24 @@ export default function SetoresTable({
             )}
 
             {/* Desktop */}
-            <div className="hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm md:block">
+            <div className="hidden overflow-hidden rounded-2xl border border-ui-border/80 bg-surface shadow-sm md:block">
                 <table className="w-full">
                     <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50">
-                            <th className="px-6 py-4 text-left text-sm font-semibold text-[#12223f]">
+                        <tr className="border-b border-ui-border bg-muted-surface">
+                            <th className="px-6 py-4 text-left text-sm font-semibold text-heading">
                                 Setor
                             </th>
 
-                            <th className="px-6 py-4 text-left text-sm font-semibold text-[#12223f]">
+                            <th className="px-6 py-4 text-left text-sm font-semibold text-heading">
                                 Descrição
                             </th>
 
-                            <th className="px-6 py-4 text-center text-sm font-semibold text-[#12223f]">
+                            <th className="px-6 py-4 text-center text-sm font-semibold text-heading">
                                 Status
                             </th>
 
                             {podeGerenciar && (
-                                <th className="px-6 py-4 text-right text-sm font-semibold text-[#12223f]">
+                                <th className="px-6 py-4 text-right text-sm font-semibold text-heading">
                                     Ações
                                 </th>
                             )}
@@ -65,7 +65,7 @@ export default function SetoresTable({
                             <tr>
                                 <td
                                     colSpan={podeGerenciar ? 4 : 3}
-                                    className="px-6 py-12 text-center text-sm text-slate-500"
+                                    className="px-6 py-12 text-center text-sm text-muted-text"
                                 >
                                     Nenhum setor cadastrado.
                                 </td>
@@ -74,15 +74,15 @@ export default function SetoresTable({
                             setores.map((setor) => (
                                 <tr
                                     key={setor.id}
-                                    className="border-b border-slate-100 last:border-b-0"
+                                    className="border-b border-ui-border last:border-b-0"
                                 >
                                     <td className="px-6 py-4">
-                                        <span className="font-medium text-slate-800">
+                                        <span className="font-medium text-foreground">
                                             {setor.nome}
                                         </span>
                                     </td>
 
-                                    <td className="px-6 py-4 text-sm text-slate-600">
+                                    <td className="px-6 py-4 text-sm text-muted-text">
                                         {setor.descricao || "—"}
                                     </td>
 
@@ -90,8 +90,8 @@ export default function SetoresTable({
                                         <span
                                             className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
                                                 setor.ativo
-                                                    ? "bg-green-100 text-green-700"
-                                                    : "bg-slate-100 text-slate-500"
+                                                    ? "bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300"
+                                                    : "bg-muted-surface text-muted-text"
                                             }`}
                                         >
                                             {setor.ativo
@@ -131,22 +131,22 @@ export default function SetoresTable({
             {/* Mobile */}
             <div className="space-y-3 md:hidden">
                 {setores.length === 0 ? (
-                    <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-12 text-center text-sm text-slate-500 shadow-sm">
+                    <div className="rounded-2xl border border-ui-border/80 bg-surface px-5 py-12 text-center text-sm text-muted-text shadow-sm">
                         Nenhum setor cadastrado.
                     </div>
                 ) : (
                     setores.map((setor) => (
                         <div
                             key={setor.id}
-                            className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm"
+                            className="rounded-2xl border border-ui-border/80 bg-surface p-5 shadow-sm"
                         >
                             <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
-                                    <h3 className="break-words font-semibold text-slate-800">
+                                    <h3 className="break-words font-semibold text-foreground">
                                         {setor.nome}
                                     </h3>
 
-                                    <p className="mt-2 break-words text-sm text-slate-600">
+                                    <p className="mt-2 break-words text-sm text-muted-text">
                                         {setor.descricao || "Sem descrição"}
                                     </p>
                                 </div>
@@ -154,8 +154,8 @@ export default function SetoresTable({
                                 <span
                                     className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
                                         setor.ativo
-                                            ? "bg-green-100 text-green-700"
-                                            : "bg-slate-100 text-slate-500"
+                                            ? "bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300"
+                                            : "bg-muted-surface text-muted-text"
                                     }`}
                                 >
                                     {setor.ativo
@@ -165,7 +165,7 @@ export default function SetoresTable({
                             </div>
 
                             {podeGerenciar && (
-                                <div className="mt-4 flex flex-wrap gap-4 border-t border-slate-100 pt-4">
+                                <div className="mt-4 flex flex-wrap gap-4 border-t border-ui-border pt-4">
                                     <EditarSetorButton
                                         setor={setor}
                                         onChanged={atualizarLista}

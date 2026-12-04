@@ -191,10 +191,10 @@ export default function AutorizacoesConsultorPage() {
 
     if (carregando) {
         return (
-            <main className="min-h-screen bg-gray-50 px-4 py-8">
+            <main className="min-h-screen bg-muted-surface px-4 py-8">
                 <div className="mx-auto max-w-5xl">
-                    <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
-                        <p className="text-sm text-gray-600">
+                    <div className="rounded-2xl border border-ui-border bg-surface p-8 shadow-sm">
+                        <p className="text-sm text-muted-text">
                             Carregando autorizações...
                         </p>
                     </div>
@@ -204,74 +204,74 @@ export default function AutorizacoesConsultorPage() {
     }
 
     return (
-        <main className="min-h-screen bg-gray-50 px-4 py-8">
+        <main className="min-h-screen bg-muted-surface px-4 py-8">
             <div className="mx-auto max-w-5xl space-y-6">
                 <div>
                     <button
                         type="button"
                         onClick={() => router.push("/usuarios")}
-                        className="mb-4 text-sm font-semibold text-[#12223f] hover:underline"
+                        className="mb-4 text-sm font-semibold text-heading hover:underline"
                     >
                         ← Voltar para Usuários
                     </button>
 
-                    <h1 className="text-2xl font-bold text-[#12223f]">
+                    <h1 className="text-2xl font-bold text-heading">
                         Autorizações do Consultor
                     </h1>
 
-                    <p className="mt-1 text-sm text-gray-600">
+                    <p className="mt-1 text-sm text-muted-text">
                         Defina quais clientes e lojas este consultor poderá
                         acessar.
                     </p>
                 </div>
 
                 {erro && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300">
                         {erro}
                     </div>
                 )}
 
                 {sucesso && (
-                    <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+                    <div className="rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 px-4 py-3 text-sm text-green-700 dark:text-green-300">
                         {sucesso}
                     </div>
                 )}
 
                 {consultor && (
-                    <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-                        <h2 className="text-lg font-semibold text-[#12223f]">
+                    <div className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm">
+                        <h2 className="text-lg font-semibold text-heading">
                             {consultor.nome}
                         </h2>
 
-                        <p className="mt-1 text-sm text-gray-600">
+                        <p className="mt-1 text-sm text-muted-text">
                             {consultor.email}
                         </p>
                     </div>
                 )}
 
                 <div className="grid gap-6 lg:grid-cols-2">
-                    <section className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-                        <div className="border-b border-gray-200 px-6 py-5">
-                            <h2 className="text-lg font-semibold text-[#12223f]">
+                    <section className="rounded-2xl border border-ui-border bg-surface shadow-sm">
+                        <div className="border-b border-ui-border px-6 py-5">
+                            <h2 className="text-lg font-semibold text-heading">
                                 Clientes autorizados
                             </h2>
 
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Selecione os clientes que o consultor poderá
                                 acessar.
                             </p>
                         </div>
 
-                        <div className="divide-y divide-gray-100">
+                        <div className="divide-y divide-ui-border">
                             {clientes.length === 0 ? (
-                                <div className="px-6 py-8 text-sm text-gray-500">
+                                <div className="px-6 py-8 text-sm text-muted-text">
                                     Nenhum cliente ativo cadastrado.
                                 </div>
                             ) : (
                                 clientes.map((cliente) => (
                                     <label
                                         key={cliente.id}
-                                        className="flex cursor-pointer items-center gap-3 px-6 py-4 hover:bg-gray-50"
+                                        className="flex cursor-pointer items-center gap-3 px-6 py-4 hover:bg-muted-surface"
                                     >
                                         <input
                                             type="checkbox"
@@ -281,10 +281,10 @@ export default function AutorizacoesConsultorPage() {
                                             onChange={() =>
                                                 alternarCliente(cliente.id)
                                             }
-                                            className="h-4 w-4 rounded border-gray-300 accent-[#12223f]"
+                                            className="h-4 w-4 rounded border-ui-border accent-[#12223f]"
                                         />
 
-                                        <span className="text-sm font-medium text-gray-800">
+                                        <span className="text-sm font-medium text-foreground">
                                             {cliente.nome}
                                         </span>
                                     </label>
@@ -293,28 +293,28 @@ export default function AutorizacoesConsultorPage() {
                         </div>
                     </section>
 
-                    <section className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-                        <div className="border-b border-gray-200 px-6 py-5">
-                            <h2 className="text-lg font-semibold text-[#12223f]">
+                    <section className="rounded-2xl border border-ui-border bg-surface shadow-sm">
+                        <div className="border-b border-ui-border px-6 py-5">
+                            <h2 className="text-lg font-semibold text-heading">
                                 Lojas autorizadas
                             </h2>
 
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Autorizar uma loja também autoriza automaticamente o cliente
                                 correspondente. Autorizar um cliente não autoriza suas lojas.
                             </p>
                         </div>
 
-                        <div className="divide-y divide-gray-100">
+                        <div className="divide-y divide-ui-border">
                             {lojas.length === 0 ? (
-                                <div className="px-6 py-8 text-sm text-gray-500">
+                                <div className="px-6 py-8 text-sm text-muted-text">
                                     Nenhuma loja ativa cadastrada.
                                 </div>
                             ) : (
                                 lojas.map((loja) => (
                                     <label
                                         key={loja.id}
-                                        className="flex cursor-pointer items-start gap-3 px-6 py-4 hover:bg-gray-50"
+                                        className="flex cursor-pointer items-start gap-3 px-6 py-4 hover:bg-muted-surface"
                                     >
                                         <input
                                             type="checkbox"
@@ -324,15 +324,15 @@ export default function AutorizacoesConsultorPage() {
                                             onChange={() =>
                                                 alternarLoja(loja.id)
                                             }
-                                            className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-[#12223f]"
+                                            className="mt-0.5 h-4 w-4 rounded border-ui-border accent-[#12223f]"
                                         />
 
                                         <div>
-                                            <p className="text-sm font-medium text-gray-800">
+                                            <p className="text-sm font-medium text-foreground">
                                                 {loja.nome}
                                             </p>
 
-                                            <p className="mt-0.5 text-xs text-gray-500">
+                                            <p className="mt-0.5 text-xs text-muted-text">
                                                 {loja.clienteNome}
                                             </p>
                                         </div>
@@ -348,7 +348,7 @@ export default function AutorizacoesConsultorPage() {
                         type="button"
                         onClick={() => router.push("/usuarios")}
                         disabled={salvando}
-                        className="rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-xl border border-ui-border bg-surface px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-muted-surface disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         Cancelar
                     </button>

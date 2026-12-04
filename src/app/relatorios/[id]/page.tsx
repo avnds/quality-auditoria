@@ -153,15 +153,15 @@ function nomeResultado(resultado: string | null) {
 function corResultado(resultado: string | null) {
     switch (resultado) {
         case "CONFORME":
-            return "bg-green-50 text-green-800";
+            return "bg-green-50 dark:bg-green-950 text-green-800 dark:text-green-300";
         case "PARCIALMENTE_CONFORME":
-            return "bg-amber-50 text-amber-800";
+            return "bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300";
         case "NAO_CONFORME":
-            return "bg-red-50 text-red-800";
+            return "bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-300";
         case "NAO_APLICAVEL":
-            return "bg-slate-100 text-slate-700";
+            return "bg-muted-surface text-foreground";
         default:
-            return "bg-slate-100 text-slate-500";
+            return "bg-muted-surface text-muted-text";
     }
 }
 
@@ -290,7 +290,7 @@ export default function RelatorioPreviewPage() {
     if (carregando) {
         return (
             <main className="mx-auto max-w-6xl p-6">
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-muted-text">
                     Carregando pré-visualização...
                 </p>
             </main>
@@ -303,14 +303,14 @@ export default function RelatorioPreviewPage() {
                 <button
                     type="button"
                     onClick={() => router.push("/relatorios")}
-                    className="text-sm font-medium text-blue-800 hover:underline"
+                    className="text-sm font-medium text-blue-800 dark:text-blue-300 hover:underline"
                 >
                     ← Voltar para relatórios
                 </button>
 
                 <div
                     role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+                    className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 p-4 text-sm text-red-800 dark:text-red-300"
                 >
                     {erro || "Não foi possível carregar esta auditoria."}
                 </div>
@@ -318,7 +318,7 @@ export default function RelatorioPreviewPage() {
                 <button
                     type="button"
                     onClick={() => void carregarRelatorio()}
-                    className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50"
+                    className="rounded-lg border border-ui-border px-4 py-2 text-sm font-medium hover:bg-muted-surface"
                 >
                     Tentar novamente
                 </button>
@@ -334,7 +334,7 @@ export default function RelatorioPreviewPage() {
                 <button
                     type="button"
                     onClick={() => router.push("/relatorios")}
-                    className="text-sm font-medium text-blue-800 hover:underline"
+                    className="text-sm font-medium text-blue-800 dark:text-blue-300 hover:underline"
                 >
                     ← Voltar para relatórios
                 </button>
@@ -344,7 +344,7 @@ export default function RelatorioPreviewPage() {
                         <button
                             type="button"
                             onClick={baixarPdf}
-                            className="rounded-lg border border-[#002B5C] px-5 py-3 text-sm font-semibold text-[#002B5C] hover:bg-slate-50"
+                            className="rounded-lg border border-ui-border px-5 py-3 text-sm font-semibold text-heading hover:bg-muted-surface"
                         >
                             Baixar PDF
                         </button>
@@ -370,14 +370,14 @@ export default function RelatorioPreviewPage() {
             {erro && (
                 <div
                     role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+                    className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 p-4 text-sm text-red-800 dark:text-red-300"
                 >
                     {erro}
                 </div>
             )}
 
             {auditoria.pdfDisponivel && (
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-muted-text">
                     PDF disponível.
                     {auditoria.pdfGeradoEm
                         ? ` Última geração: ${formatarDataHora(auditoria.pdfGeradoEm)}.`
@@ -386,104 +386,104 @@ export default function RelatorioPreviewPage() {
             )}
 
             {!auditoria.pdfDisponivel && !auditoria.podeGerar && (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                <p className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4 text-sm text-amber-900 dark:text-amber-300">
                     O PDF ainda não foi gerado. Você não tem permissão para
                     gerá-lo; solicite a geração a uma supervisora.
                 </p>
             )}
 
-            <header className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="text-sm font-semibold uppercase tracking-wide text-[#c22a2e]">
+            <header className="rounded-xl border border-ui-border bg-surface p-5 shadow-sm">
+                <p className="text-sm font-semibold uppercase tracking-wide text-[#c22a2e] dark:text-red-300">
                     Pré-visualização do relatório
                 </p>
 
-                <h1 className="mt-2 text-2xl font-bold text-[#12223f]">
+                <h1 className="mt-2 text-2xl font-bold text-heading">
                     {auditoria.cliente_nome}
                 </h1>
 
-                <p className="mt-1 text-lg text-slate-700">
+                <p className="mt-1 text-lg text-foreground">
                     {auditoria.loja_nome}
                 </p>
 
-                <div className="mt-5 grid gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="mt-5 grid gap-4 border-t border-ui-border pt-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div>
-                        <p className="text-xs text-slate-500">Auditor</p>
-                        <p className="mt-1 font-medium text-slate-900">
+                        <p className="text-xs text-muted-text">Auditor</p>
+                        <p className="mt-1 font-medium text-foreground">
                             {auditoria.auditor_nome}
                         </p>
                     </div>
 
                     <div>
-                        <p className="text-xs text-slate-500">Gerente da Loja</p>
-                        <p className="mt-1 font-medium text-slate-900">
+                        <p className="text-xs text-muted-text">Gerente da Loja</p>
+                        <p className="mt-1 font-medium text-foreground">
                             {auditoria.gerente_loja_nome || "Não informado"}
                         </p>
                     </div>
 
                     <div>
-                        <p className="text-xs text-slate-500">Encarregado do Setor</p>
-                        <p className="mt-1 font-medium text-slate-900">
+                        <p className="text-xs text-muted-text">Encarregado do Setor</p>
+                        <p className="mt-1 font-medium text-foreground">
                             {auditoria.encarregado_nome || "Não informado"}
                         </p>
                     </div>
 
                     <div>
-                        <p className="text-xs text-slate-500">Gerente do Setor</p>
-                        <p className="mt-1 font-medium text-slate-900">
+                        <p className="text-xs text-muted-text">Gerente do Setor</p>
+                        <p className="mt-1 font-medium text-foreground">
                             {auditoria.gerente_setor_nome || "Não informado"}
                         </p>
                     </div>
 
                     <div>
-                        <p className="text-xs text-slate-500">Data da auditoria</p>
-                        <p className="mt-1 font-medium text-slate-900">
+                        <p className="text-xs text-muted-text">Data da auditoria</p>
+                        <p className="mt-1 font-medium text-foreground">
                             {formatarData(auditoria.criada_em)}
                         </p>
                     </div>
 
                     <div>
-                        <p className="text-xs text-slate-500">Versão</p>
-                        <p className="mt-1 font-medium text-slate-900">
+                        <p className="text-xs text-muted-text">Versão</p>
+                        <p className="mt-1 font-medium text-foreground">
                             {auditoria.versao.numero}
                         </p>
                     </div>
                 </div>
             </header>
 
-            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 className="text-lg font-bold text-[#12223f]">
+            <section className="rounded-xl border border-ui-border bg-surface p-5 shadow-sm">
+                <h2 className="text-lg font-bold text-heading">
                     Resultado geral
                 </h2>
 
                 <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-lg bg-slate-50 p-4">
-                        <p className="text-sm text-slate-600">Pontuação</p>
-                        <p className="mt-2 text-2xl font-bold text-[#12223f]">
+                    <div className="rounded-lg bg-muted-surface p-4">
+                        <p className="text-sm text-muted-text">Pontuação</p>
+                        <p className="mt-2 text-2xl font-bold text-heading">
                             {formatarPercentual(resultados.percentual)}
                         </p>
                     </div>
 
-                    <div className="rounded-lg bg-slate-50 p-4">
-                        <p className="text-sm text-slate-600">Pontos obtidos</p>
-                        <p className="mt-2 text-2xl font-bold text-[#12223f]">
+                    <div className="rounded-lg bg-muted-surface p-4">
+                        <p className="text-sm text-muted-text">Pontos obtidos</p>
+                        <p className="mt-2 text-2xl font-bold text-heading">
                             {resultados.pontosObtidos}
                         </p>
                     </div>
 
-                    <div className="rounded-lg bg-slate-50 p-4">
-                        <p className="text-sm text-slate-600">
+                    <div className="rounded-lg bg-muted-surface p-4">
+                        <p className="text-sm text-muted-text">
                             Itens respondidos
                         </p>
-                        <p className="mt-2 text-2xl font-bold text-[#12223f]">
+                        <p className="mt-2 text-2xl font-bold text-heading">
                             {resultados.totalRespondidos}
                         </p>
                     </div>
 
-                    <div className="rounded-lg bg-slate-50 p-4">
-                        <p className="text-sm text-slate-600">
+                    <div className="rounded-lg bg-muted-surface p-4">
+                        <p className="text-sm text-muted-text">
                             Não conformidades
                         </p>
-                        <p className="mt-2 text-2xl font-bold text-red-700">
+                        <p className="mt-2 text-2xl font-bold text-red-700 dark:text-red-300">
                             {resultados.totalNaoConformes}
                         </p>
                     </div>
@@ -491,27 +491,27 @@ export default function RelatorioPreviewPage() {
             </section>
 
             <section className="space-y-4">
-                <h2 className="text-xl font-bold text-[#12223f]">
+                <h2 className="text-xl font-bold text-heading">
                     Resultados por setor
                 </h2>
 
                 {auditoria.setores.map((setor) => (
                     <article
                         key={setor.id}
-                        className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                        className="overflow-hidden rounded-xl border border-ui-border bg-surface shadow-sm"
                     >
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ui-border p-4">
                             <div>
-                                <h3 className="text-lg font-semibold text-[#12223f]">
+                                <h3 className="text-lg font-semibold text-heading">
                                     {setor.nome}
                                 </h3>
-                                <p className="mt-1 text-sm text-slate-500">
+                                <p className="mt-1 text-sm text-muted-text">
                                     {setor.checklist_nome} — versão{" "}
                                     {setor.checklist_versao_numero}
                                 </p>
                             </div>
 
-                            <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-800">
+                            <span className="rounded-full bg-muted-surface px-3 py-1 text-sm font-semibold text-foreground">
                                 {formatarPercentual(
                                     setor.resultados.percentual
                                 )}
@@ -520,7 +520,7 @@ export default function RelatorioPreviewPage() {
 
                         <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
                             <div>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-muted-text">
                                     Pontos obtidos
                                 </p>
                                 <p className="font-semibold">
@@ -529,7 +529,7 @@ export default function RelatorioPreviewPage() {
                             </div>
 
                             <div>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-muted-text">
                                     Máximo aplicável
                                 </p>
                                 <p className="font-semibold">
@@ -538,19 +538,19 @@ export default function RelatorioPreviewPage() {
                             </div>
 
                             <div>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-muted-text">
                                     Conformes
                                 </p>
-                                <p className="font-semibold text-green-700">
+                                <p className="font-semibold text-green-700 dark:text-green-300">
                                     {setor.resultados.totalConformes}
                                 </p>
                             </div>
 
                             <div>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-muted-text">
                                     Não conformes
                                 </p>
-                                <p className="font-semibold text-red-700">
+                                <p className="font-semibold text-red-700 dark:text-red-300">
                                     {setor.resultados.totalNaoConformes}
                                 </p>
                             </div>
@@ -563,12 +563,12 @@ export default function RelatorioPreviewPage() {
                                     className="space-y-3"
                                 >
                                     <div>
-                                        <h4 className="font-semibold text-slate-900">
+                                        <h4 className="font-semibold text-foreground">
                                             {secao.nome}
                                         </h4>
 
                                         {secao.descricao && (
-                                            <p className="mt-1 text-sm text-slate-500">
+                                            <p className="mt-1 text-sm text-muted-text">
                                                 {secao.descricao}
                                             </p>
                                         )}
@@ -582,10 +582,10 @@ export default function RelatorioPreviewPage() {
                                         return (
                                             <div
                                                 key={item.id}
-                                                className="rounded-lg border border-slate-200 p-3"
+                                                className="rounded-lg border border-ui-border p-3"
                                             >
                                                 <div className="flex flex-wrap items-start justify-between gap-2">
-                                                    <p className="font-medium text-slate-900">
+                                                    <p className="font-medium text-foreground">
                                                         {item.texto}
                                                     </p>
 
@@ -597,14 +597,14 @@ export default function RelatorioPreviewPage() {
                                                 </div>
 
                                                 {item.orientacao && (
-                                                    <p className="mt-2 text-sm text-slate-500">
+                                                    <p className="mt-2 text-sm text-muted-text">
                                                         Orientação:{" "}
                                                         {item.orientacao}
                                                     </p>
                                                 )}
 
                                                 {resposta?.observacao && (
-                                                    <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
+                                                    <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">
                                                         <strong>
                                                             Observação:
                                                         </strong>{" "}
@@ -614,7 +614,7 @@ export default function RelatorioPreviewPage() {
 
                                                 {resposta?.evidencias &&
                                                     resposta.evidencias.length > 0 && (
-                                                        <p className="mt-2 text-xs text-slate-500">
+                                                        <p className="mt-2 text-xs text-muted-text">
                                                             {resposta.evidencias.length}{" "}
                                                             evidência(s) anexada(s).
                                                             As imagens serão
@@ -632,7 +632,7 @@ export default function RelatorioPreviewPage() {
                 ))}
             </section>
 
-            <footer className="border-t border-slate-200 py-4 text-xs text-slate-500">
+            <footer className="border-t border-ui-border py-4 text-xs text-muted-text">
                 Pré-visualização da auditoria finalizada. O PDF é gerado
                 somente quando uma pessoa autorizada solicita a geração.
             </footer>

@@ -74,7 +74,7 @@ export default function EditarUsuarioForm({
             <div>
                 <label
                     htmlFor="nome"
-                    className="mb-2 block text-sm font-semibold text-gray-700"
+                    className="mb-2 block text-sm font-semibold text-foreground"
                 >
                     Nome
                 </label>
@@ -84,7 +84,7 @@ export default function EditarUsuarioForm({
                     type="text"
                     value={nome}
                     onChange={(event) => setNome(event.target.value)}
-                    className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
+                    className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
                     placeholder="Nome do usuário"
                 />
             </div>
@@ -92,7 +92,7 @@ export default function EditarUsuarioForm({
             <div>
                 <label
                     htmlFor="email"
-                    className="mb-2 block text-sm font-semibold text-gray-700"
+                    className="mb-2 block text-sm font-semibold text-foreground"
                 >
                     E-mail
                 </label>
@@ -102,7 +102,7 @@ export default function EditarUsuarioForm({
                     type="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
+                    className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
                     placeholder="E-mail do usuário"
                 />
             </div>
@@ -110,7 +110,7 @@ export default function EditarUsuarioForm({
             <div>
                 <label
                     htmlFor="perfil"
-                    className="mb-2 block text-sm font-semibold text-gray-700"
+                    className="mb-2 block text-sm font-semibold text-foreground"
                 >
                     Perfil
                 </label>
@@ -119,7 +119,7 @@ export default function EditarUsuarioForm({
                     id="perfil"
                     value={perfil}
                     onChange={(event) => setPerfil(event.target.value)}
-                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
+                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
                 >
                     <option value="CONSULTOR">
                         Consultor
@@ -134,7 +134,7 @@ export default function EditarUsuarioForm({
             <div>
                 <label
                     htmlFor="status"
-                    className="mb-2 block text-sm font-semibold text-gray-700"
+                    className="mb-2 block text-sm font-semibold text-foreground"
                 >
                     Status
                 </label>
@@ -143,7 +143,7 @@ export default function EditarUsuarioForm({
                     id="status"
                     value={ativo}
                     onChange={(event) => setAtivo(event.target.value)}
-                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
+                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
                 >
                     <option value="1">
                         Ativo
@@ -155,22 +155,22 @@ export default function EditarUsuarioForm({
                 </select>
             </div>
             {mensagem && (
-                <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
+                <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 px-4 py-3 text-sm font-medium text-green-700 dark:text-green-300">
                     {mensagem}
                 </div>
             )}
 
             {erro && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm font-medium text-red-700 dark:text-red-300">
                     {erro}
                 </div>
             )}
 
-            <div className="flex justify-end gap-3 border-t border-gray-100 pt-6">
+            <div className="flex justify-end gap-3 border-t border-ui-border pt-6">
                 <button
                     type="button"
                     onClick={() => router.push("/usuarios")}
-                    className="rounded-lg border border-gray-300 px-5 py-3 font-semibold text-gray-700 transition hover:bg-gray-50"
+                    className="rounded-lg border border-ui-border px-5 py-3 font-semibold text-foreground transition hover:bg-muted-surface"
                 >
                     Cancelar
                 </button>

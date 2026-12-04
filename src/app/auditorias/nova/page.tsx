@@ -6,9 +6,9 @@ export default async function NovaAuditoriaPage() {
 
     if (!usuario) {
         return (
-            <main className="min-h-screen bg-gray-50 p-8">
+            <main className="min-h-screen bg-muted-surface p-8">
                 <div className="mx-auto max-w-5xl">
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-700">
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
                         Usuário não autenticado.
                     </div>
                 </div>

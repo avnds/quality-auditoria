@@ -110,7 +110,7 @@ export default function EditarChecklistButton({
             <button
                 type="button"
                 onClick={abrir}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-[#22365b] transition hover:bg-slate-50"
+                className="rounded-lg border border-ui-border bg-surface px-3 py-2 text-sm font-medium text-heading transition hover:bg-muted-surface"
             >
                 Editar
             </button>
@@ -118,20 +118,20 @@ export default function EditarChecklistButton({
             {aberto && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
                     <div
-                        className="w-full max-w-lg rounded-2xl bg-white shadow-xl"
+                        className="w-full max-w-lg rounded-2xl bg-surface shadow-xl"
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="editar-checklist-titulo"
                     >
-                        <div className="border-b border-slate-200 px-6 py-5">
+                        <div className="border-b border-ui-border px-6 py-5">
                             <h2
                                 id="editar-checklist-titulo"
-                                className="text-xl font-bold text-[#12223f]"
+                                className="text-xl font-bold text-heading"
                             >
                                 Editar Checklist
                             </h2>
 
-                            <p className="mt-1 text-sm text-slate-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Atualize as informações do checklist.
                             </p>
                         </div>
@@ -139,7 +139,7 @@ export default function EditarChecklistButton({
                         <form onSubmit={salvar}>
                             <div className="space-y-5 px-6 py-6">
                                 {erro && (
-                                    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                                    <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300">
                                         {erro}
                                     </div>
                                 )}
@@ -147,7 +147,7 @@ export default function EditarChecklistButton({
                                 <div>
                                     <label
                                         htmlFor={`editar-checklist-nome-${checklist.id}`}
-                                        className="mb-2 block text-sm font-medium text-slate-700"
+                                        className="mb-2 block text-sm font-medium text-foreground"
                                     >
                                         Nome
                                     </label>
@@ -161,14 +161,14 @@ export default function EditarChecklistButton({
                                         }
                                         maxLength={200}
                                         disabled={salvando}
-                                        className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-800 outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10 disabled:bg-slate-100"
+                                        className="w-full rounded-xl border border-ui-border px-4 py-2.5 text-sm text-foreground outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10 disabled:bg-muted-surface"
                                     />
                                 </div>
 
                                 <div>
                                     <label
                                         htmlFor={`editar-checklist-setor-${checklist.id}`}
-                                        className="mb-2 block text-sm font-medium text-slate-700"
+                                        className="mb-2 block text-sm font-medium text-foreground"
                                     >
                                         Setor
                                     </label>
@@ -180,7 +180,7 @@ export default function EditarChecklistButton({
                                             setSetorId(event.target.value)
                                         }
                                         disabled={salvando}
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10 disabled:bg-slate-100"
+                                        className="w-full rounded-xl border border-ui-border bg-surface px-4 py-2.5 text-sm text-foreground outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10 disabled:bg-muted-surface"
                                     >
                                         <option value="">
                                             Selecione um setor
@@ -200,7 +200,7 @@ export default function EditarChecklistButton({
                                 <div>
                                     <label
                                         htmlFor={`editar-checklist-descricao-${checklist.id}`}
-                                        className="mb-2 block text-sm font-medium text-slate-700"
+                                        className="mb-2 block text-sm font-medium text-foreground"
                                     >
                                         Descrição
                                     </label>
@@ -214,17 +214,17 @@ export default function EditarChecklistButton({
                                         maxLength={1000}
                                         rows={4}
                                         disabled={salvando}
-                                        className="w-full resize-none rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-800 outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10 disabled:bg-slate-100"
+                                        className="w-full resize-none rounded-xl border border-ui-border px-4 py-2.5 text-sm text-foreground outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10 disabled:bg-muted-surface"
                                     />
                                 </div>
                             </div>
 
-                            <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+                            <div className="flex justify-end gap-3 border-t border-ui-border px-6 py-4">
                                 <button
                                     type="button"
                                     onClick={fechar}
                                     disabled={salvando}
-                                    className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                    className="rounded-xl border border-ui-border px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-muted-surface disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                     Cancelar
                                 </button>

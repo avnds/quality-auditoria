@@ -176,37 +176,37 @@ export default function FormularioVerificacao({
         }
     }
 
-    if (carregando) return <p className="mt-4 text-sm text-slate-500">Carregando formulário...</p>;
-    return <div className="mt-5 space-y-4 border-t border-slate-200 pt-5">
-        {precisaRevisar && <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+    if (carregando) return <p className="mt-4 text-sm text-muted-text">Carregando formulário...</p>;
+    return <div className="mt-5 space-y-4 border-t border-ui-border pt-5">
+        {precisaRevisar && <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-3 text-sm text-amber-900 dark:text-amber-300">
             Outra verificação foi registrada. Confira o histórico antes de continuar.
             <button type="button" onClick={() => { setPrecisaRevisar(false); void carregar(); }} className="ml-2 font-bold underline">Recarregar</button>
         </div>}
-        {!editavel && <p className="text-sm text-red-700">Documento inativo. Edição bloqueada.</p>}
+        {!editavel && <p className="text-sm text-red-700 dark:text-red-300">Documento inativo. Edição bloqueada.</p>}
         <fieldset onBlur={() => salvarAoSair()} disabled={!editavel || precisaRevisar} className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">Resultado
+            <label className="text-sm font-medium text-foreground">Resultado
                 <select value={dados.resultado} onChange={(e) => atualizar({ resultado: e.target.value as Dados["resultado"], data_prazo: e.target.value === "NAO_APRESENTADO" ? "" : dados.data_prazo })} className="mt-1 w-full rounded-lg border p-2">
                     <option value="">Selecione</option><option value="APRESENTADO">Apresentado</option><option value="NAO_APRESENTADO">Não apresentado</option>
                 </select>
             </label>
-            <label className="text-sm font-medium text-slate-700">Data da verificação
+            <label className="text-sm font-medium text-foreground">Data da verificação
                 <input type="date" value={dados.data_verificacao} onChange={(e) => atualizar({ data_verificacao: e.target.value })} className="mt-1 w-full rounded-lg border p-2" />
             </label>
-            <label className="text-sm font-medium text-slate-700">Prazo de validade ou revisão
+            <label className="text-sm font-medium text-foreground">Prazo de validade ou revisão
                 <input type="date" disabled={dados.resultado === "NAO_APRESENTADO"} value={dados.data_prazo} onChange={(e) => atualizar({ data_prazo: e.target.value })} className="mt-1 w-full rounded-lg border p-2" />
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-foreground">
                 <input type="checkbox" checked={dados.prazo_informado_manualmente} onChange={(e) => atualizar({ prazo_informado_manualmente: e.target.checked })} />
                 Prazo informado manualmente
             </label>
-            <label className="sm:col-span-2 text-sm font-medium text-slate-700">Observação
+            <label className="sm:col-span-2 text-sm font-medium text-foreground">Observação
                 <textarea value={dados.observacao} onChange={(e) => atualizar({ observacao: e.target.value })} rows={3} maxLength={4000} className="mt-1 w-full rounded-lg border p-2" />
             </label>
         </fieldset>
-        {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
+        {erro && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{erro}</p>}
         {mensagem && <p className="text-sm text-emerald-700">{mensagem}</p>}
         <div className="flex flex-wrap gap-3">
-            <button type="button" disabled={!editavel || precisaRevisar || salvando} onClick={() => void salvar(dadosRef.current, versaoRef.current)} className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-semibold text-[#22365b] disabled:opacity-50">{salvando ? "Salvando..." : "Salvar rascunho"}</button>
+            <button type="button" disabled={!editavel || precisaRevisar || salvando} onClick={() => void salvar(dadosRef.current, versaoRef.current)} className="rounded-lg border border-ui-border px-4 py-2 text-sm font-semibold text-heading disabled:opacity-50">{salvando ? "Salvando..." : "Salvar rascunho"}</button>
             <button type="button" disabled={!editavel || precisaRevisar || salvando} onClick={() => void confirmar()} className="rounded-lg bg-[#22365b] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirmar verificação</button>
         </div>
     </div>;

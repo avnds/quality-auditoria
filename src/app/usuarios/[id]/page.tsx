@@ -38,14 +38,14 @@ export default async function EditarUsuarioPage({
 
     if (!id) {
         return (
-            <main className="min-h-screen bg-gray-50 p-8">
+            <main className="min-h-screen bg-muted-surface p-8">
                 <div className="mx-auto max-w-3xl">
-                    <div className="rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
-                        <h1 className="text-xl font-semibold text-[#c22a2e]">
+                    <div className="rounded-2xl border border-red-200 dark:border-red-800 bg-surface p-8 shadow-sm">
+                        <h1 className="text-xl font-semibold text-[#c22a2e] dark:text-red-300">
                             Usuário não encontrado
                         </h1>
 
-                        <p className="mt-2 text-gray-600">
+                        <p className="mt-2 text-muted-text">
                             O usuário informado não existe.
                         </p>
                     </div>
@@ -56,14 +56,14 @@ export default async function EditarUsuarioPage({
 
     if (perfilAtual !== "MASTER" && perfilAtual !== "SUPERVISORA") {
         return (
-            <main className="min-h-screen bg-gray-50 p-8">
+            <main className="min-h-screen bg-muted-surface p-8">
                 <div className="mx-auto max-w-3xl">
-                    <div className="rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
-                        <h1 className="text-xl font-semibold text-[#c22a2e]">
+                    <div className="rounded-2xl border border-red-200 dark:border-red-800 bg-surface p-8 shadow-sm">
+                        <h1 className="text-xl font-semibold text-[#c22a2e] dark:text-red-300">
                             Acesso não permitido
                         </h1>
 
-                        <p className="mt-2 text-gray-600">
+                        <p className="mt-2 text-muted-text">
                             Você não possui permissão para visualizar este usuário.
                         </p>
                     </div>
@@ -91,14 +91,14 @@ export default async function EditarUsuarioPage({
 
     if (resultado.rows.length === 0) {
         return (
-            <main className="min-h-screen bg-gray-50 p-8">
+            <main className="min-h-screen bg-muted-surface p-8">
                 <div className="mx-auto max-w-3xl">
-                    <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
-                        <h1 className="text-xl font-semibold text-[#12223f]">
+                    <div className="rounded-2xl border border-ui-border bg-surface p-8 shadow-sm">
+                        <h1 className="text-xl font-semibold text-heading">
                             Usuário não encontrado
                         </h1>
 
-                        <p className="mt-2 text-gray-600">
+                        <p className="mt-2 text-muted-text">
                             O usuário informado não existe.
                         </p>
                     </div>
@@ -114,14 +114,14 @@ export default async function EditarUsuarioPage({
         String(usuarioEncontrado.perfil) !== "CONSULTOR"
     ) {
         return (
-            <main className="min-h-screen bg-gray-50 p-8">
+            <main className="min-h-screen bg-muted-surface p-8">
                 <div className="mx-auto max-w-3xl">
-                    <div className="rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
-                        <h1 className="text-xl font-semibold text-[#c22a2e]">
+                    <div className="rounded-2xl border border-red-200 dark:border-red-800 bg-surface p-8 shadow-sm">
+                        <h1 className="text-xl font-semibold text-[#c22a2e] dark:text-red-300">
                             Acesso não permitido
                         </h1>
 
-                        <p className="mt-2 text-gray-600">
+                        <p className="mt-2 text-muted-text">
                             Você não possui permissão para visualizar este usuário.
                         </p>
                     </div>
@@ -141,29 +141,29 @@ export default async function EditarUsuarioPage({
     };
 
     return (
-        <main className="min-h-screen bg-gray-50 p-8">
+        <main className="min-h-screen bg-muted-surface p-8">
             <div className="mx-auto max-w-3xl">
                 <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-[#12223f] font-['Montserrat']">
+                    <h1 className="text-3xl font-bold text-heading font-['Montserrat']">
                         Editar usuário
                     </h1>
 
                     <div className="mt-2 h-1 w-20 rounded-full bg-[#c22a2e]" />
 
-                    <p className="mt-3 text-gray-600">
+                    <p className="mt-3 text-muted-text">
                         Altere os dados e as configurações de acesso do usuário.
                     </p>
                 </div>
 
-                <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <div className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm">
                     <EditarUsuarioForm usuario={usuario} />
 
-                    <div className="mt-8 border-t border-gray-100 pt-6">
-                        <h2 className="text-lg font-semibold text-[#12223f]">
+                    <div className="mt-8 border-t border-ui-border pt-6">
+                        <h2 className="text-lg font-semibold text-heading">
                             Segurança
                         </h2>
 
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm text-muted-text">
                             Gerencie a senha de acesso deste usuário.
                         </p>
 
@@ -171,7 +171,7 @@ export default async function EditarUsuarioPage({
                     </div>
                 </div>
 
-                <p className="mt-4 text-xs text-gray-400">
+                <p className="mt-4 text-xs text-muted-text">
                     ID do usuário: {usuario.id}
                 </p>
             </div>

@@ -161,18 +161,18 @@ export default function NovoItemButton({
 
             {aberto && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                    <div className="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl">
                         <div className="mb-5">
-                            <h2 className="text-lg font-bold text-[#12223f]">
+                            <h2 className="text-lg font-bold text-heading">
                                 Novo Item
                             </h2>
 
-                            <p className="mt-1 text-sm text-slate-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Cadastre um item para esta seção do
                                 checklist.
                             </p>
 
-                            <div className="mt-4 flex rounded-lg border border-slate-200 p-1">
+                            <div className="mt-4 flex rounded-lg border border-ui-border p-1">
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -183,7 +183,7 @@ export default function NovoItemButton({
                                     disabled={salvando}
                                     className={`flex-1 rounded-md px-3 py-2 text-sm font-semibold transition ${modo === "novo"
                                             ? "bg-[#22365b] text-white"
-                                            : "text-slate-600 hover:bg-slate-50"
+                                            : "text-muted-text hover:bg-muted-surface"
                                         }`}
                                 >
                                     Criar novo
@@ -199,7 +199,7 @@ export default function NovoItemButton({
                                     disabled={salvando}
                                     className={`flex-1 rounded-md px-3 py-2 text-sm font-semibold transition ${modo === "catalogo"
                                             ? "bg-[#22365b] text-white"
-                                            : "text-slate-600 hover:bg-slate-50"
+                                            : "text-muted-text hover:bg-muted-surface"
                                         }`}
                                 >
                                     Reutilizar do catálogo
@@ -212,7 +212,7 @@ export default function NovoItemButton({
                                 <div>
                                     <label
                                         htmlFor="texto"
-                                        className="mb-1.5 block text-sm font-medium text-slate-700"
+                                        className="mb-1.5 block text-sm font-medium text-foreground"
                                     >
                                         Item
                                     </label>
@@ -226,7 +226,7 @@ export default function NovoItemButton({
                                         placeholder="Ex.: Os produtos estão identificados e dentro do prazo de validade?"
                                         maxLength={1000}
                                         rows={4}
-                                        className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
+                                        className="w-full resize-none rounded-lg border border-ui-border px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
                                         disabled={salvando}
                                     />
                                 </div>
@@ -236,7 +236,7 @@ export default function NovoItemButton({
                                 <div>
                                     <label
                                         htmlFor="catalogoItem"
-                                        className="mb-1.5 block text-sm font-medium text-slate-700"
+                                        className="mb-1.5 block text-sm font-medium text-foreground"
                                     >
                                         Item do catálogo
                                     </label>
@@ -250,7 +250,7 @@ export default function NovoItemButton({
                                             )
                                         }
                                         disabled={salvando}
-                                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
+                                        className="w-full rounded-lg border border-ui-border bg-surface px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
                                     >
                                         <option value="">
                                             Selecione um item
@@ -271,7 +271,7 @@ export default function NovoItemButton({
                             <div>
                                 <label
                                     htmlFor="orientacao"
-                                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                                    className="mb-1.5 block text-sm font-medium text-foreground"
                                 >
                                     Orientação
                                 </label>
@@ -285,14 +285,14 @@ export default function NovoItemButton({
                                     placeholder="Orientação opcional para o auditor."
                                     maxLength={1000}
                                     rows={3}
-                                    className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
+                                    className="w-full resize-none rounded-lg border border-ui-border px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
                                     disabled={salvando}
                                 />
                             </div>
 
                             <div>
 
-                                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-4">
+                                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-ui-border p-4">
                                     <input
                                         type="checkbox"
                                         checked={itemVencimento}
@@ -304,10 +304,10 @@ export default function NovoItemButton({
                                     />
 
                                     <span>
-                                        <span className="block text-sm font-semibold text-slate-700">
+                                        <span className="block text-sm font-semibold text-foreground">
                                             Item de validade
                                         </span>
-                                        <span className="mt-1 block text-xs leading-5 text-slate-500">
+                                        <span className="mt-1 block text-xs leading-5 text-muted-text">
                                             Marque quando uma resposta “Não Conforme” neste item
                                             deverá reduzir em 30 pontos percentuais a nota da seção.
                                         </span>
@@ -315,7 +315,7 @@ export default function NovoItemButton({
                                 </label>
                                 <label
                                     htmlFor="ordem"
-                                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                                    className="mb-1.5 block text-sm font-medium text-foreground"
                                 >
                                     Ordem
                                 </label>
@@ -334,21 +334,21 @@ export default function NovoItemButton({
                                             ? "Calculando..."
                                             : "Ex.: 1"
                                     }
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
+                                    className="w-full rounded-lg border border-ui-border px-3 py-2.5 text-sm outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
                                     disabled={
                                         salvando ||
                                         carregandoOrdem
                                     }
                                 />
 
-                                <p className="mt-1 text-xs text-slate-400">
+                                <p className="mt-1 text-xs text-muted-text">
                                     A ordem define a posição do item dentro
                                     da seção.
                                 </p>
                             </div>
 
                             {erro && (
-                                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                                <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-3 py-2.5 text-sm text-red-700 dark:text-red-300">
                                     {erro}
                                 </div>
                             )}
@@ -359,7 +359,7 @@ export default function NovoItemButton({
                                 type="button"
                                 onClick={fecharModal}
                                 disabled={salvando}
-                                className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="rounded-lg border border-ui-border px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-muted-surface disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Cancelar
                             </button>

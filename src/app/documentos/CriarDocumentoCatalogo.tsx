@@ -23,9 +23,9 @@ export default function CriarDocumentoCatalogo({ aoCriar }: { aoCriar: (document
   } catch (e) { setErro(e instanceof Error ? e.message : "Erro ao criar documento."); }
   finally { setSalvando(false); }
  }
- const campo = "mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-slate-900";
- return <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-slate-800">
-  <button type="button" onClick={() => setAberto(!aberto)} className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-semibold text-[#22365b]">+ Criar novo documento no catálogo</button>
+ const campo = "mt-1 block w-full rounded-lg border border-ui-border bg-surface p-2 text-foreground";
+ return <div className="mt-4 rounded-xl border border-ui-border bg-surface p-4 text-foreground">
+  <button type="button" onClick={() => setAberto(!aberto)} className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-semibold text-heading">+ Criar novo documento no catálogo</button>
   {aberto && <div className="mt-4 grid gap-3 sm:grid-cols-2">
    <label className="text-sm font-medium">Nome *<input className={campo} maxLength={200} value={nome} onChange={e => setNome(e.target.value)} /></label>
    <label className="text-sm font-medium">Tipo de controle<select className={campo} value={tipo} onChange={e => setTipo(e.target.value as "VALIDADE" | "REVISAO")}><option value="VALIDADE">Validade</option><option value="REVISAO">Revisão</option></select></label>
@@ -33,7 +33,7 @@ export default function CriarDocumentoCatalogo({ aoCriar }: { aoCriar: (document
    <label className="text-sm font-medium">Periodicidade em meses (opcional)<input className={campo} type="number" min={1} max={1200} value={meses} onChange={e => setMeses(e.target.value)} /></label>
    <label className="text-sm font-medium">Alerta em dias *<input className={campo} type="number" min={0} max={3650} value={alerta} onChange={e => setAlerta(e.target.value)} /></label>
    <label className="text-sm font-medium sm:col-span-2">Descrição<textarea className={campo} maxLength={2000} rows={2} value={descricao} onChange={e => setDescricao(e.target.value)} /></label>
-   {erro && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{erro}</p>}
+   {erro && <p role="alert" className="text-sm text-red-700 dark:text-red-300 sm:col-span-2">{erro}</p>}
    <div className="sm:col-span-2"><button type="button" disabled={salvando || !nome.trim()} onClick={() => void salvar()} className="rounded-lg bg-[#22365b] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{salvando ? "Salvando..." : "Criar documento"}</button></div>
   </div>}
  </div>;

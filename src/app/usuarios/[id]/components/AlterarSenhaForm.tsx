@@ -73,16 +73,16 @@ export default function AlterarSenhaForm({
                 <button
                     type="button"
                     onClick={() => setAberto(true)}
-                    className="rounded-lg border border-[#c22a2e] px-5 py-3 font-semibold text-[#c22a2e] transition hover:bg-red-50"
+                    className="rounded-lg border border-[#c22a2e] px-5 py-3 font-semibold text-[#c22a2e] dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950"
                 >
                     Alterar senha
                 </button>
             ) : (
-                <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50 p-5">
+                <div className="space-y-4 rounded-xl border border-ui-border bg-muted-surface p-5">
                     <div>
                         <label
                             htmlFor="nova-senha"
-                            className="mb-2 block text-sm font-semibold text-gray-700"
+                            className="mb-2 block text-sm font-semibold text-foreground"
                         >
                             Nova senha
                         </label>
@@ -95,14 +95,14 @@ export default function AlterarSenhaForm({
                                 setSenha(event.target.value)
                             }
                             placeholder="Digite a nova senha"
-                            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
+                            className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
                         />
                     </div>
 
                     <div>
                         <label
                             htmlFor="confirmar-senha"
-                            className="mb-2 block text-sm font-semibold text-gray-700"
+                            className="mb-2 block text-sm font-semibold text-foreground"
                         >
                             Confirmar nova senha
                         </label>
@@ -115,17 +115,17 @@ export default function AlterarSenhaForm({
                                 setConfirmacao(event.target.value)
                             }
                             placeholder="Digite novamente a nova senha"
-                            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
+                            className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-1 focus:ring-[#12223f]"
                         />
                     </div>
                     {mensagem && (
-                        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
+                        <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 px-4 py-3 text-sm font-medium text-green-700 dark:text-green-300">
                             {mensagem}
                         </div>
                     )}
 
                     {erro && (
-                        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                        <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm font-medium text-red-700 dark:text-red-300">
                             {erro}
                         </div>
                     )}
@@ -138,7 +138,7 @@ export default function AlterarSenhaForm({
                                 setSenha("");
                                 setConfirmacao("");
                             }}
-                            className="rounded-lg border border-gray-300 px-5 py-3 font-semibold text-gray-700 transition hover:bg-white"
+                            className="rounded-lg border border-ui-border px-5 py-3 font-semibold text-foreground transition hover:bg-surface"
                         >
                             Cancelar
                         </button>

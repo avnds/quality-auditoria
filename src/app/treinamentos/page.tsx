@@ -16,10 +16,10 @@ export default async function TreinamentosPage({ searchParams }: PageProps) {
     const permitido = await temPermissao(usuario.id, "treinamentos.visualizar");
     if (!permitido) {
         return (
-            <main className="min-h-screen bg-gray-50 p-6 sm:p-8">
-                <div className="mx-auto max-w-5xl rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
-                    <h1 className="text-xl font-semibold text-[#c22a2e]">Acesso não permitido</h1>
-                    <p className="mt-2 text-slate-600">Você não possui permissão para visualizar treinamentos.</p>
+            <main className="min-h-screen bg-muted-surface p-6 sm:p-8">
+                <div className="mx-auto max-w-5xl rounded-2xl border border-red-200 dark:border-red-800 bg-surface p-8 shadow-sm">
+                    <h1 className="text-xl font-semibold text-[#c22a2e] dark:text-red-300">Acesso não permitido</h1>
+                    <p className="mt-2 text-muted-text">Você não possui permissão para visualizar treinamentos.</p>
                 </div>
             </main>
         );
@@ -63,20 +63,20 @@ export default async function TreinamentosPage({ searchParams }: PageProps) {
         acessoAmplo && await temPermissao(usuario.id, "treinamentos.gerenciar");
 
     return (
-        <main className="min-h-screen bg-gray-50 p-6 sm:p-8">
+        <main className="min-h-screen bg-muted-surface p-6 sm:p-8">
             <div className="mx-auto max-w-5xl">
                 <div className="mb-6">
                     {lojaSelecionada ? (
                         <Link
                             href={clienteId ? `/treinamentos?clienteId=${encodeURIComponent(clienteId)}` : "/treinamentos"}
-                            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                            className="inline-flex items-center rounded-lg border border-ui-border bg-surface px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted-surface"
                         >
                             ← Voltar para lojas
                         </Link>
                     ) : null}
-                    <h1 className="mt-5 text-3xl font-bold text-[#12223f]">Treinamentos</h1>
+                    <h1 className="mt-5 text-3xl font-bold text-heading">Treinamentos</h1>
                     <div className="mt-2 h-1 w-20 rounded-full bg-[#c22a2e]" />
-                    <p className="mt-3 text-slate-600">
+                    <p className="mt-3 text-muted-text">
                         {lojaSelecionada
                             ? `${lojaSelecionada.nome} • ${lojaSelecionada.clienteNome}`
                             : "Selecione uma loja para consultar ou registrar treinamentos."}
@@ -87,14 +87,14 @@ export default async function TreinamentosPage({ searchParams }: PageProps) {
                     podeGerenciar ? (
                         <TreinamentosManager key={lojaSelecionada.id} lojaId={lojaSelecionada.id} />
                     ) : (
-                        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                            <p className="text-sm text-slate-600">
+                        <div className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm">
+                            <p className="text-sm text-muted-text">
                                 Você possui acesso de consulta aos treinamentos desta loja.
                             </p>
                         </div>
                     )
                 ) : lojas.length === 0 ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-600 shadow-sm">
+                    <div className="rounded-2xl border border-ui-border bg-surface p-8 text-center text-muted-text shadow-sm">
                         Nenhuma loja disponível para seu usuário.
                     </div>
                 ) : (
@@ -103,11 +103,11 @@ export default async function TreinamentosPage({ searchParams }: PageProps) {
                             <Link
                                 key={loja.id}
                                 href={`/treinamentos?clienteId=${encodeURIComponent(loja.clienteId)}&lojaId=${encodeURIComponent(loja.id)}`}
-                                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-[#22365b] hover:shadow-md"
+                                className="rounded-2xl border border-ui-border bg-surface p-5 shadow-sm transition hover:border-[#22365b] hover:shadow-md"
                             >
-                                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{loja.clienteNome}</p>
-                                <h2 className="mt-2 text-lg font-semibold text-[#12223f]">{loja.nome}</h2>
-                                <span className="mt-4 inline-flex text-sm font-semibold text-[#22365b]">Acessar treinamentos →</span>
+                                <p className="text-xs font-semibold uppercase tracking-wide text-muted-text">{loja.clienteNome}</p>
+                                <h2 className="mt-2 text-lg font-semibold text-heading">{loja.nome}</h2>
+                                <span className="mt-4 inline-flex text-sm font-semibold text-heading">Acessar treinamentos →</span>
                             </Link>
                         ))}
                     </section>

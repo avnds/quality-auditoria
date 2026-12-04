@@ -111,55 +111,55 @@ export default async function SecoesPage({
         Number(versao.publicada) !== 1;
 
     return (
-        <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+        <main className="min-h-screen bg-muted-surface px-4 py-8 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-6xl">
                 <div className="mb-6 flex flex-col gap-2">
                     <Link
                         href={`/checklists/${id}/versoes`}
-                        className="text-sm font-medium text-[#22365b] hover:underline"
+                        className="text-sm font-medium text-heading hover:underline"
                     >
                         ← Voltar para Versões
                     </Link>
 
                     <Link
                         href="/checklists"
-                        className="text-xs font-medium text-slate-500 hover:text-[#22365b] hover:underline"
+                        className="text-xs font-medium text-muted-text hover:text-heading hover:underline"
                     >
                         Voltar para Checklists
                     </Link>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+                <div className="rounded-2xl border border-ui-border/80 bg-surface p-6 shadow-sm">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <p className="text-sm font-medium text-slate-500">
+                            <p className="text-sm font-medium text-muted-text">
                                 {String(versao.checklist_nome)}
                             </p>
 
                             <div className="mt-1 flex flex-wrap items-center gap-3">
-                                <h1 className="text-2xl font-bold text-[#12223f]">
+                                <h1 className="text-2xl font-bold text-heading">
                                     Versão {Number(versao.numero)}
                                 </h1>
 
                                 {Number(versao.publicada) === 1 && (
-                                    <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
+                                    <span className="rounded-full bg-green-50 dark:bg-green-950 px-3 py-1 text-xs font-semibold text-green-700 dark:text-green-300">
                                         Publicada
                                     </span>
                                 )}
 
                                 {Number(versao.checklist_ativo) === 1 ? (
-                                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#22365b]">
+                                    <span className="rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-heading">
                                         Checklist ativo
                                     </span>
                                 ) : (
-                                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
+                                    <span className="rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-muted-text">
                                         Checklist inativo
                                     </span>
                                 )}
                             </div>
 
                             {versao.descricao && (
-                                <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-600">
+                                <p className="mt-4 max-w-3xl text-sm leading-6 text-muted-text">
                                     {String(versao.descricao)}
                                 </p>
                             )}
@@ -176,25 +176,25 @@ export default async function SecoesPage({
                     </div>
                 </div>
 
-                <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                    <div className="border-b border-slate-200 bg-slate-50 px-6 py-4">
-                        <h2 className="text-sm font-semibold text-slate-700">
+                <div className="mt-6 overflow-hidden rounded-2xl border border-ui-border/80 bg-surface shadow-sm">
+                    <div className="border-b border-ui-border bg-muted-surface px-6 py-4">
+                        <h2 className="text-sm font-semibold text-foreground">
                             Seções da Versão
                         </h2>
                     </div>
 
                     {secoes.length === 0 ? (
                         <div className="px-6 py-12 text-center">
-                            <p className="text-sm font-medium text-slate-600">
+                            <p className="text-sm font-medium text-muted-text">
                                 Nenhuma seção cadastrada.
                             </p>
 
-                            <p className="mt-1 text-sm text-slate-400">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Crie a primeira seção desta versão.
                             </p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-slate-100">
+                        <div className="divide-y divide-ui-border">
                             {secoes.map((secao) => (
                                 <div
                                     key={secao.id}
@@ -206,11 +206,11 @@ export default async function SecoesPage({
                                         </div>
 
                                         <div>
-                                            <h3 className="font-semibold text-slate-800">
+                                            <h3 className="font-semibold text-foreground">
                                                 {secao.nome}
                                             </h3>
 
-                                            <p className="mt-1 text-sm text-slate-600">
+                                            <p className="mt-1 text-sm text-muted-text">
                                                 {secao.descricao ||
                                                     "Sem descrição cadastrada."}
                                             </p>
@@ -220,7 +220,7 @@ export default async function SecoesPage({
                                     <div className="flex flex-wrap items-center gap-2">
                                         <Link
                                             href={`/checklists/${id}/versoes/${versaoId}/secoes/${secao.id}/itens`}
-                                            className="rounded-lg border border-slate-200 px-3 py-2 text-center text-xs font-semibold text-[#22365b] transition hover:bg-slate-50"
+                                            className="rounded-lg border border-ui-border px-3 py-2 text-center text-xs font-semibold text-heading transition hover:bg-muted-surface"
                                         >
                                             Itens
                                         </Link>

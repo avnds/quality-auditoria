@@ -46,16 +46,16 @@ export default async function SetoresPage() {
         usuario.perfil === "SUPERVISORA";
 
     return (
-        <main className="min-h-screen bg-slate-50">
+        <main className="min-h-screen bg-muted-surface">
             <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
                 <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-[#12223f]">
+                    <h1 className="text-3xl font-bold text-heading">
                         Gerenciar Setores
                     </h1>
 
                     <div className="mt-3 h-1 w-24 rounded-full bg-[#c22a2e]" />
 
-                    <p className="mt-4 text-sm text-slate-600">
+                    <p className="mt-4 text-sm text-muted-text">
                         Cadastre, edite e gerencie os setores utilizados
                         nas lojas.
                     </p>

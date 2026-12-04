@@ -79,12 +79,12 @@ function formatarData(valor: string) {
 
 function CartaoIndicador({ indicador }: { indicador: Indicador }) {
     const conteudo = (
-        <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
-            <p className="text-sm font-medium text-slate-500">{indicador.titulo}</p>
-            <p className="mt-3 text-3xl font-bold text-[#12223f]">
+        <div className="h-full rounded-2xl border border-ui-border bg-surface p-5 shadow-sm transition hover:shadow-md">
+            <p className="text-sm font-medium text-muted-text">{indicador.titulo}</p>
+            <p className="mt-3 text-3xl font-bold text-heading">
                 {indicador.valor.toLocaleString("pt-BR")}
             </p>
-            <p className="mt-2 text-sm text-slate-500">{indicador.descricao}</p>
+            <p className="mt-2 text-sm text-muted-text">{indicador.descricao}</p>
         </div>
     );
 
@@ -109,13 +109,13 @@ function SecaoTitulo({
     return (
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <h2 className="text-xl font-bold text-[#12223f]">{titulo}</h2>
-                <p className="mt-1 text-sm text-slate-600">{descricao}</p>
+                <h2 className="text-xl font-bold text-heading">{titulo}</h2>
+                <p className="mt-1 text-sm text-muted-text">{descricao}</p>
             </div>
             {href && linkTexto ? (
                 <Link
                     href={href}
-                    className="text-sm font-semibold text-[#c22a2e] hover:underline"
+                    className="text-sm font-semibold text-[#c22a2e] dark:text-red-300 hover:underline"
                 >
                     {linkTexto}
                 </Link>
@@ -135,37 +135,37 @@ function ListaAuditorias({
 }) {
     if (auditorias.length === 0) {
         return (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center text-sm text-slate-500">
+            <div className="rounded-xl border border-dashed border-ui-border bg-muted-surface px-5 py-10 text-center text-sm text-muted-text">
                 {vazio}
             </div>
         );
     }
 
     return (
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-ui-border">
             {auditorias.map((auditoria) => (
                 <div
                     key={auditoria.id}
                     className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                 >
                     <div className="min-w-0">
-                        <p className="font-semibold text-[#12223f]">
+                        <p className="font-semibold text-heading">
                             {auditoria.loja_nome}
                         </p>
-                        <p className="mt-1 text-sm text-slate-600">
+                        <p className="mt-1 text-sm text-muted-text">
                             {auditoria.cliente_nome}
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-muted-text">
                             Auditor: {auditoria.auditor_nome} · v{auditoria.versao_numero} · {formatarData(auditoria.criada_em)}
                         </p>
                         {auditoria.motivo_devolucao ? (
-                            <p className="mt-2 text-sm text-[#c22a2e]">
+                            <p className="mt-2 text-sm text-[#c22a2e] dark:text-red-300">
                                 Motivo da devolução: {auditoria.motivo_devolucao}
                             </p>
                         ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
-                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                        <span className="rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-foreground">
                             {STATUS_LABELS[auditoria.status] ?? auditoria.status}
                         </span>
                         <Link
@@ -384,17 +384,17 @@ export default async function Home() {
     const nomePrimeiro = usuario.nome.trim().split(/\s+/)[0] || "usuário";
 
     return (
-        <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+        <main className="min-h-screen bg-muted-surface px-4 py-8 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-7xl">
-                <section className="mb-8 rounded-2xl bg-white p-6 shadow-sm sm:p-8">
-                    <p className="text-sm font-semibold uppercase tracking-wide text-[#c22a2e]">
+                <section className="mb-8 rounded-2xl bg-surface p-6 shadow-sm sm:p-8">
+                    <p className="text-sm font-semibold uppercase tracking-wide text-[#c22a2e] dark:text-red-300">
                         Quality Consultoria em Alimentos
                     </p>
-                    <h1 className="mt-2 text-3xl font-bold text-[#12223f] sm:text-4xl">
+                    <h1 className="mt-2 text-3xl font-bold text-heading sm:text-4xl">
                         Olá, {nomePrimeiro}!
                     </h1>
                     <div className="mt-3 h-1 w-20 rounded-full bg-[#c22a2e]" />
-                    <p className="mt-4 max-w-3xl text-slate-600">
+                    <p className="mt-4 max-w-3xl text-muted-text">
                         {ehMaster
                             ? "Acompanhe os principais indicadores e a operação do sistema."
                             : ehSupervisora
@@ -431,7 +431,7 @@ export default async function Home() {
                             </div>
                         </section>
 
-                        <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                        <section className="mb-8 rounded-2xl border border-ui-border bg-surface p-6 shadow-sm sm:p-8">
                             <SecaoTitulo
                                 titulo="Consumo da infraestrutura"
                                 descricao="Área reservada para indicadores oficiais dos serviços."
@@ -442,26 +442,26 @@ export default async function Home() {
                                     { titulo: "Vercel", descricao: "Uso mensal e consumo do projeto" },
                                     { titulo: "Blob", descricao: "Armazenamento de evidências e arquivos" },
                                 ].map((item) => (
-                                    <div key={item.titulo} className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
-                                        <p className="font-semibold text-[#12223f]">{item.titulo}</p>
-                                        <p className="mt-2 text-sm text-slate-600">{item.descricao}</p>
-                                        <p className="mt-3 text-xs font-semibold text-slate-500">Integração de métricas pendente</p>
+                                    <div key={item.titulo} className="rounded-xl border border-dashed border-ui-border bg-muted-surface p-4">
+                                        <p className="font-semibold text-heading">{item.titulo}</p>
+                                        <p className="mt-2 text-sm text-muted-text">{item.descricao}</p>
+                                        <p className="mt-3 text-xs font-semibold text-muted-text">Integração de métricas pendente</p>
                                     </div>
                                 ))}
                             </div>
-                            <p className="mt-4 text-xs text-slate-500">
+                            <p className="mt-4 text-xs text-muted-text">
                                 Os valores serão exibidos após integração com fontes oficiais; nenhum consumo é estimado nesta tela.
                             </p>
                         </section>
 
-                        <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                        <section className="mb-8 rounded-2xl border border-ui-border bg-surface p-6 shadow-sm sm:p-8">
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
-                                    <h2 className="text-xl font-bold text-[#12223f]">Backup e restauração</h2>
-                                    <p className="mt-2 max-w-2xl text-sm text-slate-600">
+                                    <h2 className="text-xl font-bold text-heading">Backup e restauração</h2>
+                                    <p className="mt-2 max-w-2xl text-sm text-muted-text">
                                         Acesse a área administrativa para consultar as etapas de proteção e restauração do banco de dados.
                                     </p>
-                                    <p className="mt-2 text-xs font-medium text-amber-700">
+                                    <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">
                                         A restauração exige perfil MASTER, backup de recuperação salvo e confirmação explícita do banco de destino.
                                     </p>
                                 </div>
@@ -477,25 +477,25 @@ export default async function Home() {
                 ) : null}
 
                 {podeVerDocumentos ? (
-                    <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                    <section className="mb-8 rounded-2xl border border-ui-border bg-surface p-6 shadow-sm sm:p-8">
                         <SecaoTitulo titulo="Alertas de documentação"
                             descricao="Documentos que exigem atenção nas lojas autorizadas."
                             href="/documentos" linkTexto="Abrir documentos" />
                         {alertasDocumentais.length === 0 ? (
-                            <p className="text-sm text-slate-500">Nenhum alerta documental no momento.</p>
+                            <p className="text-sm text-muted-text">Nenhum alerta documental no momento.</p>
                         ) : (
                             <div className="space-y-3">
                                 {alertasDocumentais.map((item, indice) => (
                                     <div key={item.documento_loja_id + "-" + indice}
-                                        className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                                        className="flex flex-col gap-2 border-t border-ui-border pt-3 sm:flex-row sm:items-center sm:justify-between">
                                         <div>
-                                            <p className="font-semibold text-[#12223f]">
+                                            <p className="font-semibold text-heading">
                                                 {item.documento_nome}{item.colaborador_nome ? " — " + item.colaborador_nome : ""}
                                             </p>
-                                            <p className="text-sm text-slate-600">{item.loja_nome} · {item.status}</p>
+                                            <p className="text-sm text-muted-text">{item.loja_nome} · {item.status}</p>
                                         </div>
                                         <Link href={"/documentos?lojaId=" + encodeURIComponent(item.loja_id)}
-                                            className="text-sm font-semibold text-[#c22a2e] hover:underline">Ver documento</Link>
+                                            className="text-sm font-semibold text-[#c22a2e] dark:text-red-300 hover:underline">Ver documento</Link>
                                     </div>
                                 ))}
                             </div>
@@ -505,7 +505,7 @@ export default async function Home() {
 
                 {ehSupervisora ? (
                     <>
-                    <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                    <section className="mb-8 rounded-2xl border border-ui-border bg-surface p-6 shadow-sm sm:p-8">
                         <SecaoTitulo
                             titulo="Validade dos treinamentos"
                             descricao="Treinamentos vencidos ou com vencimento nos próximos 30 dias, organizados por loja."
@@ -513,7 +513,7 @@ export default async function Home() {
                             linkTexto="Ver treinamentos"
                         />
                         {alertasTreinamentos.length === 0 ? (
-                            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-5 py-8 text-center text-sm text-slate-500">
+                            <div className="rounded-xl border border-dashed border-ui-border bg-muted-surface px-5 py-8 text-center text-sm text-muted-text">
                                 Nenhum treinamento vencido ou próximo do vencimento.
                             </div>
                         ) : (
@@ -523,30 +523,30 @@ export default async function Home() {
                                     const primeiro = itensDaLoja[0];
                                     const lojaNome = primeiro.loja_nome;
                                     return (
-                                        <div key={lojaId} className="rounded-xl border border-slate-200 p-4">
+                                        <div key={lojaId} className="rounded-xl border border-ui-border p-4">
                                             <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                                                 <div>
-                                                    <h3 className="font-semibold text-[#12223f]">{lojaNome}</h3>
-                                                    <p className="text-xs text-slate-500">{primeiro.cliente_nome}</p>
+                                                    <h3 className="font-semibold text-heading">{lojaNome}</h3>
+                                                    <p className="text-xs text-muted-text">{primeiro.cliente_nome}</p>
                                                 </div>
                                                 <Link
                                                     href={`/treinamentos?clienteId=${encodeURIComponent(primeiro.cliente_id)}&lojaId=${encodeURIComponent(lojaId)}`}
-                                                    className="text-sm font-semibold text-[#c22a2e] hover:underline"
+                                                    className="text-sm font-semibold text-[#c22a2e] dark:text-red-300 hover:underline"
                                                 >
                                                     Abrir treinamentos →
                                                 </Link>
                                             </div>
                                             <div className="space-y-3">
                                                 {itensDaLoja.map((item) => (
-                                                    <div key={item.id} className="border-t border-slate-100 pt-3">
+                                                    <div key={item.id} className="border-t border-ui-border pt-3">
                                                         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                                                             <div>
-                                                                <p className="text-sm font-semibold text-slate-800">{item.titulo}</p>
-                                                                <p className="mt-1 text-xs text-slate-500">
+                                                                <p className="text-sm font-semibold text-foreground">{item.titulo}</p>
+                                                                <p className="mt-1 text-xs text-muted-text">
                                                                     Realizado em {formatarData(item.data_realizacao)} · Validade de {item.validade_meses} meses · Participantes: {item.participantes || "Não informados"}
                                                                 </p>
                                                             </div>
-                                                            <span className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${item.diasRestantes < 0 ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>
+                                                            <span className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${item.diasRestantes < 0 ? "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300" : "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300"}`}>
                                                                 {item.diasRestantes < 0
                                                                     ? `Vencido há ${Math.abs(item.diasRestantes)} dia(s)`
                                                                     : item.diasRestantes === 0
@@ -602,7 +602,7 @@ export default async function Home() {
                             </div>
                         </section>
 
-                        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                        <div className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm sm:p-8">
                             <ListaAuditorias
                                 auditorias={auditoriasRecentes}
                                 vazio="Não há auditorias aguardando análise ou em correção."
@@ -614,14 +614,14 @@ export default async function Home() {
                 ) : null}
 
                 {ehSupervisora ? (
-                    <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                    <section className="mb-8 rounded-2xl border border-ui-border bg-surface p-6 shadow-sm sm:p-8">
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                                <h2 className="text-xl font-bold text-[#12223f]">Backup do banco de dados</h2>
-                                <p className="mt-2 max-w-2xl text-sm text-slate-600">
+                                <h2 className="text-xl font-bold text-heading">Backup do banco de dados</h2>
+                                <p className="mt-2 max-w-2xl text-sm text-muted-text">
                                     Baixe uma cópia da estrutura e dos dados do banco conectado. O arquivo contém informações sensíveis e deve ser guardado em local seguro.
                                 </p>
-                                <p className="mt-2 text-xs text-slate-500">Arquivos armazenados no Vercel Blob não são incluídos.</p>
+                                <p className="mt-2 text-xs text-muted-text">Arquivos armazenados no Vercel Blob não são incluídos.</p>
                             </div>
                             <a href="/api/backup-restauracao" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-[#22365b] px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90">
                                 Baixar backup
@@ -642,13 +642,13 @@ export default async function Home() {
                                     <p className="text-lg font-bold">Iniciar auditoria</p>
                                     <p className="mt-2 text-sm text-white/80">Comece uma nova auditoria em uma loja autorizada.</p>
                                 </Link>
-                                <Link href="/auditorias" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:shadow-md">
-                                    <p className="text-lg font-bold text-[#12223f]">Minhas auditorias</p>
-                                    <p className="mt-2 text-sm text-slate-600">Continue uma auditoria ou consulte as anteriores.</p>
+                                <Link href="/auditorias" className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm transition hover:shadow-md">
+                                    <p className="text-lg font-bold text-heading">Minhas auditorias</p>
+                                    <p className="mt-2 text-sm text-muted-text">Continue uma auditoria ou consulte as anteriores.</p>
                                 </Link>
                             </div>
                         </section>
-                        <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                        <section className="mb-8 rounded-2xl border border-ui-border bg-surface p-6 shadow-sm sm:p-8">
                             <SecaoTitulo
                                 titulo="Minhas auditorias recentes"
                                 descricao="Auditorias abertas, em correção e registros recentes."
@@ -665,9 +665,9 @@ export default async function Home() {
                 ) : null}
 
                 {!ehMaster && !ehSupervisora && !ehConsultor ? (
-                    <section className="rounded-2xl border border-red-200 bg-white p-6">
-                        <h2 className="text-lg font-semibold text-[#c22a2e]">Perfil não reconhecido</h2>
-                        <p className="mt-2 text-sm text-slate-600">
+                    <section className="rounded-2xl border border-red-200 dark:border-red-800 bg-surface p-6">
+                        <h2 className="text-lg font-semibold text-[#c22a2e] dark:text-red-300">Perfil não reconhecido</h2>
+                        <p className="mt-2 text-sm text-muted-text">
                             Não foi possível identificar um painel para este perfil. Entre em contato com o administrador.
                         </p>
                     </section>

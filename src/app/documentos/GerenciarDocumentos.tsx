@@ -70,36 +70,36 @@ export default function GerenciarDocumentos({ lojaId, documentos, aoAtualizar, p
         finally { setOcupado(false); }
     }
 
-    return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-[#22365b]">Gerenciar documentos da loja</h2>
-        <p className="mt-1 text-sm text-slate-500">Vincule documentos e ajuste os prazos de acompanhamento. O histórico é preservado.</p>
-        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-slate-800">
-            <h3 className="font-semibold text-[#22365b]">Vincular vários documentos</h3>
-            <input type="search" placeholder="Buscar documentos..." aria-label="Buscar documentos" value={busca} onChange={(e) => setBusca(e.target.value)} className="mt-3 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900 placeholder:text-slate-500" />
-            <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-700">
-                <button type="button" disabled={ocupado} onClick={() => setSelecionados((atual) => [...new Set([...atual, ...filtrados.map((item) => item.id)])])} className="font-semibold text-[#22365b]">Selecionar resultados</button>
-                <button type="button" disabled={ocupado} onClick={() => setSelecionados([])} className="font-semibold text-slate-600">Limpar</button>
+    return <section className="rounded-xl border border-ui-border bg-surface p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-heading">Gerenciar documentos da loja</h2>
+        <p className="mt-1 text-sm text-muted-text">Vincule documentos e ajuste os prazos de acompanhamento. O histórico é preservado.</p>
+        <div className="mt-4 rounded-xl border border-ui-border bg-surface p-4 text-foreground">
+            <h3 className="font-semibold text-heading">Vincular vários documentos</h3>
+            <input type="search" placeholder="Buscar documentos..." aria-label="Buscar documentos" value={busca} onChange={(e) => setBusca(e.target.value)} className="mt-3 w-full rounded-lg border border-ui-border bg-surface p-2 text-sm text-foreground placeholder:text-muted-text" />
+            <div className="mt-3 flex flex-wrap gap-4 text-sm text-foreground">
+                <button type="button" disabled={ocupado} onClick={() => setSelecionados((atual) => [...new Set([...atual, ...filtrados.map((item) => item.id)])])} className="font-semibold text-heading">Selecionar resultados</button>
+                <button type="button" disabled={ocupado} onClick={() => setSelecionados([])} className="font-semibold text-muted-text">Limpar</button>
                 <span>{selecionados.length} selecionado(s)</span>
             </div>
             <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
-                {filtrados.map((item) => <label key={item.id} className="flex cursor-pointer items-center gap-2 rounded-lg bg-white p-2 text-sm font-medium text-slate-900 hover:bg-slate-100">
+                {filtrados.map((item) => <label key={item.id} className="flex cursor-pointer items-center gap-2 rounded-lg bg-surface p-2 text-sm font-medium text-foreground hover:bg-muted-surface">
                     <input type="checkbox" checked={selecionados.includes(item.id)} disabled={ocupado} onChange={(e) => setSelecionados((atual) => e.target.checked ? [...atual, item.id] : atual.filter((id) => id !== item.id))} />
                     {item.nome}
                 </label>)}
-                {!filtrados.length && <p className="text-sm text-slate-500">Nenhum documento disponível.</p>}
+                {!filtrados.length && <p className="text-sm text-muted-text">Nenhum documento disponível.</p>}
             </div>
             <button type="button" disabled={ocupado || !selecionados.length} onClick={() => void vincularLote()} className="mt-3 rounded-lg bg-[#22365b] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{ocupado ? "Vinculando..." : "Vincular selecionados"}</button>
         </div>
         {podeGerenciarCatalogo && <CriarDocumentoCatalogo aoCriar={(documento) => { setCatalogo((atual) => [...atual, documento]); setMensagem("Documento criado. Selecione-o para vincular à loja."); }} />}
         <div className="mt-5 space-y-2">
-            {documentos.map((doc) => <div key={doc.id} className="rounded-lg border border-slate-200 bg-white p-3 text-slate-800">
+            {documentos.map((doc) => <div key={doc.id} className="rounded-lg border border-ui-border bg-surface p-3 text-foreground">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div><p className="font-semibold text-slate-800">{doc.nome}</p>
-                        <p className="text-xs text-slate-500">{Number(doc.ativo) === 1 ? "Ativo" : "Inativo"} • Periodicidade: {doc.periodicidade_meses ?? doc.periodicidade_padrao ?? "não definida"} meses • Alerta: {doc.alerta_dias ?? doc.alerta_padrao} dias</p>
+                    <div><p className="font-semibold text-foreground">{doc.nome}</p>
+                        <p className="text-xs text-muted-text">{Number(doc.ativo) === 1 ? "Ativo" : "Inativo"} • Periodicidade: {doc.periodicidade_meses ?? doc.periodicidade_padrao ?? "não definida"} meses • Alerta: {doc.alerta_dias ?? doc.alerta_padrao} dias</p>
                     </div>
                     <div className="flex gap-2">
                         <button type="button" disabled={ocupado} onClick={() => editando === doc.id ? setEditando(null) : editar(doc)}
-                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#22365b]">Configurar</button>
+                            className="rounded-lg border border-ui-border bg-surface px-3 py-2 text-xs font-semibold text-heading">Configurar</button>
                         <button type="button" disabled={ocupado} onClick={() => {
                             if (Number(doc.ativo) === 1) {
                                 const justificativa = window.prompt(`Justificativa para inativar ${doc.nome}:`);
@@ -108,17 +108,17 @@ export default function GerenciarDocumentos({ lojaId, documentos, aoAtualizar, p
                             } else if (window.confirm(`Reativar ${doc.nome}? Será iniciado um novo ciclo de verificação.`)) {
                                 void enviar(`${base}/${encodeURIComponent(doc.id)}`, "PATCH", { ativo: 1 });
                             }
-                        }} className="rounded-lg border border-[#c22a2e] px-3 py-2 text-xs font-semibold text-[#c22a2e]">
+                        }} className="rounded-lg border border-[#c22a2e] dark:border-red-400 px-3 py-2 text-xs font-semibold text-[#c22a2e] dark:text-red-300">
                             {Number(doc.ativo) === 1 ? "Inativar" : "Reativar"}
                         </button>
                     </div>
                 </div>
                 {editando === doc.id && <div className="mt-3 flex flex-wrap items-end gap-3 border-t pt-3">
-                    <label className="text-xs text-slate-700">Periodicidade (meses)
-                        <input type="number" min="1" max="1200" value={periodicidade} onChange={(e) => setPeriodicidade(e.target.value)} placeholder="Padrão" className="mt-1 block w-40 rounded-lg border border-slate-300 bg-white p-2 text-slate-900" />
+                    <label className="text-xs text-foreground">Periodicidade (meses)
+                        <input type="number" min="1" max="1200" value={periodicidade} onChange={(e) => setPeriodicidade(e.target.value)} placeholder="Padrão" className="mt-1 block w-40 rounded-lg border border-ui-border bg-surface p-2 text-foreground" />
                     </label>
-                    <label className="text-xs text-slate-700">Alerta (dias)
-                        <input type="number" min="0" max="3650" value={alerta} onChange={(e) => setAlerta(e.target.value)} placeholder="Padrão" className="mt-1 block w-40 rounded-lg border border-slate-300 bg-white p-2 text-slate-900" />
+                    <label className="text-xs text-foreground">Alerta (dias)
+                        <input type="number" min="0" max="3650" value={alerta} onChange={(e) => setAlerta(e.target.value)} placeholder="Padrão" className="mt-1 block w-40 rounded-lg border border-ui-border bg-surface p-2 text-foreground" />
                     </label>
                     <button type="button" disabled={ocupado} onClick={() => void enviar(`${base}/${encodeURIComponent(doc.id)}`, "PATCH", {
                         periodicidade_meses: numeroOpcional(periodicidade), alerta_dias: numeroOpcional(alerta),
@@ -126,7 +126,7 @@ export default function GerenciarDocumentos({ lojaId, documentos, aoAtualizar, p
                 </div>}
             </div>)}
         </div>
-        {erro && <p role="alert" className="mt-3 text-sm text-red-700">{erro}</p>}
+        {erro && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{erro}</p>}
         {mensagem && <p className="mt-3 text-sm text-emerald-700">{mensagem}</p>}
     </section>;
 }

@@ -24,7 +24,7 @@ export default function GlobalMenuMobile({
             <button
                 type="button"
                 onClick={() => setAberto(!aberto)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-[#22365b] transition hover:bg-slate-100"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-ui-border text-heading transition hover:bg-muted-surface"
                 aria-label={aberto ? "Fechar menu" : "Abrir menu"}
                 aria-expanded={aberto}
             >
@@ -34,7 +34,7 @@ export default function GlobalMenuMobile({
             </button>
 
             {aberto && (
-                <div className="absolute left-0 right-0 top-full z-50 border-t border-slate-200 bg-white shadow-lg">
+                <div className="absolute left-0 right-0 top-full z-50 border-t border-ui-border bg-surface shadow-lg">
                     <nav className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
                         <div className="flex flex-col gap-1">
                             {itens.map((item) => {
@@ -59,7 +59,7 @@ export default function GlobalMenuMobile({
                                         className={
                                             ativo
                                                 ? "rounded-lg bg-[#22365b] px-4 py-3 text-sm font-semibold text-white"
-                                                : "rounded-lg px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-[#22365b]"
+                                                : "rounded-lg px-4 py-3 text-sm font-medium text-foreground transition hover:bg-muted-surface hover:text-heading"
                                         }
                                     >
                                         {item.nome}

@@ -63,14 +63,14 @@ export default async function LojasPage({
         perfil !== "CONSULTOR"
     ) {
         return (
-            <main className="min-h-screen bg-gray-50 p-8">
+            <main className="min-h-screen bg-muted-surface p-8">
                 <div className="mx-auto max-w-7xl">
-                    <div className="rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
-                        <h1 className="text-xl font-semibold text-[#c22a2e]">
+                    <div className="rounded-2xl border border-red-200 dark:border-red-800 bg-surface p-8 shadow-sm">
+                        <h1 className="text-xl font-semibold text-[#c22a2e] dark:text-red-300">
                             Acesso não permitido
                         </h1>
 
-                        <p className="mt-2 text-gray-600">
+                        <p className="mt-2 text-muted-text">
                             Você não possui permissão para visualizar as lojas.
                         </p>
                     </div>
@@ -228,40 +228,40 @@ export default async function LojasPage({
         perfil === "SUPERVISORA";
 
     return (
-        <main className="min-h-screen bg-gray-50 p-8">
+        <main className="min-h-screen bg-muted-surface p-8">
             <div className="mx-auto max-w-7xl">
 
                 <div className="mb-8">
                     <Link
                         href="/clientes"
-                        className="mb-4 inline-flex items-center rounded-lg border border-gray-300 px-4 py-2 font-semibold text-gray-700 transition hover:bg-gray-50"
+                        className="mb-4 inline-flex items-center rounded-lg border border-ui-border px-4 py-2 font-semibold text-foreground transition hover:bg-muted-surface"
                     >
                         ← Voltar para clientes
                     </Link>
 
-                    <h1 className="text-3xl font-bold text-[#12223f] font-['Montserrat']">
+                    <h1 className="text-3xl font-bold text-heading font-['Montserrat']">
                         Lojas
                     </h1>
 
                     <div className="mt-2 h-1 w-20 rounded-full bg-[#c22a2e]" />
 
-                    <p className="mt-3 text-gray-600">
+                    <p className="mt-3 text-muted-text">
                         Estabelecimentos vinculados ao cliente{" "}
-                        <span className="font-semibold text-[#12223f]">
+                        <span className="font-semibold text-heading">
                             {cliente.nome_fantasia}
                         </span>
                     </p>
                 </div>
 
-                <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <div className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm">
 
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            <h2 className="text-xl font-semibold text-[#12223f]">
+                            <h2 className="text-xl font-semibold text-heading">
                                 Lojas cadastradas
                             </h2>
 
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Consulte e gerencie os estabelecimentos deste cliente.
                             </p>
                         </div>
@@ -274,13 +274,13 @@ export default async function LojasPage({
                     <div className="mt-8">
 
                         {lojas.length === 0 ? (
-                            <div className="rounded-xl border border-gray-200 px-5 py-12 text-center">
-                                <p className="font-medium text-gray-600">
+                            <div className="rounded-xl border border-ui-border px-5 py-12 text-center">
+                                <p className="font-medium text-muted-text">
                                     Nenhuma loja cadastrada.
                                 </p>
 
                                 {podeGerenciar && (
-                                    <p className="mt-2 text-sm text-gray-500">
+                                    <p className="mt-2 text-sm text-muted-text">
                                         Clique em “+ Nova loja” para cadastrar o primeiro estabelecimento.
                                     </p>
                                 )}
@@ -288,10 +288,10 @@ export default async function LojasPage({
                         ) : (
                             <>
                                 {/* Desktop */}
-                                <div className="hidden overflow-hidden rounded-xl border border-gray-200 md:block">
+                                <div className="hidden overflow-hidden rounded-xl border border-ui-border md:block">
                                     <table className="w-full table-fixed">
-                                        <thead className="bg-gray-50">
-                                            <tr className="text-left text-sm text-gray-600">
+                                        <thead className="bg-muted-surface">
+                                            <tr className="text-left text-sm text-muted-text">
                                                 <th className="w-[18%] px-5 py-4 font-semibold">
                                                     Loja
                                                 </th>
@@ -322,21 +322,21 @@ export default async function LojasPage({
                                             {lojas.map((loja) => (
                                                 <tr
                                                     key={loja.id}
-                                                    className="border-t border-gray-100"
+                                                    className="border-t border-ui-border"
                                                 >
-                                                    <td className="px-5 py-4 text-sm font-medium text-gray-800">
+                                                    <td className="px-5 py-4 text-sm font-medium text-foreground">
                                                         {loja.nome}
                                                     </td>
 
-                                                    <td className="px-5 py-4 text-sm text-gray-600">
+                                                    <td className="px-5 py-4 text-sm text-muted-text">
                                                         {loja.cnpj || "Não informado"}
                                                     </td>
 
-                                                    <td className="px-5 py-4 text-sm text-gray-600">
+                                                    <td className="px-5 py-4 text-sm text-muted-text">
                                                         {loja.cidade} / {loja.estado}
                                                     </td>
 
-                                                    <td className="px-5 py-4 text-sm text-gray-600">
+                                                    <td className="px-5 py-4 text-sm text-muted-text">
                                                         {loja.telefone_principal ? (
                                                             <div className="flex flex-col gap-1">
                                                                 <span>{loja.telefone_principal}</span>
@@ -346,14 +346,14 @@ export default async function LojasPage({
                                                                         href={`https://wa.me/55${loja.telefone_principal.replace(/\D/g, "")}`}
                                                                         target="_blank"
                                                                         rel="noopener noreferrer"
-                                                                        className="font-semibold text-green-600 hover:underline"
+                                                                        className="font-semibold text-green-600 dark:text-green-300 hover:underline"
                                                                     >
                                                                         WhatsApp
                                                                     </a>
                                                                 )}
                                                             </div>
                                                         ) : (
-                                                            <span className="text-gray-400">
+                                                            <span className="text-muted-text">
                                                                 Não informado
                                                             </span>
                                                         )}
@@ -363,8 +363,8 @@ export default async function LojasPage({
                                                         <span
                                                             className={
                                                                 loja.ativo === 1
-                                                                    ? "rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700"
-                                                                    : "rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700"
+                                                                    ? "rounded-full bg-green-100 dark:bg-green-950 px-3 py-1 text-xs font-semibold text-green-700 dark:text-green-300"
+                                                                    : "rounded-full bg-red-100 dark:bg-red-950 px-3 py-1 text-xs font-semibold text-red-700 dark:text-red-300"
                                                             }
                                                         >
                                                             {loja.ativo === 1
@@ -379,13 +379,13 @@ export default async function LojasPage({
                                                                 <>
                                                                     <Link
                                                                         href={`/clientes/${cliente.id}/lojas/${loja.id}/colaboradores`}
-                                                                        className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-[#22365b]/20 bg-white px-3 py-2 text-xs font-semibold text-[#22365b] shadow-sm transition-colors hover:border-[#22365b] hover:bg-[#22365b]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22365b]/30 disabled:cursor-not-allowed disabled:opacity-50"
+                                                                        className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-[#22365b]/20 bg-surface px-3 py-2 text-xs font-semibold text-heading shadow-sm transition-colors hover:border-[#22365b] hover:bg-[#22365b]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22365b]/30 disabled:cursor-not-allowed disabled:opacity-50"
                                                                     >
                                                                         Colaboradores
                                                                     </Link>
                                                                     <Link
                                                                         href={`/treinamentos?clienteId=${encodeURIComponent(cliente.id)}&lojaId=${encodeURIComponent(loja.id)}`}
-                                                                        className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-[#22365b]/20 bg-white px-3 py-2 text-xs font-semibold text-[#22365b] shadow-sm transition-colors hover:border-[#22365b] hover:bg-[#22365b]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22365b]/30"
+                                                                        className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-[#22365b]/20 bg-surface px-3 py-2 text-xs font-semibold text-heading shadow-sm transition-colors hover:border-[#22365b] hover:bg-[#22365b]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22365b]/30"
                                                                     >
                                                                         Treinamentos
                                                                     </Link>
@@ -396,7 +396,7 @@ export default async function LojasPage({
                                                             {!podeGerenciar && (
                                                                 <Link
                                                                     href={`/clientes/${cliente.id}/lojas/${loja.id}/colaboradores`}
-                                                                    className="inline-flex items-center justify-center rounded-lg border border-[#22365b]/20 px-3 py-2 text-xs font-semibold text-[#22365b] hover:bg-slate-50"
+                                                                    className="inline-flex items-center justify-center rounded-lg border border-[#22365b]/20 px-3 py-2 text-xs font-semibold text-heading hover:bg-muted-surface"
                                                                 >
                                                                     Colaboradores
                                                                 </Link>
@@ -431,21 +431,21 @@ export default async function LojasPage({
                                     {lojas.map((loja) => (
                                         <div
                                             key={loja.id}
-                                            className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
+                                            className="rounded-xl border border-ui-border bg-surface p-4 shadow-sm"
                                         >
-                                            <p className="font-semibold text-gray-800 break-words">
+                                            <p className="font-semibold text-foreground break-words">
                                                 {loja.nome}
                                             </p>
 
-                                            <p className="mt-2 text-sm text-gray-500">
+                                            <p className="mt-2 text-sm text-muted-text">
                                                 CNPJ: {loja.cnpj || "Não informado"}
                                             </p>
 
-                                            <p className="mt-1 text-sm text-gray-500">
+                                            <p className="mt-1 text-sm text-muted-text">
                                                 {loja.cidade} / {loja.estado}
                                             </p>
 
-                                            <div className="mt-2 text-sm text-gray-500">
+                                            <div className="mt-2 text-sm text-muted-text">
                                                 {loja.telefone_principal ? (
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <span>
@@ -457,14 +457,14 @@ export default async function LojasPage({
                                                                 href={`https://wa.me/55${loja.telefone_principal.replace(/\D/g, "")}`}
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
-                                                                className="font-semibold text-green-600 hover:underline"
+                                                                className="font-semibold text-green-600 dark:text-green-300 hover:underline"
                                                             >
                                                                 WhatsApp
                                                             </a>
                                                         )}
                                                     </div>
                                                 ) : (
-                                                    <span className="text-gray-400">
+                                                    <span className="text-muted-text">
                                                         Telefone: Não informado
                                                     </span>
                                                 )}
@@ -474,8 +474,8 @@ export default async function LojasPage({
                                                 <span
                                                     className={
                                                         loja.ativo === 1
-                                                            ? "rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700"
-                                                            : "rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700"
+                                                            ? "rounded-full bg-green-100 dark:bg-green-950 px-3 py-1 text-xs font-semibold text-green-700 dark:text-green-300"
+                                                            : "rounded-full bg-red-100 dark:bg-red-950 px-3 py-1 text-xs font-semibold text-red-700 dark:text-red-300"
                                                     }
                                                 >
                                                     {loja.ativo === 1
@@ -485,10 +485,10 @@ export default async function LojasPage({
                                             </div>
 
                                             {!podeGerenciar && (
-                                                <div className="mt-4 border-t border-gray-100 pt-4">
+                                                <div className="mt-4 border-t border-ui-border pt-4">
                                                     <Link
                                                         href={`/clientes/${cliente.id}/lojas/${loja.id}/colaboradores`}
-                                                        className="inline-flex rounded-lg border border-[#22365b] px-3 py-2 text-xs font-semibold text-[#22365b]"
+                                                        className="inline-flex rounded-lg border border-[#22365b] px-3 py-2 text-xs font-semibold text-heading"
                                                     >
                                                         Colaboradores
                                                     </Link>
@@ -496,16 +496,16 @@ export default async function LojasPage({
                                             )}
 
                                             {podeGerenciar && (
-                                                <div className="mt-4 border-t border-gray-100 pt-4 flex flex-wrap items-center gap-2">
+                                                <div className="mt-4 border-t border-ui-border pt-4 flex flex-wrap items-center gap-2">
                                                     <Link
                                                                 href={`/clientes/${cliente.id}/lojas/${loja.id}/colaboradores`}
-                                                                className="rounded-lg border border-[#22365b] px-3 py-2 text-xs font-semibold text-[#22365b] transition hover:bg-slate-50"
+                                                                className="rounded-lg border border-[#22365b] px-3 py-2 text-xs font-semibold text-heading transition hover:bg-muted-surface"
                                                             >
                                                                 Colaboradores
                                                             </Link>
                                                             <Link
                                                                 href={`/treinamentos?clienteId=${encodeURIComponent(cliente.id)}&lojaId=${encodeURIComponent(loja.id)}`}
-                                                                className="rounded-lg border border-[#22365b] px-3 py-2 text-xs font-semibold text-[#22365b] transition hover:bg-slate-50"
+                                                                className="rounded-lg border border-[#22365b] px-3 py-2 text-xs font-semibold text-heading transition hover:bg-muted-surface"
                                                             >
                                                                 Treinamentos
                                                             </Link>

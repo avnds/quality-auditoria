@@ -496,13 +496,13 @@ export default function NovaAuditoriaForm({
         }
     }
     return (
-        <main className="min-h-screen bg-gray-50 p-8">
+        <main className="min-h-screen bg-muted-surface p-8">
             <div className="mx-auto max-w-5xl">
                 <div className="mb-8">
                     <div className="mb-4">
                         <Link
                             href="/auditorias"
-                            className="text-sm font-medium text-gray-500 hover:text-gray-700"
+                            className="text-sm font-medium text-muted-text hover:text-foreground"
                         >
                             ← Voltar para Auditorias
                         </Link>
@@ -510,7 +510,7 @@ export default function NovaAuditoriaForm({
 
                     <h1
                         className="text-3xl font-bold"
-                        style={{ color: "#12223f" }}
+                        style={{ color: "var(--heading)" }}
                     >
                         Nova Auditoria
                     </h1>
@@ -520,25 +520,25 @@ export default function NovaAuditoriaForm({
                         style={{ backgroundColor: "#c22a2e" }}
                     />
 
-                    <p className="mt-3 text-gray-600">
+                    <p className="mt-3 text-muted-text">
                         Preencha os dados para iniciar uma nova auditoria.
                     </p>
                 </div>
 
                 {erro && (
-                    <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <div className="mb-6 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300">
                         {erro}
                     </div>
                 )}
 
                 <div className="space-y-6">
-                    <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                    <section className="rounded-xl border border-ui-border bg-surface p-6 shadow-sm">
                         <div className="mb-5">
-                            <h2 className="text-lg font-semibold text-gray-800">
+                            <h2 className="text-lg font-semibold text-foreground">
                                 1. Estabelecimento
                             </h2>
 
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Selecione o cliente e a loja onde a auditoria
                                 será realizada.
                             </p>
@@ -548,7 +548,7 @@ export default function NovaAuditoriaForm({
                             <div>
                                 <label
                                     htmlFor="cliente"
-                                    className="mb-2 block text-sm font-medium text-gray-700"
+                                    className="mb-2 block text-sm font-medium text-foreground"
                                 >
                                     Cliente
                                 </label>
@@ -558,7 +558,7 @@ export default function NovaAuditoriaForm({
                                     value={clienteId}
                                     onChange={handleClienteChange}
                                     disabled={carregandoClientes}
-                                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-700 outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e]"
+                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e]"
                                 >
                                     <option value="">
                                         {carregandoClientes
@@ -581,7 +581,7 @@ export default function NovaAuditoriaForm({
                             <div>
                                 <label
                                     htmlFor="loja"
-                                    className="mb-2 block text-sm font-medium text-gray-700"
+                                    className="mb-2 block text-sm font-medium text-foreground"
                                 >
                                     Loja
                                 </label>
@@ -595,7 +595,7 @@ export default function NovaAuditoriaForm({
                                         carregandoLojas ||
                                         lojas.length === 0
                                     }
-                                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-700 outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e] disabled:bg-gray-100 disabled:text-gray-500"
+                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e] disabled:bg-muted-surface disabled:text-muted-text"
                                 >
                                     <option value="">
                                         {!clienteId
@@ -620,13 +620,13 @@ export default function NovaAuditoriaForm({
                         </div>
                     </section>
 
-                    <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                    <section className="rounded-xl border border-ui-border bg-surface p-6 shadow-sm">
                         <div className="mb-5">
-                            <h2 className="text-lg font-semibold text-gray-800">
+                            <h2 className="text-lg font-semibold text-foreground">
                                 2. Responsáveis
                             </h2>
 
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Informe os responsáveis pela auditoria.
                             </p>
                         </div>
@@ -635,7 +635,7 @@ export default function NovaAuditoriaForm({
                             <div>
                                 <label
                                     htmlFor="auditor"
-                                    className="mb-2 block text-sm font-medium text-gray-700"
+                                    className="mb-2 block text-sm font-medium text-foreground"
                                 >
                                     Auditor
                                 </label>
@@ -648,7 +648,7 @@ export default function NovaAuditoriaForm({
                                         usuario.perfil === "CONSULTOR" ||
                                         carregandoAuditores
                                     }
-                                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-700 outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e] disabled:bg-gray-100 disabled:text-gray-500"
+                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e] disabled:bg-muted-surface disabled:text-muted-text"
                                 >
                                     {usuario.perfil === "CONSULTOR" ? (
                                         <option value={usuario.id}>
@@ -675,7 +675,7 @@ export default function NovaAuditoriaForm({
                             <div>
                                 <label
                                     htmlFor="responsavel-loja"
-                                    className="mb-2 block text-sm font-medium text-gray-700"
+                                    className="mb-2 block text-sm font-medium text-foreground"
                                 >
                                     Gerente da Loja
                                 </label>
@@ -688,14 +688,14 @@ export default function NovaAuditoriaForm({
                                         setResponsavelLojaNome(event.target.value)
                                     }
                                     placeholder="Nome do gerente da loja"
-                                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-700 outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e]"
+                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e]"
                                 />
                             </div>
 
                             <div>
                                 <label
                                     htmlFor="encarregado"
-                                    className="mb-2 block text-sm font-medium text-gray-700"
+                                    className="mb-2 block text-sm font-medium text-foreground"
                                 >
                                     Encarregado do Setor
                                 </label>
@@ -708,14 +708,14 @@ export default function NovaAuditoriaForm({
                                         setEncarregadoNome(event.target.value)
                                     }
                                     placeholder="Nome do encarregado do setor"
-                                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-700 outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e]"
+                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e]"
                                 />
                             </div>
 
                             <div>
                                 <label
                                     htmlFor="gerente-setor"
-                                    className="mb-2 block text-sm font-medium text-gray-700"
+                                    className="mb-2 block text-sm font-medium text-foreground"
                                 >
                                     Gerente do Setor
                                 </label>
@@ -728,7 +728,7 @@ export default function NovaAuditoriaForm({
                                         setGerenteSetorNome(event.target.value)
                                     }
                                     placeholder="Nome do gerente do setor"
-                                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-700 outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e]"
+                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e]"
                                 />
                             </div>
                         </div>
@@ -736,21 +736,21 @@ export default function NovaAuditoriaForm({
 
 
 
-                    <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                    <section className="rounded-xl border border-ui-border bg-surface p-6 shadow-sm">
                         <div className="mb-5">
-                            <h2 className="text-lg font-semibold text-gray-800">
+                            <h2 className="text-lg font-semibold text-foreground">
                                 3. Setores e Checklists
                             </h2>
 
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Selecione os setores que farão parte desta
                                 auditoria.
                             </p>
                         </div>
 
                         {!lojaId && (
-                            <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-8 text-center">
-                                <p className="text-sm text-gray-500">
+                            <div className="rounded-lg border border-dashed border-ui-border bg-muted-surface p-8 text-center">
+                                <p className="text-sm text-muted-text">
                                     Selecione uma loja para carregar os
                                     setores.
                                 </p>
@@ -758,8 +758,8 @@ export default function NovaAuditoriaForm({
                         )}
 
                         {lojaId && carregandoSetores && (
-                            <div className="rounded-lg border border-gray-200 bg-gray-50 p-8 text-center">
-                                <p className="text-sm text-gray-500">
+                            <div className="rounded-lg border border-ui-border bg-muted-surface p-8 text-center">
+                                <p className="text-sm text-muted-text">
                                     Carregando setores...
                                 </p>
                             </div>
@@ -768,8 +768,8 @@ export default function NovaAuditoriaForm({
                         {lojaId &&
                             !carregandoSetores &&
                             setores.length === 0 && (
-                                <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-6 text-center">
-                                    <p className="text-sm text-yellow-800">
+                                <div className="rounded-lg border border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-950 p-6 text-center">
+                                    <p className="text-sm text-yellow-800 dark:text-yellow-300">
                                         Esta loja não possui setores
                                         configurados para auditoria.
                                     </p>
@@ -792,15 +792,15 @@ export default function NovaAuditoriaForm({
                                                     type="button"
                                                     onClick={() => alternarSetor(setor.id)}
                                                     className={`w-full min-h-[70px] rounded-lg border p-4 text-left transition ${selecionado
-                                                        ? "border-[#c22a2e] bg-red-50"
-                                                        : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50"
+                                                        ? "border-[#c22a2e] bg-red-50 dark:bg-red-950"
+                                                        : "border-ui-border bg-surface hover:border-ui-border hover:bg-muted-surface"
                                                         }`}
                                                 >
                                                     <div className="flex items-start gap-3">
                                                         <div
                                                             className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border ${selecionado
                                                                 ? "border-[#c22a2e] bg-[#c22a2e] text-white"
-                                                                : "border-gray-300 bg-white"
+                                                                : "border-ui-border bg-surface"
                                                                 }`}
                                                         >
                                                             {selecionado && (
@@ -811,12 +811,12 @@ export default function NovaAuditoriaForm({
                                                         </div>
 
                                                         <div>
-                                                            <div className="font-semibold text-gray-800">
+                                                            <div className="font-semibold text-foreground">
                                                                 {setor.nome}
                                                             </div>
 
                                                             {setor.descricao && (
-                                                                <div className="mt-1 text-sm text-gray-500">
+                                                                <div className="mt-1 text-sm text-muted-text">
                                                                     {setor.descricao}
                                                                 </div>
                                                             )}
@@ -825,16 +825,16 @@ export default function NovaAuditoriaForm({
                                                 </button>
 
                                                 {selecionado && (
-                                                    <div className="mt-2 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                                                    <div className="mt-2 rounded-lg border border-ui-border bg-muted-surface p-4">
                                                         {carregandoChecklists[setor.id] && (
-                                                            <p className="text-sm text-gray-500">
+                                                            <p className="text-sm text-muted-text">
                                                                 Carregando checklist...
                                                             </p>
                                                         )}
 
                                                         {!carregandoChecklists[setor.id] &&
                                                             !checklistsPorSetor[setor.id]?.checklist && (
-                                                                <p className="text-sm text-yellow-700">
+                                                                <p className="text-sm text-yellow-700 dark:text-yellow-300">
                                                                     Este setor não possui checklist cadastrado.
                                                                 </p>
                                                             )}
@@ -842,7 +842,7 @@ export default function NovaAuditoriaForm({
                                                         {!carregandoChecklists[setor.id] &&
                                                             checklistsPorSetor[setor.id]?.checklist &&
                                                             checklistsPorSetor[setor.id]?.versoes.length === 0 && (
-                                                                <p className="text-sm text-yellow-700">
+                                                                <p className="text-sm text-yellow-700 dark:text-yellow-300">
                                                                     Este checklist não possui versões publicadas.
                                                                 </p>
                                                             )}
@@ -851,7 +851,7 @@ export default function NovaAuditoriaForm({
                                                             checklistsPorSetor[setor.id]?.checklist &&
                                                             checklistsPorSetor[setor.id]?.versoes.length > 0 && (
                                                                 <div>
-                                                                    <div className="mb-2 text-sm font-semibold text-gray-700">
+                                                                    <div className="mb-2 text-sm font-semibold text-foreground">
                                                                         {
                                                                             checklistsPorSetor[setor.id]?.checklist
                                                                                 ?.nome
@@ -859,7 +859,7 @@ export default function NovaAuditoriaForm({
                                                                     </div>
 
                                                                     <select
-                                                                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700"
+                                                                        className="w-full rounded-lg border border-ui-border bg-surface px-3 py-2 text-sm text-foreground"
                                                                         value={versoesSelecionadas[setor.id] ?? ""}
                                                                         onChange={(event) =>
                                                                             setVersoesSelecionadas((atual) => ({
@@ -897,7 +897,7 @@ export default function NovaAuditoriaForm({
                             )}
 
                         {setoresSelecionados.length > 0 && (
-                            <div className="mt-4 text-sm text-gray-600">
+                            <div className="mt-4 text-sm text-muted-text">
                                 {setoresSelecionados.length}{" "}
                                 {setoresSelecionados.length === 1
                                     ? "setor selecionado"
@@ -909,7 +909,7 @@ export default function NovaAuditoriaForm({
                     <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                         <Link
                             href="/auditorias"
-                            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-3 font-medium text-gray-700 hover:bg-gray-50"
+                            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-ui-border bg-surface px-5 py-3 font-medium text-foreground hover:bg-muted-surface"
                         >
                             Cancelar
                         </Link>

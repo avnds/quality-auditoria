@@ -12,10 +12,10 @@ export default async function CertificadosPage() {
     const permitido = await temPermissao(usuario.id, "certificados.visualizar");
     if (!permitido) {
         return (
-            <main className="min-h-screen bg-slate-50 p-6 sm:p-8">
-                <div className="mx-auto max-w-6xl rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
-                    <h1 className="text-xl font-semibold text-[#c22a2e]">Acesso não permitido</h1>
-                    <p className="mt-2 text-slate-600">Você não possui permissão para visualizar certificados.</p>
+            <main className="min-h-screen bg-muted-surface p-6 sm:p-8">
+                <div className="mx-auto max-w-6xl rounded-2xl border border-red-200 dark:border-red-800 bg-surface p-8 shadow-sm">
+                    <h1 className="text-xl font-semibold text-[#c22a2e] dark:text-red-300">Acesso não permitido</h1>
+                    <p className="mt-2 text-muted-text">Você não possui permissão para visualizar certificados.</p>
                 </div>
             </main>
         );
@@ -75,12 +75,12 @@ export default async function CertificadosPage() {
     }));
 
     return (
-        <main className="min-h-screen bg-slate-50 p-6 sm:p-8">
+        <main className="min-h-screen bg-muted-surface p-6 sm:p-8">
             <div className="mx-auto max-w-6xl">
                 <div className="mb-6">
-                    <h1 className="text-3xl font-bold text-[#12223f]">Certificados</h1>
+                    <h1 className="text-3xl font-bold text-heading">Certificados</h1>
                     <div className="mt-2 h-1 w-20 rounded-full bg-[#c22a2e]" />
-                    <p className="mt-3 text-slate-600">
+                    <p className="mt-3 text-muted-text">
                         Consulte e emita certificados individuais dos participantes dos treinamentos.
                     </p>
                 </div>
