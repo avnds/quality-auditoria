@@ -1615,7 +1615,7 @@ export default function ExecucaoAuditoriaPage() {
                 <div className="mb-8">
                     <h1
                         className="text-3xl font-bold"
-                        style={{ color: "#12223f" }}
+                        style={{ color: "var(--heading)" }}
                     >
                         Execução da Auditoria
                     </h1>
@@ -1941,8 +1941,7 @@ export default function ExecucaoAuditoriaPage() {
                                         }
                                         className="w-full border-b border-ui-border px-6 py-5 text-left transition hover:bg-muted-surface"
                                         style={{
-                                            backgroundColor:
-                                                "#f8fafc",
+                                            backgroundColor: "var(--muted-surface)",
                                         }}
                                     >
                                         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1957,7 +1956,7 @@ export default function ExecucaoAuditoriaPage() {
                                                 <div className="flex items-center gap-3">
                                                     <span
                                                         className="text-lg font-bold"
-                                                        style={{ color: "#c22a2e" }}
+                                                        style={{ color: "var(--accent-text)" }}
                                                         aria-hidden="true"
                                                     >
                                                         {setoresAbertos[
@@ -2111,7 +2110,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                 }
                                                                                                 className={`min-h-[44px] rounded-lg border px-3 py-2 text-sm font-semibold transition ${resultadoAtual ===
                                                                                                     "PARCIALMENTE_CONFORME"
-                                                                                                    ? "border-yellow-500 bg-yellow-500 text-white"
+                                                                                                    ? "border-yellow-500 bg-yellow-500 text-slate-950"
                                                                                                     : "border-ui-border bg-surface text-foreground hover:bg-muted-surface"
                                                                                                     }`}
                                                                                             >
@@ -2167,7 +2166,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                             onClick={() =>
                                                                                                                 adicionarEvidencia(item.id)
                                                                                                             }
-                                                                                                            className="rounded-lg border border-[#22365b] px-3 py-2 text-sm font-medium text-heading hover:bg-[#22365b] hover:text-white"
+                                                                                                            className="rounded-lg border border-ui-border px-3 py-2 text-sm font-medium text-heading hover:bg-[#22365b] hover:text-white"
                                                                                                         >
                                                                                                             {item.resposta?.evidencias.length
                                                                                                                 ? "Adicionar outra foto"
@@ -2375,7 +2374,7 @@ export default function ExecucaoAuditoriaPage() {
                             <button type="button" onClick={() => escolherOrigemEvidencia("camera")} className="min-h-[48px] rounded-xl bg-[#22365b] px-4 py-3 text-sm font-semibold text-white hover:bg-[#182947]">
                                 Tirar foto com a câmera
                             </button>
-                            <button type="button" onClick={() => escolherOrigemEvidencia("arquivo")} className="min-h-[48px] rounded-xl border border-[#22365b] px-4 py-3 text-sm font-semibold text-heading hover:bg-muted-surface">
+                            <button type="button" onClick={() => escolherOrigemEvidencia("arquivo")} className="min-h-[48px] rounded-xl border border-ui-border px-4 py-3 text-sm font-semibold text-heading hover:bg-muted-surface">
                                 Escolher da galeria ou arquivos
                             </button>
                             <button type="button" onClick={() => setEscolhaEvidencia(null)} className="min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium text-muted-text hover:bg-muted-surface">
