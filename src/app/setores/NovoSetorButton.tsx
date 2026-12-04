@@ -77,13 +77,13 @@ export default function NovoSetorButton({
 
             {aberto && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                    <div className="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl">
                         <div className="mb-6">
-                            <h2 className="text-xl font-bold text-[#12223f]">
+                            <h2 className="text-xl font-bold text-heading">
                                 Novo Setor
                             </h2>
 
-                            <p className="mt-1 text-sm text-slate-500">
+                            <p className="mt-1 text-sm text-muted-text">
                                 Cadastre um novo setor para utilização
                                 nas lojas.
                             </p>
@@ -96,7 +96,7 @@ export default function NovoSetorButton({
                             <div>
                                 <label
                                     htmlFor="nome"
-                                    className="mb-2 block text-sm font-medium text-slate-700"
+                                    className="mb-2 block text-sm font-medium text-foreground"
                                 >
                                     Nome *
                                 </label>
@@ -111,7 +111,7 @@ export default function NovoSetorButton({
                                     required
                                     autoFocus
                                     disabled={salvando}
-                                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
+                                    className="w-full rounded-xl border border-ui-border px-4 py-3 text-sm outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
                                     placeholder="Ex.: Carnes"
                                 />
                             </div>
@@ -119,7 +119,7 @@ export default function NovoSetorButton({
                             <div>
                                 <label
                                     htmlFor="descricao"
-                                    className="mb-2 block text-sm font-medium text-slate-700"
+                                    className="mb-2 block text-sm font-medium text-foreground"
                                 >
                                     Descrição
                                 </label>
@@ -132,13 +132,13 @@ export default function NovoSetorButton({
                                     }
                                     disabled={salvando}
                                     rows={4}
-                                    className="w-full resize-none rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
+                                    className="w-full resize-none rounded-xl border border-ui-border px-4 py-3 text-sm outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10"
                                     placeholder="Descrição opcional do setor."
                                 />
                             </div>
 
                             {erro && (
-                                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                                <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300">
                                     {erro}
                                 </div>
                             )}
@@ -148,7 +148,7 @@ export default function NovoSetorButton({
                                     type="button"
                                     onClick={fechar}
                                     disabled={salvando}
-                                    className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="rounded-xl border border-ui-border px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-muted-surface disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     Cancelar
                                 </button>
