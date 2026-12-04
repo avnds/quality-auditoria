@@ -104,20 +104,20 @@ export default function EditarItemButton({
             <button
                 type="button"
                 onClick={abrir}
-                className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#22365b] transition hover:bg-slate-50"
+                className="rounded-lg border border-ui-border px-3 py-2 text-xs font-semibold text-heading transition hover:bg-muted-surface"
             >
                 Editar
             </button>
 
             {aberto && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl">
-                        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5">
+                    <div className="w-full max-w-lg rounded-2xl bg-surface shadow-xl">
+                        <div className="flex items-start justify-between border-b border-ui-border px-6 py-5">
                             <div>
-                                <h2 className="text-lg font-bold text-[#22365b]">
+                                <h2 className="text-lg font-bold text-heading">
                                     Editar Item
                                 </h2>
-                                <p className="mt-1 text-sm text-slate-500">
+                                <p className="mt-1 text-sm text-muted-text">
                                     Atualize os dados do item do checklist.
                                 </p>
                             </div>
@@ -125,7 +125,7 @@ export default function EditarItemButton({
                             <button
                                 type="button"
                                 onClick={() => setAberto(false)}
-                                className="text-xl leading-none text-slate-400 transition hover:text-slate-600"
+                                className="text-xl leading-none text-muted-text transition hover:text-muted-text"
                                 aria-label="Fechar"
                             >
                                 ×
@@ -137,7 +137,7 @@ export default function EditarItemButton({
                             className="space-y-5 px-6 py-5"
                         >
                             {erro && (
-                                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                                <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300">
                                     {erro}
                                 </div>
                             )}
@@ -145,7 +145,7 @@ export default function EditarItemButton({
                             <div>
                                 <label
                                     htmlFor={`editar-item-texto-${item.id}`}
-                                    className="mb-1.5 block text-sm font-semibold text-slate-700"
+                                    className="mb-1.5 block text-sm font-semibold text-foreground"
                                 >
                                     Item
                                 </label>
@@ -158,7 +158,7 @@ export default function EditarItemButton({
                                     }
                                     maxLength={1000}
                                     rows={4}
-                                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
+                                    className="w-full rounded-xl border border-ui-border px-4 py-3 text-sm text-foreground outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
                                     required
                                 />
                             </div>
@@ -166,7 +166,7 @@ export default function EditarItemButton({
                             <div>
                                 <label
                                     htmlFor={`editar-item-orientacao-${item.id}`}
-                                    className="mb-1.5 block text-sm font-semibold text-slate-700"
+                                    className="mb-1.5 block text-sm font-semibold text-foreground"
                                 >
                                     Orientação
                                 </label>
@@ -179,13 +179,13 @@ export default function EditarItemButton({
                                     }
                                     maxLength={1000}
                                     rows={3}
-                                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
+                                    className="w-full rounded-xl border border-ui-border px-4 py-3 text-sm text-foreground outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
                                 />
                             </div>
 
                             <div>
 
-                                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-4">
+                                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-ui-border p-4">
                                     <input
                                         type="checkbox"
                                         checked={itemVencimento}
@@ -197,10 +197,10 @@ export default function EditarItemButton({
                                     />
 
                                     <span>
-                                        <span className="block text-sm font-semibold text-slate-700">
+                                        <span className="block text-sm font-semibold text-foreground">
                                             Item de validade
                                         </span>
-                                        <span className="mt-1 block text-xs leading-5 text-slate-500">
+                                        <span className="mt-1 block text-xs leading-5 text-muted-text">
                                             Marque quando uma resposta “Não Conforme” neste item
                                             deverá reduzir em 30 pontos percentuais a nota da seção.
                                         </span>
@@ -208,7 +208,7 @@ export default function EditarItemButton({
                                 </label>
                                 <label
                                     htmlFor={`editar-item-ordem-${item.id}`}
-                                    className="mb-1.5 block text-sm font-semibold text-slate-700"
+                                    className="mb-1.5 block text-sm font-semibold text-foreground"
                                 >
                                     Ordem
                                 </label>
@@ -222,7 +222,7 @@ export default function EditarItemButton({
                                     onChange={(event) =>
                                         setOrdem(event.target.value)
                                     }
-                                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
+                                    className="w-full rounded-xl border border-ui-border px-4 py-3 text-sm text-foreground outline-none transition focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
                                     required
                                 />
                             </div>
@@ -231,7 +231,7 @@ export default function EditarItemButton({
                                 <button
                                     type="button"
                                     onClick={() => setAberto(false)}
-                                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                                    className="rounded-xl border border-ui-border px-4 py-2.5 text-sm font-semibold text-muted-text transition hover:bg-muted-surface"
                                     disabled={salvando}
                                 >
                                     Cancelar
