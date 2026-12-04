@@ -206,7 +206,7 @@ export default function FormularioVerificacao({
         {erro && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{erro}</p>}
         {mensagem && <p className="text-sm text-emerald-700">{mensagem}</p>}
         <div className="flex flex-wrap gap-3">
-            <button type="button" disabled={!editavel || precisaRevisar || salvando} onClick={() => void salvar(dadosRef.current, versaoRef.current)} className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-semibold text-heading disabled:opacity-50">{salvando ? "Salvando..." : "Salvar rascunho"}</button>
+            <button type="button" disabled={!editavel || precisaRevisar || salvando} onClick={() => void salvar(dadosRef.current, versaoRef.current)} className="rounded-lg border border-ui-border px-4 py-2 text-sm font-semibold text-heading disabled:opacity-50">{salvando ? "Salvando..." : "Salvar rascunho"}</button>
             <button type="button" disabled={!editavel || precisaRevisar || salvando} onClick={() => void confirmar()} className="rounded-lg bg-[#22365b] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirmar verificação</button>
         </div>
     </div>;
