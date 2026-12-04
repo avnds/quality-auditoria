@@ -12,6 +12,7 @@
   --muted-text: #475569;
   --heading: #22365b;
   --field: #ffffff;
+  --accent-text: #c22a2e;
 }
 
 :root[data-theme="dark"] {
@@ -24,6 +25,7 @@
   --muted-text: #b6c4d6;
   --heading: #e2e8f0;
   --field: #162235;
+  --accent-text: #fca5a5;
 }
 
 @theme inline {
@@ -44,11 +46,16 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-input, select, textarea {
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), select, textarea {
   color: var(--foreground);
   background-color: var(--field);
 }
 
 input::placeholder, textarea::placeholder {
   color: var(--muted-text);
+}
+
+:root[data-theme="dark"] :is(input, select, textarea):focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
 }
