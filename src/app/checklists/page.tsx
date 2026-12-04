@@ -69,18 +69,18 @@ export default async function ChecklistsPage() {
     }));
 
     return (
-        <main className="min-h-screen bg-slate-50">
+        <main className="min-h-screen bg-muted-surface">
             <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
                 <div className="mb-8">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <h1 className="text-2xl font-bold text-[#12223f] sm:text-3xl">
+                            <h1 className="text-2xl font-bold text-heading sm:text-3xl">
                                 Gerenciar Checklists
                             </h1>
 
                             <div className="mt-2 h-1 w-16 rounded-full bg-[#c22a2e]" />
 
-                            <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-600 sm:text-base">
+                            <p className="mt-4 max-w-3xl text-sm leading-6 text-muted-text sm:text-base">
                                 Cadastre e gerencie os checklists utilizados nas
                                 auditorias, organizados por setor.
                             </p>
