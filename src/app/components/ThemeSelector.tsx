@@ -18,15 +18,19 @@ function readTheme(): Theme {
 
 function applyTheme(value: Theme) {
     preference = value;
-    document.documentElement.dataset.theme = value === "system"
+    const resolved = value === "system"
         ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
         : value;
+    const root = document.documentElement;
+    root.dataset.themePreference = value;
+    root.dataset.theme = resolved;
+    root.style.colorScheme = resolved;
 }
 
 export function ThemeController() {
     useEffect(() => {
         const media = window.matchMedia("(prefers-color-scheme: dark)");
-        const onMedia = () => applyTheme(preference);
+        const onMedia = () => { if (preference === "system") applyTheme("system"); };
         const onStorage = (event: StorageEvent) => {
             if (event.key === KEY || event.key === null) {
                 applyTheme(readTheme());
@@ -47,8 +51,8 @@ export function ThemeController() {
 export default function ThemeSelector() {
     const [theme, setTheme] = useState<Theme>("system");
     useEffect(() => {
-        const sync = () => setTheme(readTheme());
-        sync();
+        const sync = () => setTheme(preference);
+        setTheme(readTheme());
         window.addEventListener(EVENT, sync);
         return () => window.removeEventListener(EVENT, sync);
     }, []);
