@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant dark (&:where(html[data-theme="dark"], html[data-theme="dark"] *));
 
 :root {
   color-scheme: light;
@@ -15,7 +15,7 @@
   --accent-text: #c22a2e;
 }
 
-:root[data-theme="dark"] {
+html[data-theme="dark"] {
   color-scheme: dark;
   --background: #0f172a;
   --foreground: #e2e8f0;
@@ -64,4 +64,11 @@ input::placeholder, textarea::placeholder {
   *, ::before, ::after {
     border-color: var(--border);
   }
+}
+
+/* Keep the sticky navigation opaque independently of utility generation. */
+.quality-global-header {
+  background-color: var(--surface);
+  opacity: 1;
+  isolation: isolate;
 }
