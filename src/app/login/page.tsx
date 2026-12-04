@@ -76,7 +76,7 @@ export default function LoginPage() {
                     </p>
                 </div>
 
-                <div className="rounded-2xl border-2 border-[#12223f] bg-surface p-8 shadow-sm">
+                <div className="rounded-2xl border-2 border-ui-border bg-surface p-8 shadow-sm">
                     <h2 className="text-2xl font-semibold text-heading">
                         Entrar
                     </h2>
