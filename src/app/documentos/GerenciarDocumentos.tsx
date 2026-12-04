@@ -108,7 +108,7 @@ export default function GerenciarDocumentos({ lojaId, documentos, aoAtualizar, p
                             } else if (window.confirm(`Reativar ${doc.nome}? Será iniciado um novo ciclo de verificação.`)) {
                                 void enviar(`${base}/${encodeURIComponent(doc.id)}`, "PATCH", { ativo: 1 });
                             }
-                        }} className="rounded-lg border border-[#c22a2e] px-3 py-2 text-xs font-semibold text-[#c22a2e] dark:text-red-300">
+                        }} className="rounded-lg border border-[#c22a2e] dark:border-red-400 px-3 py-2 text-xs font-semibold text-[#c22a2e] dark:text-red-300">
                             {Number(doc.ativo) === 1 ? "Inativar" : "Reativar"}
                         </button>
                     </div>
