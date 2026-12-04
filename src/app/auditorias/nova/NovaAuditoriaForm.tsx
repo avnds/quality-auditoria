@@ -510,7 +510,7 @@ export default function NovaAuditoriaForm({
 
                     <h1
                         className="text-3xl font-bold"
-                        style={{ color: "#12223f" }}
+                        style={{ color: "var(--heading)" }}
                     >
                         Nova Auditoria
                     </h1>
