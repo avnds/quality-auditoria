@@ -84,14 +84,14 @@ export default function NovaVersaoButton({
 
             {aberto && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                    <div className="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl">
                         <div className="flex items-start justify-between gap-4">
                             <div>
-                                <h2 className="text-lg font-bold text-[#12223f]">
+                                <h2 className="text-lg font-bold text-heading">
                                     Nova Versão
                                 </h2>
 
-                                <p className="mt-1 text-sm text-slate-500">
+                                <p className="mt-1 text-sm text-muted-text">
                                     O número da versão será gerado automaticamente.
                                 </p>
                             </div>
@@ -100,7 +100,7 @@ export default function NovaVersaoButton({
                                 type="button"
                                 onClick={fechar}
                                 disabled={salvando}
-                                className="text-xl leading-none text-slate-400 transition hover:text-slate-600 disabled:opacity-50"
+                                className="text-xl leading-none text-muted-text transition hover:text-muted-text disabled:opacity-50"
                                 aria-label="Fechar"
                             >
                                 ×
@@ -110,17 +110,17 @@ export default function NovaVersaoButton({
                         <div className="mt-6">
                             <label
                                 htmlFor="descricao-versao"
-                                className="mb-2 block text-sm font-semibold text-slate-700"
+                                className="mb-2 block text-sm font-semibold text-foreground"
                             >
                                 Descrição da versão
                             </label>
 
                             <div className="mt-6">
-                                <p className="mb-3 text-sm font-semibold text-slate-700">
+                                <p className="mb-3 text-sm font-semibold text-foreground">
                                     Como deseja iniciar a versão?
                                 </p>
 
-                                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4">
+                                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-ui-border p-4">
                                     <input
                                         type="radio"
                                         name="modo-versao"
@@ -131,17 +131,17 @@ export default function NovaVersaoButton({
                                     />
 
                                     <span>
-                                        <span className="block text-sm font-semibold text-slate-800">
+                                        <span className="block text-sm font-semibold text-foreground">
                                             Copiar versão anterior
                                         </span>
-                                        <span className="mt-1 block text-sm text-slate-500">
+                                        <span className="mt-1 block text-sm text-muted-text">
                                             Reutiliza as seções e os itens existentes, que poderão ser
                                             ajustados na nova versão.
                                         </span>
                                     </span>
                                 </label>
 
-                                <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4">
+                                <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-ui-border p-4">
                                     <input
                                         type="radio"
                                         name="modo-versao"
@@ -152,10 +152,10 @@ export default function NovaVersaoButton({
                                     />
 
                                     <span>
-                                        <span className="block text-sm font-semibold text-slate-800">
+                                        <span className="block text-sm font-semibold text-foreground">
                                             Começar do zero
                                         </span>
-                                        <span className="mt-1 block text-sm text-slate-500">
+                                        <span className="mt-1 block text-sm text-muted-text">
                                             Cria a versão sem seções e sem itens.
                                         </span>
                                     </span>
@@ -171,16 +171,16 @@ export default function NovaVersaoButton({
                                 maxLength={500}
                                 rows={4}
                                 placeholder="Ex.: Atualização dos itens de higiene e temperatura."
-                                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
+                                className="w-full rounded-xl border border-ui-border px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted-text focus:border-[#22365b] focus:ring-2 focus:ring-[#22365b]/10"
                             />
 
-                            <p className="mt-1 text-right text-xs text-slate-400">
+                            <p className="mt-1 text-right text-xs text-muted-text">
                                 {descricao.length}/500
                             </p>
                         </div>
 
                         {erro && (
-                            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                            <div className="mt-4 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-300">
                                 {erro}
                             </div>
                         )}
@@ -190,7 +190,7 @@ export default function NovaVersaoButton({
                                 type="button"
                                 onClick={fechar}
                                 disabled={salvando}
-                                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="rounded-xl border border-ui-border px-4 py-2.5 text-sm font-semibold text-muted-text transition hover:bg-muted-surface disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Cancelar
                             </button>
