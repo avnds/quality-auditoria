@@ -89,7 +89,7 @@ export default async function AuditoriasPage() {
                     <div>
                         <h1
                             className="text-3xl font-bold"
-                            style={{ color: "#12223f" }}
+                            style={{ color: "var(--heading)" }}
                         >
                             Auditorias
                         </h1>
