@@ -28,13 +28,13 @@ export default async function DesktopPage() {
         <main className="mx-auto max-w-3xl px-6 py-12 text-heading">
             <Link href="/" className="text-sm underline">Voltar ao Quality</Link>
             <h1 className="mt-8 text-3xl font-bold">Quality Desktop</h1>
-            <p className="mt-3 text-slate-600">
+            <p className="mt-3 text-muted-text">
                 Instale o Quality no Windows e importe os dados do ambiente conectado.
                 A importação inclui usuários e permissões, permitindo login offline.
             </p>
-            <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mt-6 rounded-xl border border-ui-border bg-surface p-6 shadow-sm">
                 <p className="font-semibold">Ambiente de origem: {ambiente === "development" ? "Desenvolvimento (DEV)" : "Produção"}</p>
-                <p className="mt-2 text-sm text-slate-600">
+                <p className="mt-2 text-sm text-muted-text">
                     A exportação exige sua sessão autenticada e não modifica o banco de origem.
                     No DEV local, o botão baixa o instalador gerado neste computador. Em produção, o download depende da publicação do executável em armazenamento de distribuição.
                 </p>
