@@ -119,25 +119,25 @@ export default async function RelatoriosPage() {
     return (
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
             <div className="mb-6">
-                <h1 className="text-2xl font-bold text-[#12223f] sm:text-3xl">
+                <h1 className="text-2xl font-bold text-heading sm:text-3xl">
                     Relatórios de auditoria
                 </h1>
 
                 <div className="mt-3 h-1 w-20 rounded bg-[#c22a2e]" />
 
-                <p className="mt-4 text-sm text-gray-600">
+                <p className="mt-4 text-sm text-muted-text">
                     Consulte as auditorias finalizadas e acesse a prévia
                     dos respectivos relatórios.
                 </p>
             </div>
 
-            <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="flex flex-col gap-2 border-b border-gray-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                    <h2 className="font-semibold text-[#12223f]">
+            <section className="overflow-hidden rounded-xl border border-ui-border bg-surface shadow-sm">
+                <div className="flex flex-col gap-2 border-b border-ui-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <h2 className="font-semibold text-heading">
                         Auditorias finalizadas
                     </h2>
 
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-muted-text">
                         {relatorios.length}{" "}
                         {relatorios.length === 1
                             ? "auditoria encontrada"
@@ -147,36 +147,36 @@ export default async function RelatoriosPage() {
 
                 {relatorios.length === 0 ? (
                     <div className="px-6 py-12 text-center">
-                        <p className="font-medium text-gray-700">
+                        <p className="font-medium text-foreground">
                             Nenhuma auditoria finalizada encontrada.
                         </p>
 
-                        <p className="mt-2 text-sm text-gray-500">
+                        <p className="mt-2 text-sm text-muted-text">
                             Os relatórios aparecerão aqui após a
                             finalização das auditorias.
                         </p>
                     </div>
                 ) : (
-                    <div className="divide-y divide-gray-100">
+                    <div className="divide-y divide-ui-border">
                         {relatorios.map((relatorio) => (
                             <article
                                 key={relatorio.auditoria_versao_id}
                                 className="flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
                             >
                                 <div className="min-w-0">
-                                    <h3 className="font-semibold text-gray-900">
+                                    <h3 className="font-semibold text-foreground">
                                         {relatorio.cliente_nome}
                                     </h3>
 
-                                    <p className="mt-1 text-sm text-gray-600">
+                                    <p className="mt-1 text-sm text-muted-text">
                                         Loja: {relatorio.loja_nome}
                                     </p>
 
-                                    <p className="mt-1 text-sm text-gray-600">
+                                    <p className="mt-1 text-sm text-muted-text">
                                         Auditor: {relatorio.auditor_nome}
                                     </p>
 
-                                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+                                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-text">
                                         <span>
                                             Auditoria:{" "}
                                             {formatarData(
