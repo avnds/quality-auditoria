@@ -1,5 +1,5 @@
 /* Cache exclusivo de recursos estáticos da aplicação. */
-const CACHE = "quality-auditoria-static-v3";
+const CACHE = "quality-auditoria-static-v4";
 const PREFIXO = "quality-auditoria-static-";
 
 self.addEventListener("install", event => {
@@ -9,7 +9,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
     event.waitUntil((async () => {
         const nomes = await caches.keys();
-        await Promise.all(nomes.filter(nome => nome.startsWith(PREFIXO) && nome !== CACHE && nome !== CACHE + "-paginas")
+        await Promise.all(nomes.filter(nome => nome.startsWith(PREFIXO) && nome !== CACHE)
             .map(nome => caches.delete(nome)));
         await self.clients.claim();
     })());
@@ -24,13 +24,24 @@ self.addEventListener("fetch", event => {
     if (request.method !== "GET" || !recursoPermitido(new URL(request.url))) return;
     event.respondWith((async () => {
         const cache = await caches.open(CACHE);
+        // Recursos de desenvolvimento podem reutilizar a mesma URL.
+        // Em produção, os nomes com hash continuam aproveitando o cache.
+        const url = new URL(request.url);
+        const mutavel = url.pathname.includes("/development/") ||
+            url.pathname.includes("/dev/") ||
+            !/[a-f0-9]{8,}/i.test(url.pathname.split("/").pop() || "");
         const salvo = await cache.match(request);
-        if (salvo) return salvo;
-        const resposta = await fetch(request);
-        if (resposta.ok && resposta.type === "basic") {
-            try { await cache.put(request, resposta.clone()); } catch {}
+        if (salvo && !mutavel) return salvo;
+        try {
+            const resposta = await fetch(request, mutavel ? { cache: "no-cache" } : {});
+            if (resposta.ok && resposta.type === "basic") {
+                try { await cache.put(request, resposta.clone()); } catch {}
+            }
+            return resposta;
+        } catch (erro) {
+            if (salvo) return salvo;
+            throw erro;
         }
-        return resposta;
     })());
 });
 
