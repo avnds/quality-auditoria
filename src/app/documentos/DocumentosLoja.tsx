@@ -159,7 +159,7 @@ export default function DocumentosLoja({ lojaId, podeGerenciarInstancias, podeGe
                             {doc.modalidade === "LOJA" && Number(doc.ativo) === 1 && (
                                 <div className="mt-4">
                                     <button type="button" onClick={() => setAberto(aberto === doc.id ? null : doc.id)}
-                                        className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-semibold text-heading">
+                                        className="rounded-lg border border-ui-border px-4 py-2 text-sm font-semibold text-heading">
                                         {aberto === doc.id ? "Fechar formulário" : "Registrar verificação"}
                                     </button>
                                     {aberto === doc.id && <FormularioVerificacao lojaId={lojaId} vinculoId={doc.id}
@@ -169,7 +169,7 @@ export default function DocumentosLoja({ lojaId, podeGerenciarInstancias, podeGe
                             {doc.modalidade === "COLABORADOR" && (
                                 <div className="mt-4 border-t pt-4">
                                     <button type="button" onClick={() => void abrirASO(doc.id)}
-                                        className="rounded-lg border border-[#22365b] px-4 py-2 text-sm font-semibold text-heading">
+                                        className="rounded-lg border border-ui-border px-4 py-2 text-sm font-semibold text-heading">
                                         {aberto === doc.id ? "Ocultar colaboradores" : "Ver ASOs por colaborador"}
                                     </button>
                                     {aberto === doc.id && (
