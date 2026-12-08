@@ -365,15 +365,15 @@ export default function ExecucaoAuditoriaPage() {
         let falhasConsecutivas = 0;
         let proximaTentativa = 0;
         let tentativa: number | undefined;
-        let solicitado = false;
+        const paginaVisivel = () => document.visibilityState !== "hidden";
         const agendar = (atraso: number) => {
-            if (!ativo || !navigator.onLine || document.visibilityState === "hidden") return;
+            if (!ativo || !navigator.onLine || !paginaVisivel()) return;
             if (tentativa !== undefined) window.clearTimeout(tentativa);
             tentativa = window.setTimeout(() => { tentativa = undefined; void sincronizar(); }, atraso);
         };
         const sincronizar = async () => {
-            if (!ativo || !navigator.onLine || document.visibilityState === "hidden") return;
-            if (sincronizando) { solicitado = true; return; }
+            if (!ativo || !navigator.onLine || !paginaVisivel()) return;
+            if (sincronizando) return;
             if (tentativa !== undefined) { window.clearTimeout(tentativa); tentativa = undefined; }
             sincronizando = true;
             try {
@@ -441,7 +441,7 @@ export default function ExecucaoAuditoriaPage() {
             } catch (erro) {
                 console.warn("Sincronização pendente:", erro);
             } finally {
-                if (ativo && navigator.onLine && document.visibilityState !== "hidden") {
+                if (ativo && navigator.onLine && paginaVisivel()) {
                     try {
                         const restante = await lerRegistroOffline(escopo);
                         if (ativo && (Object.keys(restante?.respostas ?? {}).length || restante?.evidencias.length || precisaAtualizar)) {
@@ -452,14 +452,13 @@ export default function ExecucaoAuditoriaPage() {
                     }
                 }
                 sincronizando = false;
-                solicitado = false;
             }
         };
         const registroAlterado = (evento: Event) => {
             const alterado = (evento as CustomEvent).detail;
             if (alterado?.usuarioId !== usuarioOffline || alterado?.auditoriaId !== id ||
                 alterado?.versaoId !== versaoOffline) return;
-            if (sincronizando) { solicitado = true; return; }
+            if (sincronizando) return;
             agendar(0);
         };
         window.addEventListener("quality:offline:registro-alterado", registroAlterado);
