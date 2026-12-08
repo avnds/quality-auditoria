@@ -95,6 +95,8 @@ async function executar(
         !["ABERTA", "EM_CORRECAO"].includes(atualizado.auditoria.versao.status)) {
         throw new Error("Não foi possível validar as respostas das evidências.");
     }
+    const itensComFalha = new Set<string>();
+    const falhas: string[] = [];
     for (const evidencia of restante.evidencias) {
         if (!navigator.onLine) return;
         const atual = await lerRegistroOffline(escopo);
@@ -107,29 +109,36 @@ async function executar(
         const resposta = itens.find(item => item.id === evidencia.itemId)?.resposta;
         if (!resposta || !["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(resposta.resultado)) continue;
         if (evidencia.tipo === "remover" || !evidencia.arquivo) continue;
-        const form = new FormData();
-        // WebKit pode manter referências ao arquivo original após a leitura do IndexedDB.
-        // Materialize os bytes antes de montar o multipart no iOS.
-        const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-        const nome = evidencia.nomeArquivo || "evidencia.jpg";
-        const arquivo = ios
-            ? new File([await evidencia.arquivo.arrayBuffer()], nome, { type: evidencia.arquivo.type })
-            : evidencia.arquivo;
-        if (arquivo.size !== evidencia.arquivo.size || arquivo.size === 0) {
-            throw new Error("Não foi possível recuperar os bytes da fotografia.");
+        if (itensComFalha.has(evidencia.itemId)) continue;
+        try {
+            const form = new FormData();
+            // WebKit pode manter referências ao arquivo original após a leitura do IndexedDB.
+            // Materialize os bytes antes de montar o multipart no iOS.
+            const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+            const nome = evidencia.nomeArquivo || "evidencia.jpg";
+            const arquivo = ios
+                ? new File([await evidencia.arquivo.arrayBuffer()], nome, { type: evidencia.arquivo.type })
+                : evidencia.arquivo;
+            if (arquivo.size !== evidencia.arquivo.size || arquivo.size === 0) {
+                throw new Error("Não foi possível recuperar os bytes da fotografia.");
+            }
+            form.append("arquivo", arquivo, nome);
+            form.append("operacaoId", evidencia.operacaoId);
+            if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
+            else if (evidencia.evidenciaId) form.append("evidenciaId", evidencia.evidenciaId);
+            else continue;
+            const retorno = await fetchOffline(url + "/evidencias", {
+                method: evidencia.tipo === "adicionar" ? "POST" : "PUT",
+                body: form,
+            });
+            const data = await retorno.json();
+            if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
+            await confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId);
+        } catch (erro) {
+            itensComFalha.add(evidencia.itemId);
+            falhas.push(erro instanceof Error ? erro.message : String(erro));
         }
-        form.append("arquivo", arquivo, nome);
-        form.append("operacaoId", evidencia.operacaoId);
-        if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
-        else if (evidencia.evidenciaId) form.append("evidenciaId", evidencia.evidenciaId);
-        else continue;
-        const retorno = await fetchOffline(url + "/evidencias", {
-            method: evidencia.tipo === "adicionar" ? "POST" : "PUT",
-            body: form,
-        });
-        const data = await retorno.json();
-        if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
-        await confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId);
     }
+    if (falhas.length) throw new Error(`Falha ao sincronizar evidências de ${itensComFalha.size} item(ns): ${falhas.join('; ')}`);
 }
