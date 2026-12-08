@@ -13,7 +13,15 @@ export async function registrarEvidenciaPendente(
             throw new Error("Formato de imagem não suportado.");
         }
     }
-    const operacao = { ...alteracao, operacaoId: crypto.randomUUID() };
+    let arquivo = alteracao.arquivo;
+    if (alteracao.tipo !== "remover" && arquivo) {
+        const bytes = await arquivo.arrayBuffer();
+        if (bytes.byteLength === 0 || bytes.byteLength !== arquivo.size) {
+            throw new Error("Não foi possível ler a fotografia completa.");
+        }
+        arquivo = new Blob([bytes], { type: arquivo.type });
+    }
+    const operacao: EvidenciaOffline = { ...alteracao, arquivo, operacaoId: crypto.randomUUID() };
     await atualizarRegistroOffline(escopo, (atual) => {
         if (alteracao.tipo === "adicionar") {
             const snapshot = atual.snapshot as { setores?: { secoes: { itens: { id: string; resposta?: { evidencias: { id: string }[] } | null }[] }[] }[] } | undefined;
