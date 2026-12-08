@@ -441,17 +441,17 @@ export default function ExecucaoAuditoriaPage() {
             } catch (erro) {
                 console.warn("Sincronização pendente:", erro);
             } finally {
-                sincronizando = false;
                 if (ativo && navigator.onLine && document.visibilityState !== "hidden") {
                     try {
                         const restante = await lerRegistroOffline(escopo);
                         if (ativo && (Object.keys(restante?.respostas ?? {}).length || restante?.evidencias.length || precisaAtualizar)) {
-                            agendar(Math.max(solicitado ? 0 : 15000, proximaTentativa - Date.now()));
+                            agendar(Math.max(15000, proximaTentativa - Date.now()));
                         }
                     } catch (erro) {
                         console.warn("Não foi possível consultar pendências:", erro);
                     }
                 }
+                sincronizando = false;
                 solicitado = false;
             }
         };
@@ -459,7 +459,7 @@ export default function ExecucaoAuditoriaPage() {
             const alterado = (evento as CustomEvent).detail;
             if (alterado?.usuarioId !== usuarioOffline || alterado?.auditoriaId !== id ||
                 alterado?.versaoId !== versaoOffline) return;
-            if (sincronizando) return;
+            if (sincronizando) { solicitado = true; return; }
             agendar(0);
         };
         window.addEventListener("quality:offline:registro-alterado", registroAlterado);
@@ -478,7 +478,12 @@ export default function ExecucaoAuditoriaPage() {
     useEffect(() => {
         if (!usuarioOffline || !versaoOffline || !permiteOffline) return;
         let ativo = true;
+        let lendo = false;
+        let atualizarNovamente = false;
         const atualizar = async () => {
+            if (!ativo) return;
+            if (lendo) { atualizarNovamente = true; return; }
+            lendo = true;
             try {
                 const registro = await lerRegistroOffline({ usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline });
                 if (!ativo) return;
@@ -526,6 +531,12 @@ export default function ExecucaoAuditoriaPage() {
                 });
             } catch {
                 if (ativo) setEstadoOffline(atual => ({ ...atual, online: navigator.onLine, disponivel: false }));
+            } finally {
+                lendo = false;
+                if (ativo && atualizarNovamente) {
+                    atualizarNovamente = false;
+                    void atualizar();
+                }
             }
         };
         const registroAlterado = (evento: Event) => {
