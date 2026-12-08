@@ -497,15 +497,25 @@ export default function ExecucaoAuditoriaPage() {
                 if (ativo) setEstadoOffline(atual => ({ ...atual, online: navigator.onLine, disponivel: false }));
             }
         };
-        const intervalo = window.setInterval(atualizar, 2000);
+        const registroAlterado = (evento: Event) => {
+            const escopo = (evento as CustomEvent).detail;
+            if (escopo?.usuarioId === usuarioOffline && escopo?.auditoriaId === id &&
+                escopo?.versaoId === versaoOffline) void atualizar();
+        };
+        const aoVoltar = () => {
+            if (document.visibilityState === "visible") void atualizar();
+        };
+        window.addEventListener("quality:offline:registro-alterado", registroAlterado);
         window.addEventListener("online", atualizar);
         window.addEventListener("offline", atualizar);
+        document.addEventListener("visibilitychange", aoVoltar);
         void atualizar();
         return () => {
             ativo = false;
-            window.clearInterval(intervalo);
+            window.removeEventListener("quality:offline:registro-alterado", registroAlterado);
             window.removeEventListener("online", atualizar);
             window.removeEventListener("offline", atualizar);
+            document.removeEventListener("visibilitychange", aoVoltar);
         };
     }, [id, usuarioOffline, versaoOffline, permiteOffline]);
 
