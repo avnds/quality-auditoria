@@ -364,15 +364,27 @@ export default function ExecucaoAuditoriaPage() {
         let precisaAtualizar = false;
         let falhasConsecutivas = 0;
         let proximaTentativa = 0;
+        let tentativa: number | undefined;
+        let solicitado = false;
+        const agendar = (atraso: number) => {
+            if (!ativo || !navigator.onLine || document.visibilityState === "hidden") return;
+            if (tentativa !== undefined) window.clearTimeout(tentativa);
+            tentativa = window.setTimeout(() => { tentativa = undefined; void sincronizar(); }, atraso);
+        };
         const sincronizar = async () => {
-            if (!ativo || sincronizando || !navigator.onLine || document.visibilityState === "hidden") return;
+            if (!ativo || !navigator.onLine || document.visibilityState === "hidden") return;
+            if (sincronizando) { solicitado = true; return; }
+            if (tentativa !== undefined) { window.clearTimeout(tentativa); tentativa = undefined; }
             sincronizando = true;
             try {
                 const antes = await lerRegistroOffline(escopo);
                 if (!ativo) return;
                 const temPendencias = !!(Object.keys(antes?.respostas ?? {}).length || antes?.evidencias.length);
                 if (!temPendencias && !precisaAtualizar) return;
-                if (Date.now() < proximaTentativa && !Object.keys(antes?.respostas ?? {}).length) return;
+                if (Date.now() < proximaTentativa && !Object.keys(antes?.respostas ?? {}).length) {
+                    agendar(proximaTentativa - Date.now());
+                    return;
+                }
                 precisaAtualizar = true;
                 let falhou = false;
             await sincronizarRespostas(escopo, (itemId, respostaId) => {
@@ -430,17 +442,36 @@ export default function ExecucaoAuditoriaPage() {
                 console.warn("Sincronização pendente:", erro);
             } finally {
                 sincronizando = false;
+                if (ativo && navigator.onLine && document.visibilityState !== "hidden") {
+                    try {
+                        const restante = await lerRegistroOffline(escopo);
+                        if (ativo && (Object.keys(restante?.respostas ?? {}).length || restante?.evidencias.length || precisaAtualizar)) {
+                            agendar(Math.max(solicitado ? 0 : 15000, proximaTentativa - Date.now()));
+                        }
+                    } catch (erro) {
+                        console.warn("Não foi possível consultar pendências:", erro);
+                    }
+                }
+                solicitado = false;
             }
         };
+        const registroAlterado = (evento: Event) => {
+            const alterado = (evento as CustomEvent).detail;
+            if (alterado?.usuarioId !== usuarioOffline || alterado?.auditoriaId !== id ||
+                alterado?.versaoId !== versaoOffline) return;
+            if (sincronizando) return;
+            agendar(0);
+        };
+        window.addEventListener("quality:offline:registro-alterado", registroAlterado);
         window.addEventListener("online", sincronizar);
         document.addEventListener("visibilitychange", sincronizar);
-        const intervalo = window.setInterval(sincronizar, 15000);
         sincronizar();
         return () => {
             ativo = false;
             window.removeEventListener("online", sincronizar);
             document.removeEventListener("visibilitychange", sincronizar);
-            window.clearInterval(intervalo);
+            window.removeEventListener("quality:offline:registro-alterado", registroAlterado);
+            if (tentativa !== undefined) window.clearTimeout(tentativa);
         };
     }, [id, usuarioOffline, versaoOffline, permiteOffline, carregando]);
 
