@@ -2334,7 +2334,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                     }
                                                                                                     placeholder="Informe a justificativa ou descreva a situação encontrada..."
                                                                                                     rows={4}
-                                                                                                    className="mt-2 w-full rounded-lg border border-ui-border bg-surface px-3 py-3 text-sm text-foreground outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                                                                                    className="mt-2 w-full rounded-lg border border-ui-border bg-surface px-3 py-3 text-base sm:text-sm text-foreground outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                                                                                                 />
 
                                                                                                 <p className="mt-1 text-xs text-muted-text">
