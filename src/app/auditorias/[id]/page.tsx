@@ -427,6 +427,7 @@ export default function ExecucaoAuditoriaPage() {
         const agendar = (atraso: number) => {
             if (!ativo || !navigator.onLine || !paginaVisivel()) return;
             if (tentativa !== undefined) window.clearTimeout(tentativa);
+            emitirDiagnosticoOffline("Espera para próxima tentativa", Math.round(atraso) + " ms");
             tentativa = window.setTimeout(() => { tentativa = undefined; void sincronizar(); }, atraso);
         };
         const sincronizar = async () => {
@@ -459,8 +460,14 @@ export default function ExecucaoAuditoriaPage() {
                 if (falhou) {
                     const depois = await lerRegistroOffline(escopo);
                     // Atualize a interface somente se houve progresso parcial.
-                    if (Object.keys(antes?.respostas ?? {}).length === Object.keys(depois?.respostas ?? {}).length &&
-                        (antes?.evidencias.length ?? 0) === (depois?.evidencias.length ?? 0)) return;
+                    const revisoesRestantes = new Set(Object.values(depois?.respostas ?? {}).map(r => r.revisao));
+                    const operacoesRestantes = new Set((depois?.evidencias ?? []).map(e => e.operacaoId));
+                    const progresso = !!depois && (Object.values(antes?.respostas ?? {}).some(r => !revisoesRestantes.has(r.revisao)) ||
+                        (antes?.evidencias ?? []).some(e => !operacoesRestantes.has(e.operacaoId)));
+                    if (!progresso) return;
+                    falhasConsecutivas = 0;
+                    proximaTentativa = Date.now() + 1000;
+                    emitirDiagnosticoOffline("Progresso parcial", "Espera reduzida para 1000 ms");
                 } else {
                     falhasConsecutivas = 0;
                     proximaTentativa = 0;
@@ -505,7 +512,7 @@ export default function ExecucaoAuditoriaPage() {
                     try {
                         const restante = await lerRegistroOffline(escopo);
                         if (ativo && (Object.keys(restante?.respostas ?? {}).length || restante?.evidencias.length || precisaAtualizar)) {
-                            agendar(Math.max(15000, proximaTentativa - Date.now()));
+                            agendar(proximaTentativa > 0 ? Math.max(1000, proximaTentativa - Date.now()) : 15000);
                         } else if (ativo) {
                             emitirDiagnosticoOffline("Sincronização concluída");
                         }
