@@ -8,14 +8,29 @@ export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promi
     const limite = opcoes.body instanceof FormData ? 90000 : 15000;
     const timer = setTimeout(() => controlador.abort(), limite);
     try {
-        const resposta = await fetch(url, { ...opcoes, signal: controlador.signal });
+        const resposta = await medirOffline("HTTP cabeçalhos", () => fetch(url, { ...opcoes, signal: controlador.signal }));
         // Consome o corpo dentro do prazo, não apenas os cabeçalhos.
-        const corpo = await resposta.arrayBuffer();
+        const corpo = await medirOffline("HTTP corpo", () => resposta.arrayBuffer());
         return new Response(corpo.byteLength ? corpo : null, {
             status: resposta.status, statusText: resposta.statusText, headers: resposta.headers,
         });
     } finally {
         clearTimeout(timer);
+    }
+}
+
+// Diagnóstico temporário: somente duração, etapa, tamanho e status HTTP.
+async function medirOffline<T>(etapa: string, tarefa: () => Promise<T>): Promise<T> {
+    const inicio = performance.now();
+    try {
+        const resultado = await tarefa();
+        console.info("[quality-offline]", etapa, Math.round(performance.now() - inicio), "ms",
+            resultado instanceof Response ? resultado.status : "");
+        return resultado;
+    } catch (erro) {
+        console.info("[quality-offline]", etapa, Math.round(performance.now() - inicio), "ms", "falha",
+            erro instanceof Error ? erro.name : "erro");
+        throw erro;
     }
 }
 
@@ -54,9 +69,9 @@ async function executar(
 ): Promise<void> {
     if (!navigator.onLine) return;
     const url = "/api/auditorias/" + encodeURIComponent(escopo.auditoriaId);
-    const registro = await lerRegistroOffline(escopo);
+    const registro = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
     if (!registro || (!Object.keys(registro.respostas).length && !registro.evidencias.length)) return;
-    const verificacao = await fetchOffline(url, { cache: "no-store" });
+    const verificacao = await medirOffline("consulta auditoria", () => fetchOffline(url, { cache: "no-store" }));
     if (!verificacao.ok) throw new Error("Não foi possível validar a sessão.");
     const dados = await verificacao.json();
     const auditoria = dados.auditoria;
@@ -67,7 +82,7 @@ async function executar(
     }
     for (const resposta of Object.values(registro.respostas)) {
         if (!navigator.onLine) return;
-        const atual = await lerRegistroOffline(escopo);
+        const atual = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
         if (!Object.values(atual?.respostas ?? {}).some(r => r.revisao === resposta.revisao)) continue;
         const retorno = await fetchOffline(url + "/respostas", {
             method: "POST",
@@ -86,9 +101,9 @@ async function executar(
         await confirmarRespostaSincronizada(escopo, resposta);
         aoConfirmar(resposta.itemId, String(data.resposta.id));
     }
-    const restante = await lerRegistroOffline(escopo);
+    const restante = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
     if (!restante || Object.keys(restante.respostas).length || !restante.evidencias.length) return;
-    const consulta = await fetchOffline(url, { cache: "no-store" });
+    const consulta = await medirOffline("consulta auditoria", () => fetchOffline(url, { cache: "no-store" }));
     const atualizado = await consulta.json();
     if (!consulta.ok || !atualizado.success || atualizado.auditoria?.usuario_id !== escopo.usuarioId ||
         atualizado.auditoria?.versao?.id !== escopo.versaoId || !atualizado.auditoria?.pode_responder ||
@@ -99,7 +114,7 @@ async function executar(
     const falhas: string[] = [];
     for (const evidencia of restante.evidencias) {
         if (!navigator.onLine) return;
-        const atual = await lerRegistroOffline(escopo);
+        const atual = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
         if (!atual?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
         if (Object.keys(atual.respostas).length) return;
         const itens = atualizado.auditoria.setores.flatMap(
@@ -111,6 +126,7 @@ async function executar(
         if (evidencia.tipo === "remover" || !evidencia.arquivo) continue;
         if (itensComFalha.has(evidencia.itemId)) continue;
         try {
+            const inicioForm = performance.now();
             const form = new FormData();
             // Os bytes já são materializados antes da gravação offline.
             const nome = evidencia.nomeArquivo || "evidencia.jpg";
@@ -123,13 +139,14 @@ async function executar(
             if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
             else if (evidencia.evidenciaId) form.append("evidenciaId", evidencia.evidenciaId);
             else continue;
-            const retorno = await fetchOffline(url + "/evidencias", {
+            console.info("[quality-offline]", "FormData", Math.round(performance.now() - inicioForm), "ms", arquivo.size, "bytes");
+            const retorno = await medirOffline("envio fotografia", () => fetchOffline(url + "/evidencias", {
                 method: evidencia.tipo === "adicionar" ? "POST" : "PUT",
                 body: form,
-            });
+            }));
             const data = await retorno.json();
             if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
-            await confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId);
+            await medirOffline("confirmação IndexedDB", () => confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId));
         } catch (erro) {
             itensComFalha.add(evidencia.itemId);
             falhas.push(erro instanceof Error ? erro.message : String(erro));
