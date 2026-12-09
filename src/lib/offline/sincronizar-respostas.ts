@@ -8,14 +8,54 @@ export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promi
     const limite = opcoes.body instanceof FormData ? 90000 : 15000;
     const timer = setTimeout(() => controlador.abort(), limite);
     try {
-        const resposta = await fetch(url, { ...opcoes, signal: controlador.signal });
+        const resposta = await medirOffline("HTTP cabeçalhos", () => fetch(url, { ...opcoes, signal: controlador.signal }));
         // Consome o corpo dentro do prazo, não apenas os cabeçalhos.
-        const corpo = await resposta.arrayBuffer();
+        const corpo = await medirOffline("HTTP corpo", () => resposta.arrayBuffer());
         return new Response(corpo.byteLength ? corpo : null, {
             status: resposta.status, statusText: resposta.statusText, headers: resposta.headers,
         });
     } finally {
         clearTimeout(timer);
+    }
+}
+
+// Diagnóstico temporário, sem dados pessoais ou conteúdo das requisições.
+export function emitirDiagnosticoOffline(etapa: string, detalhe = "") {
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("quality:offline:diagnostico", {
+            detail: { etapa, detalhe, horario: Date.now() },
+        }));
+    }
+}
+
+async function medirOffline<T>(etapa: string, tarefa: () => Promise<T>): Promise<T> {
+    const inicio = performance.now();
+    emitirDiagnosticoOffline(etapa + " — início");
+    try {
+        const resultado = await tarefa();
+        emitirDiagnosticoOffline(etapa + " — fim", Math.round(performance.now() - inicio) + " ms" +
+            (resultado instanceof Response ? " | HTTP " + resultado.status : ""));
+        return resultado;
+    } catch (erro) {
+        emitirDiagnosticoOffline(etapa + " — falha", Math.round(performance.now() - inicio) + " ms | " +
+            (erro instanceof Error ? erro.name + ": " + erro.message : "erro"));
+        throw erro;
+    }
+}
+
+const aguardarRecuperacao = async (motivo: string) => {
+    emitirDiagnosticoOffline("Recuperação rápida", motivo + " | 1000 ms");
+    await new Promise<void>(resolve => setTimeout(resolve, 1000));
+};
+
+async function consultarAuditoria(url: string): Promise<Response> {
+    try {
+        return await fetchOffline(url, { cache: "no-store" });
+    } catch (erro) {
+        if (!(erro instanceof TypeError) || !navigator.onLine || document.hidden) throw erro;
+        await aguardarRecuperacao("consulta inicial");
+        if (!navigator.onLine || document.hidden) throw erro;
+        return fetchOffline(url, { cache: "no-store" });
     }
 }
 
@@ -54,9 +94,9 @@ async function executar(
 ): Promise<void> {
     if (!navigator.onLine) return;
     const url = "/api/auditorias/" + encodeURIComponent(escopo.auditoriaId);
-    const registro = await lerRegistroOffline(escopo);
+    const registro = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
     if (!registro || (!Object.keys(registro.respostas).length && !registro.evidencias.length)) return;
-    const verificacao = await fetchOffline(url, { cache: "no-store" });
+    const verificacao = await medirOffline("consulta auditoria", () => consultarAuditoria(url));
     if (!verificacao.ok) throw new Error("Não foi possível validar a sessão.");
     const dados = await verificacao.json();
     const auditoria = dados.auditoria;
@@ -67,7 +107,7 @@ async function executar(
     }
     for (const resposta of Object.values(registro.respostas)) {
         if (!navigator.onLine) return;
-        const atual = await lerRegistroOffline(escopo);
+        const atual = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
         if (!Object.values(atual?.respostas ?? {}).some(r => r.revisao === resposta.revisao)) continue;
         const retorno = await fetchOffline(url + "/respostas", {
             method: "POST",
@@ -86,18 +126,20 @@ async function executar(
         await confirmarRespostaSincronizada(escopo, resposta);
         aoConfirmar(resposta.itemId, String(data.resposta.id));
     }
-    const restante = await lerRegistroOffline(escopo);
+    const restante = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
     if (!restante || Object.keys(restante.respostas).length || !restante.evidencias.length) return;
-    const consulta = await fetchOffline(url, { cache: "no-store" });
+    const consulta = await medirOffline("consulta auditoria", () => fetchOffline(url, { cache: "no-store" }));
     const atualizado = await consulta.json();
     if (!consulta.ok || !atualizado.success || atualizado.auditoria?.usuario_id !== escopo.usuarioId ||
         atualizado.auditoria?.versao?.id !== escopo.versaoId || !atualizado.auditoria?.pode_responder ||
         !["ABERTA", "EM_CORRECAO"].includes(atualizado.auditoria.versao.status)) {
         throw new Error("Não foi possível validar as respostas das evidências.");
     }
+    const itensComFalha = new Set<string>();
+    const falhas: string[] = [];
     for (const evidencia of restante.evidencias) {
         if (!navigator.onLine) return;
-        const atual = await lerRegistroOffline(escopo);
+        const atual = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
         if (!atual?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
         if (Object.keys(atual.respostas).length) return;
         const itens = atualizado.auditoria.setores.flatMap(
@@ -107,29 +149,50 @@ async function executar(
         const resposta = itens.find(item => item.id === evidencia.itemId)?.resposta;
         if (!resposta || !["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(resposta.resultado)) continue;
         if (evidencia.tipo === "remover" || !evidencia.arquivo) continue;
-        const form = new FormData();
-        // WebKit pode manter referências ao arquivo original após a leitura do IndexedDB.
-        // Materialize os bytes antes de montar o multipart no iOS.
-        const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-        const nome = evidencia.nomeArquivo || "evidencia.jpg";
-        const arquivo = ios
-            ? new File([await evidencia.arquivo.arrayBuffer()], nome, { type: evidencia.arquivo.type })
-            : evidencia.arquivo;
-        if (arquivo.size !== evidencia.arquivo.size || arquivo.size === 0) {
-            throw new Error("Não foi possível recuperar os bytes da fotografia.");
+        if (itensComFalha.has(evidencia.itemId)) continue;
+        try {
+            const nome = evidencia.nomeArquivo || "evidencia.jpg";
+            const arquivo = evidencia.arquivo;
+            if (!arquivo.size) throw new Error("Não foi possível recuperar os bytes da fotografia.");
+            if (evidencia.tipo !== "adicionar" && !evidencia.evidenciaId) continue;
+            const enviar = (blob: Blob) => {
+                const inicioForm = performance.now();
+                const form = new FormData();
+                form.append("arquivo", blob, nome);
+                form.append("operacaoId", evidencia.operacaoId);
+                if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
+                else form.append("evidenciaId", evidencia.evidenciaId!);
+                emitirDiagnosticoOffline("FormData", Math.round(performance.now() - inicioForm) + " ms | " + blob.size + " bytes");
+                return medirOffline("envio fotografia", () => fetchOffline(url + "/evidencias", {
+                    method: evidencia.tipo === "adicionar" ? "POST" : "PUT",
+                    body: form,
+                }));
+            };
+            let retorno: Response;
+            try {
+                retorno = await enviar(arquivo);
+            } catch (erro) {
+                const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+                if (!ios || !(erro instanceof TypeError) || !navigator.onLine || document.hidden) throw erro;
+                await aguardarRecuperacao("fotografia iOS");
+                if (!navigator.onLine || document.hidden) throw erro;
+                const recente = await lerRegistroOffline(escopo);
+                const pendente = recente?.evidencias.find(e => e.operacaoId === evidencia.operacaoId);
+                if (!pendente?.arquivo || Object.keys(recente?.respostas ?? {}).length) throw erro;
+                const original = pendente.arquivo;
+                const reconstruido = await medirOffline("reconstrução fotografia iOS", async () =>
+                    new File([await original.arrayBuffer()], nome, { type: original.type }));
+                if (!reconstruido.size || reconstruido.size !== original.size) throw erro;
+                retorno = await enviar(reconstruido);
+            }
+            const data = await retorno.json();
+            if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
+            await medirOffline("confirmação IndexedDB", () => confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId));
+        } catch (erro) {
+            itensComFalha.add(evidencia.itemId);
+            falhas.push(erro instanceof Error ? erro.message : String(erro));
         }
-        form.append("arquivo", arquivo, nome);
-        form.append("operacaoId", evidencia.operacaoId);
-        if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
-        else if (evidencia.evidenciaId) form.append("evidenciaId", evidencia.evidenciaId);
-        else continue;
-        const retorno = await fetchOffline(url + "/evidencias", {
-            method: evidencia.tipo === "adicionar" ? "POST" : "PUT",
-            body: form,
-        });
-        const data = await retorno.json();
-        if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
-        await confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId);
     }
+    if (falhas.length) throw new Error(`Falha ao sincronizar evidências de ${itensComFalha.size} item(ns): ${falhas.join('; ')}`);
 }

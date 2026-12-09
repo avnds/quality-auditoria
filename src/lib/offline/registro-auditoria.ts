@@ -107,7 +107,10 @@ export async function atualizarRegistroOffline(
                     tx.abort();
                 }
             };
-            tx.oncomplete = () => resolve(novo);
+            tx.oncomplete = () => {
+                window.dispatchEvent(new CustomEvent("quality:offline:registro-alterado", { detail: escopo }));
+                resolve(novo);
+            };
             tx.onabort = () => reject(erro ?? tx.error ?? new Error("Gravação offline interrompida."));
             tx.onerror = () => reject(tx.error ?? new Error("Falha na gravação offline."));
         });

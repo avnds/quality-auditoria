@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { sincronizarRespostas, comFilaDeEnvio, fetchOffline } from "@/lib/offline/sincronizar-respostas";
+import { sincronizarRespostas, comFilaDeEnvio, fetchOffline, emitirDiagnosticoOffline } from "@/lib/offline/sincronizar-respostas";
 import { listarRespostasPendentes } from "@/lib/offline/respostas-pendentes";
 import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
 import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada } from "@/lib/offline/evidencias-pendentes";
@@ -15,6 +15,64 @@ import {
     type ResultadoPontuacao,
 } from "@/lib/auditorias/calcular-resultados";
 
+
+type EventoDiagnostico = { etapa: string; detalhe: string; horario: number };
+
+function PainelDiagnosticoOffline() {
+    const [eventos, setEventos] = useState<EventoDiagnostico[]>([]);
+    const [tempos, setTempos] = useState({ total: 0, oculto: 0 });
+    const [copiado, setCopiado] = useState(false);
+    useEffect(() => {
+        let inicio: number | null = null;
+        let ocultoDesde: number | null = null;
+        let oculto = 0;
+        let fim: number | null = null;
+        const registrar = (evento: EventoDiagnostico) => {
+            if (evento.etapa === "Sincronização iniciada" && (inicio === null || fim !== null)) {
+                inicio = evento.horario;
+                fim = null;
+                oculto = 0;
+                ocultoDesde = document.hidden ? inicio : null;
+                setEventos([]);
+            }
+            if (inicio === null || fim !== null) return;
+            const agora = evento.horario;
+            if (evento.etapa === "Página ocultada" && ocultoDesde === null) ocultoDesde = agora;
+            if (evento.etapa === "Página visível" && ocultoDesde !== null) {
+                oculto += agora - ocultoDesde;
+                ocultoDesde = null;
+            }
+            if (evento.etapa === "Sincronização concluída") fim = agora;
+            setTempos({ total: Math.max(0, agora - inicio), oculto: oculto + (ocultoDesde === null ? 0 : Math.max(0, agora - ocultoDesde)) });
+            setEventos(atual => [...atual.slice(-299), evento]);
+            setCopiado(false);
+        };
+        const receber = (evento: Event) => registrar((evento as CustomEvent<EventoDiagnostico>).detail);
+        const visibilidade = () => registrar({ etapa: document.hidden ? "Página ocultada" : "Página visível", detalhe: "", horario: Date.now() });
+        window.addEventListener("quality:offline:diagnostico", receber);
+        document.addEventListener("visibilitychange", visibilidade);
+        return () => {
+            window.removeEventListener("quality:offline:diagnostico", receber);
+            document.removeEventListener("visibilitychange", visibilidade);
+        };
+    }, []);
+    const segundos = (ms: number) => (ms / 1000).toFixed(1) + " s";
+    const resumo = "Total: " + segundos(tempos.total) + " | Primeiro plano: " + segundos(tempos.total - tempos.oculto) + " | Segundo plano: " + segundos(tempos.oculto);
+    const linhas = eventos.map(e => new Date(e.horario).toLocaleTimeString("pt-BR") + " — " + e.etapa + " " + e.detalhe);
+    return (
+        <details className="mb-4 rounded-xl border border-ui-border bg-surface p-4 text-foreground">
+            <summary className="cursor-pointer font-semibold">Diagnóstico temporário de sincronização</summary>
+            <p className="mt-2 break-words text-sm">{resumo}</p>
+            <p className="text-xs text-muted-text">Atualizado por eventos. Tempo oculto não comprova suspensão.</p>
+            <p className="mt-2 text-sm">Fotos confirmadas nesta sessão: {eventos.filter(e => e.etapa === "confirmação IndexedDB — fim").length}</p>
+            <button type="button" className="my-2 rounded border border-ui-border px-3 py-2 text-base" onClick={async () => {
+                try { await navigator.clipboard.writeText([resumo, ...linhas].join("\n")); setCopiado(true); }
+                catch { setCopiado(false); }
+            }}>{copiado ? "Copiado" : "Copiar diagnóstico"}</button>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all text-xs">{linhas.join("\n") || "Aguardando sincronização..."}</pre>
+        </details>
+    );
+}
 
 type Resultado =
     | "CONFORME"
@@ -364,16 +422,30 @@ export default function ExecucaoAuditoriaPage() {
         let precisaAtualizar = false;
         let falhasConsecutivas = 0;
         let proximaTentativa = 0;
+        let tentativa: number | undefined;
+        const paginaVisivel = () => document.visibilityState !== "hidden";
+        const agendar = (atraso: number) => {
+            if (!ativo || !navigator.onLine || !paginaVisivel()) return;
+            if (tentativa !== undefined) window.clearTimeout(tentativa);
+            emitirDiagnosticoOffline("Espera para próxima tentativa", Math.round(atraso) + " ms");
+            tentativa = window.setTimeout(() => { tentativa = undefined; void sincronizar(); }, atraso);
+        };
         const sincronizar = async () => {
-            if (!ativo || sincronizando || !navigator.onLine || document.visibilityState === "hidden") return;
+            if (!ativo || !navigator.onLine || !paginaVisivel()) return;
+            if (sincronizando) return;
+            if (tentativa !== undefined) { window.clearTimeout(tentativa); tentativa = undefined; }
             sincronizando = true;
             try {
                 const antes = await lerRegistroOffline(escopo);
                 if (!ativo) return;
                 const temPendencias = !!(Object.keys(antes?.respostas ?? {}).length || antes?.evidencias.length);
                 if (!temPendencias && !precisaAtualizar) return;
-                if (Date.now() < proximaTentativa && !Object.keys(antes?.respostas ?? {}).length) return;
+                if (Date.now() < proximaTentativa && !Object.keys(antes?.respostas ?? {}).length) {
+                    agendar(proximaTentativa - Date.now());
+                    return;
+                }
                 precisaAtualizar = true;
+                emitirDiagnosticoOffline("Sincronização iniciada");
                 let falhou = false;
             await sincronizarRespostas(escopo, (itemId, respostaId) => {
                 if (!ativo) return;
@@ -388,8 +460,14 @@ export default function ExecucaoAuditoriaPage() {
                 if (falhou) {
                     const depois = await lerRegistroOffline(escopo);
                     // Atualize a interface somente se houve progresso parcial.
-                    if (Object.keys(antes?.respostas ?? {}).length === Object.keys(depois?.respostas ?? {}).length &&
-                        (antes?.evidencias.length ?? 0) === (depois?.evidencias.length ?? 0)) return;
+                    const revisoesRestantes = new Set(Object.values(depois?.respostas ?? {}).map(r => r.revisao));
+                    const operacoesRestantes = new Set((depois?.evidencias ?? []).map(e => e.operacaoId));
+                    const progresso = !!depois && (Object.values(antes?.respostas ?? {}).some(r => !revisoesRestantes.has(r.revisao)) ||
+                        (antes?.evidencias ?? []).some(e => !operacoesRestantes.has(e.operacaoId)));
+                    if (!progresso) return;
+                    falhasConsecutivas = 0;
+                    proximaTentativa = Date.now() + 1000;
+                    emitirDiagnosticoOffline("Progresso parcial", "Espera reduzida para 1000 ms");
                 } else {
                     falhasConsecutivas = 0;
                     proximaTentativa = 0;
@@ -425,29 +503,55 @@ export default function ExecucaoAuditoriaPage() {
                     })),
                 } : atual);
                 precisaAtualizar = false;
+                emitirDiagnosticoOffline("Interface atualizada");
             });
             } catch (erro) {
                 console.warn("Sincronização pendente:", erro);
             } finally {
+                if (ativo && navigator.onLine && paginaVisivel()) {
+                    try {
+                        const restante = await lerRegistroOffline(escopo);
+                        if (ativo && (Object.keys(restante?.respostas ?? {}).length || restante?.evidencias.length || precisaAtualizar)) {
+                            agendar(proximaTentativa > 0 ? Math.max(1000, proximaTentativa - Date.now()) : 15000);
+                        } else if (ativo) {
+                            emitirDiagnosticoOffline("Sincronização concluída");
+                        }
+                    } catch (erro) {
+                        console.warn("Não foi possível consultar pendências:", erro);
+                    }
+                }
                 sincronizando = false;
             }
         };
+        const registroAlterado = (evento: Event) => {
+            const alterado = (evento as CustomEvent).detail;
+            if (alterado?.usuarioId !== usuarioOffline || alterado?.auditoriaId !== id ||
+                alterado?.versaoId !== versaoOffline) return;
+            if (sincronizando) return;
+            agendar(0);
+        };
+        window.addEventListener("quality:offline:registro-alterado", registroAlterado);
         window.addEventListener("online", sincronizar);
         document.addEventListener("visibilitychange", sincronizar);
-        const intervalo = window.setInterval(sincronizar, 15000);
         sincronizar();
         return () => {
             ativo = false;
             window.removeEventListener("online", sincronizar);
             document.removeEventListener("visibilitychange", sincronizar);
-            window.clearInterval(intervalo);
+            window.removeEventListener("quality:offline:registro-alterado", registroAlterado);
+            if (tentativa !== undefined) window.clearTimeout(tentativa);
         };
     }, [id, usuarioOffline, versaoOffline, permiteOffline, carregando]);
 
     useEffect(() => {
         if (!usuarioOffline || !versaoOffline || !permiteOffline) return;
         let ativo = true;
+        let lendo = false;
+        let atualizarNovamente = false;
         const atualizar = async () => {
+            if (!ativo) return;
+            if (lendo) { atualizarNovamente = true; return; }
+            lendo = true;
             try {
                 const registro = await lerRegistroOffline({ usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline });
                 if (!ativo) return;
@@ -495,17 +599,33 @@ export default function ExecucaoAuditoriaPage() {
                 });
             } catch {
                 if (ativo) setEstadoOffline(atual => ({ ...atual, online: navigator.onLine, disponivel: false }));
+            } finally {
+                lendo = false;
+                if (ativo && atualizarNovamente) {
+                    atualizarNovamente = false;
+                    void atualizar();
+                }
             }
         };
-        const intervalo = window.setInterval(atualizar, 2000);
+        const registroAlterado = (evento: Event) => {
+            const escopo = (evento as CustomEvent).detail;
+            if (escopo?.usuarioId === usuarioOffline && escopo?.auditoriaId === id &&
+                escopo?.versaoId === versaoOffline) void atualizar();
+        };
+        const aoVoltar = () => {
+            if (document.visibilityState === "visible") void atualizar();
+        };
+        window.addEventListener("quality:offline:registro-alterado", registroAlterado);
         window.addEventListener("online", atualizar);
         window.addEventListener("offline", atualizar);
+        document.addEventListener("visibilitychange", aoVoltar);
         void atualizar();
         return () => {
             ativo = false;
-            window.clearInterval(intervalo);
+            window.removeEventListener("quality:offline:registro-alterado", registroAlterado);
             window.removeEventListener("online", atualizar);
             window.removeEventListener("offline", atualizar);
+            document.removeEventListener("visibilitychange", aoVoltar);
         };
     }, [id, usuarioOffline, versaoOffline, permiteOffline]);
 
@@ -721,6 +841,7 @@ export default function ExecucaoAuditoriaPage() {
         const input = document.createElement("input");
 
         input.type = "file";
+        input.style.fontSize = "16px";
         input.accept =
             "image/jpeg,image/png,image/webp";
         if (origem === "camera") {
@@ -884,6 +1005,7 @@ export default function ExecucaoAuditoriaPage() {
             document.createElement("input");
 
         input.type = "file";
+        input.style.fontSize = "16px";
         input.accept =
             "image/jpeg,image/png,image/webp";
         if (origem === "camera") {
@@ -1651,6 +1773,9 @@ export default function ExecucaoAuditoriaPage() {
                         </p>
                     </section>
                 )}
+                {(auditoria.usuario_perfil === "MASTER" || auditoria.usuario_perfil === "SUPERVISORA") && (
+                    <PainelDiagnosticoOffline />
+                )}
                 {/* DADOS DA AUDITORIA */}
                 <section className="mb-8 rounded-xl border border-ui-border bg-surface p-6 shadow-sm">
                     <div className="mb-5">
@@ -2166,7 +2291,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                             onClick={() =>
                                                                                                                 adicionarEvidencia(item.id)
                                                                                                             }
-                                                                                                            className="rounded-lg border border-ui-border px-3 py-2 text-sm font-medium text-heading hover:bg-[#22365b] hover:text-white"
+                                                                                                            className="touch-manipulation rounded-lg border border-ui-border px-3 py-2 text-base sm:text-sm font-medium text-heading hover:bg-[#22365b] hover:text-white"
                                                                                                         >
                                                                                                             {item.resposta?.evidencias.length
                                                                                                                 ? "Adicionar outra foto"
@@ -2281,7 +2406,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                     }
                                                                                                     placeholder="Informe a justificativa ou descreva a situação encontrada..."
                                                                                                     rows={4}
-                                                                                                    className="mt-2 w-full rounded-lg border border-ui-border bg-surface px-3 py-3 text-sm text-foreground outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                                                                                    className="mt-2 w-full rounded-lg border border-ui-border bg-surface px-3 py-3 text-base sm:text-sm text-foreground outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                                                                                                 />
 
                                                                                                 <p className="mt-1 text-xs text-muted-text">
@@ -2371,13 +2496,13 @@ export default function ExecucaoAuditoriaPage() {
                         </h2>
                         <p className="mt-1 text-sm text-muted-text">Como deseja selecionar a foto?</p>
                         <div className="mt-5 flex flex-col gap-3">
-                            <button type="button" onClick={() => escolherOrigemEvidencia("camera")} className="min-h-[48px] rounded-xl bg-[#22365b] px-4 py-3 text-sm font-semibold text-white hover:bg-[#182947]">
+                            <button type="button" onClick={() => escolherOrigemEvidencia("camera")} className="touch-manipulation min-h-[48px] rounded-xl bg-[#22365b] px-4 py-3 text-base sm:text-sm font-semibold text-white hover:bg-[#182947]">
                                 Tirar foto com a câmera
                             </button>
-                            <button type="button" onClick={() => escolherOrigemEvidencia("arquivo")} className="min-h-[48px] rounded-xl border border-ui-border px-4 py-3 text-sm font-semibold text-heading hover:bg-muted-surface">
+                            <button type="button" onClick={() => escolherOrigemEvidencia("arquivo")} className="touch-manipulation min-h-[48px] rounded-xl border border-ui-border px-4 py-3 text-base sm:text-sm font-semibold text-heading hover:bg-muted-surface">
                                 Escolher da galeria ou arquivos
                             </button>
-                            <button type="button" onClick={() => setEscolhaEvidencia(null)} className="min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium text-muted-text hover:bg-muted-surface">
+                            <button type="button" onClick={() => setEscolhaEvidencia(null)} className="touch-manipulation min-h-[44px] rounded-xl px-4 py-2 text-base sm:text-sm font-medium text-muted-text hover:bg-muted-surface">
                                 Cancelar
                             </button>
                         </div>
