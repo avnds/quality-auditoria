@@ -38,8 +38,24 @@ async function medirOffline<T>(etapa: string, tarefa: () => Promise<T>): Promise
         return resultado;
     } catch (erro) {
         emitirDiagnosticoOffline(etapa + " — falha", Math.round(performance.now() - inicio) + " ms | " +
-            (erro instanceof Error ? erro.name : "erro"));
+            (erro instanceof Error ? erro.name + ": " + erro.message : "erro"));
         throw erro;
+    }
+}
+
+const aguardarRecuperacao = async (motivo: string) => {
+    emitirDiagnosticoOffline("Recuperação rápida", motivo + " | 1000 ms");
+    await new Promise<void>(resolve => setTimeout(resolve, 1000));
+};
+
+async function consultarAuditoria(url: string): Promise<Response> {
+    try {
+        return await fetchOffline(url, { cache: "no-store" });
+    } catch (erro) {
+        if (!(erro instanceof TypeError) || !navigator.onLine || document.hidden) throw erro;
+        await aguardarRecuperacao("consulta inicial");
+        if (!navigator.onLine || document.hidden) throw erro;
+        return fetchOffline(url, { cache: "no-store" });
     }
 }
 
@@ -80,7 +96,7 @@ async function executar(
     const url = "/api/auditorias/" + encodeURIComponent(escopo.auditoriaId);
     const registro = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
     if (!registro || (!Object.keys(registro.respostas).length && !registro.evidencias.length)) return;
-    const verificacao = await medirOffline("consulta auditoria", () => fetchOffline(url, { cache: "no-store" }));
+    const verificacao = await medirOffline("consulta auditoria", () => consultarAuditoria(url));
     if (!verificacao.ok) throw new Error("Não foi possível validar a sessão.");
     const dados = await verificacao.json();
     const auditoria = dados.auditoria;
@@ -135,24 +151,41 @@ async function executar(
         if (evidencia.tipo === "remover" || !evidencia.arquivo) continue;
         if (itensComFalha.has(evidencia.itemId)) continue;
         try {
-            const inicioForm = performance.now();
-            const form = new FormData();
-            // Os bytes já são materializados antes da gravação offline.
             const nome = evidencia.nomeArquivo || "evidencia.jpg";
             const arquivo = evidencia.arquivo;
-            if (arquivo.size === 0) {
-                throw new Error("Não foi possível recuperar os bytes da fotografia.");
+            if (!arquivo.size) throw new Error("Não foi possível recuperar os bytes da fotografia.");
+            if (evidencia.tipo !== "adicionar" && !evidencia.evidenciaId) continue;
+            const enviar = (blob: Blob) => {
+                const inicioForm = performance.now();
+                const form = new FormData();
+                form.append("arquivo", blob, nome);
+                form.append("operacaoId", evidencia.operacaoId);
+                if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
+                else form.append("evidenciaId", evidencia.evidenciaId!);
+                emitirDiagnosticoOffline("FormData", Math.round(performance.now() - inicioForm) + " ms | " + blob.size + " bytes");
+                return medirOffline("envio fotografia", () => fetchOffline(url + "/evidencias", {
+                    method: evidencia.tipo === "adicionar" ? "POST" : "PUT",
+                    body: form,
+                }));
+            };
+            let retorno: Response;
+            try {
+                retorno = await enviar(arquivo);
+            } catch (erro) {
+                const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+                if (!ios || !(erro instanceof TypeError) || !navigator.onLine || document.hidden) throw erro;
+                await aguardarRecuperacao("fotografia iOS");
+                if (!navigator.onLine || document.hidden) throw erro;
+                const recente = await lerRegistroOffline(escopo);
+                const pendente = recente?.evidencias.find(e => e.operacaoId === evidencia.operacaoId);
+                if (!pendente?.arquivo || Object.keys(recente?.respostas ?? {}).length) throw erro;
+                const original = pendente.arquivo;
+                const reconstruido = await medirOffline("reconstrução fotografia iOS", async () =>
+                    new File([await original.arrayBuffer()], nome, { type: original.type }));
+                if (!reconstruido.size || reconstruido.size !== original.size) throw erro;
+                retorno = await enviar(reconstruido);
             }
-            form.append("arquivo", arquivo, nome);
-            form.append("operacaoId", evidencia.operacaoId);
-            if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
-            else if (evidencia.evidenciaId) form.append("evidenciaId", evidencia.evidenciaId);
-            else continue;
-            emitirDiagnosticoOffline("FormData", Math.round(performance.now() - inicioForm) + " ms | " + arquivo.size + " bytes");
-            const retorno = await medirOffline("envio fotografia", () => fetchOffline(url + "/evidencias", {
-                method: evidencia.tipo === "adicionar" ? "POST" : "PUT",
-                body: form,
-            }));
             const data = await retorno.json();
             if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
             await medirOffline("confirmação IndexedDB", () => confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId));
