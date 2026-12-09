@@ -1773,7 +1773,9 @@ export default function ExecucaoAuditoriaPage() {
                         </p>
                     </section>
                 )}
-                <PainelDiagnosticoOffline />
+                {(auditoria.usuario_perfil === "MASTER" || auditoria.usuario_perfil === "SUPERVISORA") && (
+                    <PainelDiagnosticoOffline />
+                )}
                 {/* DADOS DA AUDITORIA */}
                 <section className="mb-8 rounded-xl border border-ui-border bg-surface p-6 shadow-sm">
                     <div className="mb-5">
