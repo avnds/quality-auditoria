@@ -112,15 +112,10 @@ async function executar(
         if (itensComFalha.has(evidencia.itemId)) continue;
         try {
             const form = new FormData();
-            // WebKit pode manter referências ao arquivo original após a leitura do IndexedDB.
-            // Materialize os bytes antes de montar o multipart no iOS.
-            const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-                (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+            // Os bytes já são materializados antes da gravação offline.
             const nome = evidencia.nomeArquivo || "evidencia.jpg";
-            const arquivo = ios
-                ? new File([await evidencia.arquivo.arrayBuffer()], nome, { type: evidencia.arquivo.type })
-                : evidencia.arquivo;
-            if (arquivo.size !== evidencia.arquivo.size || arquivo.size === 0) {
+            const arquivo = evidencia.arquivo;
+            if (arquivo.size === 0) {
                 throw new Error("Não foi possível recuperar os bytes da fotografia.");
             }
             form.append("arquivo", arquivo, nome);
