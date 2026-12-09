@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { sincronizarRespostas, comFilaDeEnvio, fetchOffline } from "@/lib/offline/sincronizar-respostas";
+import { sincronizarRespostas, comFilaDeEnvio, fetchOffline, emitirDiagnosticoOffline } from "@/lib/offline/sincronizar-respostas";
 import { listarRespostasPendentes } from "@/lib/offline/respostas-pendentes";
 import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
 import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada } from "@/lib/offline/evidencias-pendentes";
@@ -15,6 +15,64 @@ import {
     type ResultadoPontuacao,
 } from "@/lib/auditorias/calcular-resultados";
 
+
+type EventoDiagnostico = { etapa: string; detalhe: string; horario: number };
+
+function PainelDiagnosticoOffline() {
+    const [eventos, setEventos] = useState<EventoDiagnostico[]>([]);
+    const [tempos, setTempos] = useState({ total: 0, oculto: 0 });
+    const [copiado, setCopiado] = useState(false);
+    useEffect(() => {
+        let inicio: number | null = null;
+        let ocultoDesde: number | null = null;
+        let oculto = 0;
+        let fim: number | null = null;
+        const registrar = (evento: EventoDiagnostico) => {
+            if (evento.etapa === "Sincronização iniciada" && (inicio === null || fim !== null)) {
+                inicio = evento.horario;
+                fim = null;
+                oculto = 0;
+                ocultoDesde = document.hidden ? inicio : null;
+                setEventos([]);
+            }
+            if (inicio === null || fim !== null) return;
+            const agora = evento.horario;
+            if (evento.etapa === "Página ocultada" && ocultoDesde === null) ocultoDesde = agora;
+            if (evento.etapa === "Página visível" && ocultoDesde !== null) {
+                oculto += agora - ocultoDesde;
+                ocultoDesde = null;
+            }
+            if (evento.etapa === "Sincronização concluída") fim = agora;
+            setTempos({ total: Math.max(0, agora - inicio), oculto: oculto + (ocultoDesde === null ? 0 : Math.max(0, agora - ocultoDesde)) });
+            setEventos(atual => [...atual.slice(-299), evento]);
+            setCopiado(false);
+        };
+        const receber = (evento: Event) => registrar((evento as CustomEvent<EventoDiagnostico>).detail);
+        const visibilidade = () => registrar({ etapa: document.hidden ? "Página ocultada" : "Página visível", detalhe: "", horario: Date.now() });
+        window.addEventListener("quality:offline:diagnostico", receber);
+        document.addEventListener("visibilitychange", visibilidade);
+        return () => {
+            window.removeEventListener("quality:offline:diagnostico", receber);
+            document.removeEventListener("visibilitychange", visibilidade);
+        };
+    }, []);
+    const segundos = (ms: number) => (ms / 1000).toFixed(1) + " s";
+    const resumo = "Total: " + segundos(tempos.total) + " | Primeiro plano: " + segundos(tempos.total - tempos.oculto) + " | Segundo plano: " + segundos(tempos.oculto);
+    const linhas = eventos.map(e => new Date(e.horario).toLocaleTimeString("pt-BR") + " — " + e.etapa + " " + e.detalhe);
+    return (
+        <details className="mb-4 rounded-xl border border-ui-border bg-surface p-4 text-foreground">
+            <summary className="cursor-pointer font-semibold">Diagnóstico temporário de sincronização</summary>
+            <p className="mt-2 break-words text-sm">{resumo}</p>
+            <p className="text-xs text-muted-text">Atualizado por eventos. Tempo oculto não comprova suspensão.</p>
+            <p className="mt-2 text-sm">Fotos confirmadas nesta sessão: {eventos.filter(e => e.etapa === "confirmação IndexedDB — fim").length}</p>
+            <button type="button" className="my-2 rounded border border-ui-border px-3 py-2 text-base" onClick={async () => {
+                try { await navigator.clipboard.writeText([resumo, ...linhas].join("\n")); setCopiado(true); }
+                catch { setCopiado(false); }
+            }}>{copiado ? "Copiado" : "Copiar diagnóstico"}</button>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all text-xs">{linhas.join("\n") || "Aguardando sincronização..."}</pre>
+        </details>
+    );
+}
 
 type Resultado =
     | "CONFORME"
@@ -386,6 +444,7 @@ export default function ExecucaoAuditoriaPage() {
                     return;
                 }
                 precisaAtualizar = true;
+                emitirDiagnosticoOffline("Sincronização iniciada");
                 let falhou = false;
             await sincronizarRespostas(escopo, (itemId, respostaId) => {
                 if (!ativo) return;
@@ -437,6 +496,7 @@ export default function ExecucaoAuditoriaPage() {
                     })),
                 } : atual);
                 precisaAtualizar = false;
+                emitirDiagnosticoOffline("Interface atualizada");
             });
             } catch (erro) {
                 console.warn("Sincronização pendente:", erro);
@@ -446,6 +506,8 @@ export default function ExecucaoAuditoriaPage() {
                         const restante = await lerRegistroOffline(escopo);
                         if (ativo && (Object.keys(restante?.respostas ?? {}).length || restante?.evidencias.length || precisaAtualizar)) {
                             agendar(Math.max(15000, proximaTentativa - Date.now()));
+                        } else if (ativo) {
+                            emitirDiagnosticoOffline("Sincronização concluída");
                         }
                     } catch (erro) {
                         console.warn("Não foi possível consultar pendências:", erro);
@@ -1704,6 +1766,7 @@ export default function ExecucaoAuditoriaPage() {
                         </p>
                     </section>
                 )}
+                <PainelDiagnosticoOffline />
                 {/* DADOS DA AUDITORIA */}
                 <section className="mb-8 rounded-xl border border-ui-border bg-surface p-6 shadow-sm">
                     <div className="mb-5">
