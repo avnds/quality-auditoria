@@ -19,17 +19,26 @@ export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promi
     }
 }
 
-// Diagnóstico temporário: somente duração, etapa, tamanho e status HTTP.
+// Diagnóstico temporário, sem dados pessoais ou conteúdo das requisições.
+export function emitirDiagnosticoOffline(etapa: string, detalhe = "") {
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("quality:offline:diagnostico", {
+            detail: { etapa, detalhe, horario: Date.now() },
+        }));
+    }
+}
+
 async function medirOffline<T>(etapa: string, tarefa: () => Promise<T>): Promise<T> {
     const inicio = performance.now();
+    emitirDiagnosticoOffline(etapa + " — início");
     try {
         const resultado = await tarefa();
-        console.info("[quality-offline]", etapa, Math.round(performance.now() - inicio), "ms",
-            resultado instanceof Response ? resultado.status : "");
+        emitirDiagnosticoOffline(etapa + " — fim", Math.round(performance.now() - inicio) + " ms" +
+            (resultado instanceof Response ? " | HTTP " + resultado.status : ""));
         return resultado;
     } catch (erro) {
-        console.info("[quality-offline]", etapa, Math.round(performance.now() - inicio), "ms", "falha",
-            erro instanceof Error ? erro.name : "erro");
+        emitirDiagnosticoOffline(etapa + " — falha", Math.round(performance.now() - inicio) + " ms | " +
+            (erro instanceof Error ? erro.name : "erro"));
         throw erro;
     }
 }
@@ -139,7 +148,7 @@ async function executar(
             if (evidencia.tipo === "adicionar") form.append("respostaId", resposta.id);
             else if (evidencia.evidenciaId) form.append("evidenciaId", evidencia.evidenciaId);
             else continue;
-            console.info("[quality-offline]", "FormData", Math.round(performance.now() - inicioForm), "ms", arquivo.size, "bytes");
+            emitirDiagnosticoOffline("FormData", Math.round(performance.now() - inicioForm) + " ms | " + arquivo.size + " bytes");
             const retorno = await medirOffline("envio fotografia", () => fetchOffline(url + "/evidencias", {
                 method: evidencia.tipo === "adicionar" ? "POST" : "PUT",
                 body: form,
