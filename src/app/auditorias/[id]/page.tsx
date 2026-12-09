@@ -772,6 +772,7 @@ export default function ExecucaoAuditoriaPage() {
         const input = document.createElement("input");
 
         input.type = "file";
+        input.style.fontSize = "16px";
         input.accept =
             "image/jpeg,image/png,image/webp";
         if (origem === "camera") {
@@ -935,6 +936,7 @@ export default function ExecucaoAuditoriaPage() {
             document.createElement("input");
 
         input.type = "file";
+        input.style.fontSize = "16px";
         input.accept =
             "image/jpeg,image/png,image/webp";
         if (origem === "camera") {
@@ -2217,7 +2219,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                             onClick={() =>
                                                                                                                 adicionarEvidencia(item.id)
                                                                                                             }
-                                                                                                            className="rounded-lg border border-ui-border px-3 py-2 text-sm font-medium text-heading hover:bg-[#22365b] hover:text-white"
+                                                                                                            className="touch-manipulation rounded-lg border border-ui-border px-3 py-2 text-base sm:text-sm font-medium text-heading hover:bg-[#22365b] hover:text-white"
                                                                                                         >
                                                                                                             {item.resposta?.evidencias.length
                                                                                                                 ? "Adicionar outra foto"
@@ -2422,13 +2424,13 @@ export default function ExecucaoAuditoriaPage() {
                         </h2>
                         <p className="mt-1 text-sm text-muted-text">Como deseja selecionar a foto?</p>
                         <div className="mt-5 flex flex-col gap-3">
-                            <button type="button" onClick={() => escolherOrigemEvidencia("camera")} className="min-h-[48px] rounded-xl bg-[#22365b] px-4 py-3 text-sm font-semibold text-white hover:bg-[#182947]">
+                            <button type="button" onClick={() => escolherOrigemEvidencia("camera")} className="touch-manipulation min-h-[48px] rounded-xl bg-[#22365b] px-4 py-3 text-base sm:text-sm font-semibold text-white hover:bg-[#182947]">
                                 Tirar foto com a câmera
                             </button>
-                            <button type="button" onClick={() => escolherOrigemEvidencia("arquivo")} className="min-h-[48px] rounded-xl border border-ui-border px-4 py-3 text-sm font-semibold text-heading hover:bg-muted-surface">
+                            <button type="button" onClick={() => escolherOrigemEvidencia("arquivo")} className="touch-manipulation min-h-[48px] rounded-xl border border-ui-border px-4 py-3 text-base sm:text-sm font-semibold text-heading hover:bg-muted-surface">
                                 Escolher da galeria ou arquivos
                             </button>
-                            <button type="button" onClick={() => setEscolhaEvidencia(null)} className="min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium text-muted-text hover:bg-muted-surface">
+                            <button type="button" onClick={() => setEscolhaEvidencia(null)} className="touch-manipulation min-h-[44px] rounded-xl px-4 py-2 text-base sm:text-sm font-medium text-muted-text hover:bg-muted-surface">
                                 Cancelar
                             </button>
                         </div>
