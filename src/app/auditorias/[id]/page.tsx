@@ -428,6 +428,29 @@ export default function ExecucaoAuditoriaPage() {
             if (valor) elemento.style.setProperty(propriedade, valor, prioridade);
             else elemento.style.removeProperty(propriedade);
         });
+        let inicioBorda: { x: number; y: number } | null = null;
+        const iniciarGesto = (evento: TouchEvent) => {
+            inicioBorda = null;
+            if (navigator.onLine || evento.touches.length !== 1) return;
+            const toque = evento.touches[0];
+            if (toque.clientX <= 24 || toque.clientX >= window.innerWidth - 24) {
+                inicioBorda = { x: toque.clientX, y: toque.clientY };
+            }
+        };
+        const protegerGesto = (evento: TouchEvent) => {
+            if (navigator.onLine || !inicioBorda || evento.touches.length !== 1) return;
+            const toque = evento.touches[0];
+            const dx = toque.clientX - inicioBorda.x;
+            const dy = toque.clientY - inicioBorda.y;
+            if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.5 && evento.cancelable) {
+                evento.preventDefault();
+            }
+        };
+        const encerrarGesto = () => { inicioBorda = null; };
+        document.addEventListener("touchstart", iniciarGesto, { passive: true, capture: true });
+        document.addEventListener("touchmove", protegerGesto, { passive: false, capture: true });
+        document.addEventListener("touchend", encerrarGesto, true);
+        document.addEventListener("touchcancel", encerrarGesto, true);
         const confirmarSaida = (evento: BeforeUnloadEvent) => {
             if (navigator.onLine) return;
             evento.preventDefault();
@@ -449,6 +472,10 @@ export default function ExecucaoAuditoriaPage() {
             window.removeEventListener("online", atualizar);
             window.removeEventListener("offline", atualizar);
             window.removeEventListener("beforeunload", confirmarSaida);
+            document.removeEventListener("touchstart", iniciarGesto, true);
+            document.removeEventListener("touchmove", protegerGesto, true);
+            document.removeEventListener("touchend", encerrarGesto, true);
+            document.removeEventListener("touchcancel", encerrarGesto, true);
             restaurar();
         };
     }, [permiteOffline, carregando]);
