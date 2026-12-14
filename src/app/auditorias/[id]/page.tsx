@@ -417,18 +417,30 @@ export default function ExecucaoAuditoriaPage() {
     useEffect(() => {
         if (!permiteOffline || carregando) return;
         const elementos = [document.documentElement, document.body];
-        const anteriores = elementos.map(elemento => ({
-            valor: elemento.style.getPropertyValue("overscroll-behavior-x"),
-            prioridade: elemento.style.getPropertyPriority("overscroll-behavior-x"),
-        }));
-        const restaurar = () => elementos.forEach((elemento, indice) => {
-            const anterior = anteriores[indice];
-            if (anterior.valor) elemento.style.setProperty("overscroll-behavior-x", anterior.valor, anterior.prioridade);
-            else elemento.style.removeProperty("overscroll-behavior-x");
+        const propriedades = ["overscroll-behavior-x", "overscroll-behavior-y"];
+        const anteriores = elementos.flatMap(elemento => propriedades.map(propriedade => ({
+            elemento,
+            propriedade,
+            valor: elemento.style.getPropertyValue(propriedade),
+            prioridade: elemento.style.getPropertyPriority(propriedade),
+        })));
+        const restaurar = () => anteriores.forEach(({ elemento, propriedade, valor, prioridade }) => {
+            if (valor) elemento.style.setProperty(propriedade, valor, prioridade);
+            else elemento.style.removeProperty(propriedade);
         });
+        const confirmarSaida = (evento: BeforeUnloadEvent) => {
+            if (navigator.onLine) return;
+            evento.preventDefault();
+            evento.returnValue = "";
+        };
         const atualizar = () => {
-            if (navigator.onLine) restaurar();
-            else elementos.forEach(elemento => elemento.style.setProperty("overscroll-behavior-x", "none"));
+            if (navigator.onLine) {
+                restaurar();
+                window.removeEventListener("beforeunload", confirmarSaida);
+            } else {
+                anteriores.forEach(({ elemento, propriedade }) => elemento.style.setProperty(propriedade, "none"));
+                window.addEventListener("beforeunload", confirmarSaida);
+            }
         };
         window.addEventListener("online", atualizar);
         window.addEventListener("offline", atualizar);
@@ -436,6 +448,7 @@ export default function ExecucaoAuditoriaPage() {
         return () => {
             window.removeEventListener("online", atualizar);
             window.removeEventListener("offline", atualizar);
+            window.removeEventListener("beforeunload", confirmarSaida);
             restaurar();
         };
     }, [permiteOffline, carregando]);
@@ -1840,7 +1853,7 @@ export default function ExecucaoAuditoriaPage() {
                         <p className="text-sm">{estadoOffline.online ? "Rede conectada" : "Sem conexão"}</p>
                         {!estadoOffline.online && (
                             <p className="mt-2 text-sm font-medium text-foreground">
-                                Proteção de navegação offline ativa. Restabeleça a conexão antes de sair desta página.
+                                Proteção de navegação offline ativa. Restabeleça a conexão antes de sair ou atualizar esta página.
                             </p>
                         )}
                         <p className="text-sm">{cacheOffline === "confirmado" ? "Página armazenada no cache." : cacheOffline === "indisponivel" ? "Mantenha esta página aberta durante a execução offline. Não recarregue sem conexão." : "Cache ainda não confirmado. Evite recarregar sem conexão."}</p>
