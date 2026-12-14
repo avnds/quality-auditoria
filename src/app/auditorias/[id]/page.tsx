@@ -416,6 +416,32 @@ export default function ExecucaoAuditoriaPage() {
         ["ABERTA", "EM_CORRECAO"].includes(auditoria.versao.status);
     useEffect(() => {
         if (!permiteOffline || carregando) return;
+        const elementos = [document.documentElement, document.body];
+        const anteriores = elementos.map(elemento => ({
+            valor: elemento.style.getPropertyValue("overscroll-behavior-x"),
+            prioridade: elemento.style.getPropertyPriority("overscroll-behavior-x"),
+        }));
+        const restaurar = () => elementos.forEach((elemento, indice) => {
+            const anterior = anteriores[indice];
+            if (anterior.valor) elemento.style.setProperty("overscroll-behavior-x", anterior.valor, anterior.prioridade);
+            else elemento.style.removeProperty("overscroll-behavior-x");
+        });
+        const atualizar = () => {
+            if (navigator.onLine) restaurar();
+            else elementos.forEach(elemento => elemento.style.setProperty("overscroll-behavior-x", "none"));
+        };
+        window.addEventListener("online", atualizar);
+        window.addEventListener("offline", atualizar);
+        atualizar();
+        return () => {
+            window.removeEventListener("online", atualizar);
+            window.removeEventListener("offline", atualizar);
+            restaurar();
+        };
+    }, [permiteOffline, carregando]);
+
+    useEffect(() => {
+        if (!permiteOffline || carregando) return;
         const chave = "qualityOfflineNavigationGuard";
         const endereco = window.location.href;
         let protegido = false;
@@ -1812,6 +1838,11 @@ export default function ExecucaoAuditoriaPage() {
                     <section className="mb-4 rounded-xl border border-ui-border bg-surface p-4 text-foreground shadow-sm" aria-live="polite">
                         <h2 className="font-semibold text-heading">Sincronização da auditoria</h2>
                         <p className="text-sm">{estadoOffline.online ? "Rede conectada" : "Sem conexão"}</p>
+                        {!estadoOffline.online && (
+                            <p className="mt-2 text-sm font-medium text-foreground">
+                                Proteção de navegação offline ativa. Restabeleça a conexão antes de sair desta página.
+                            </p>
+                        )}
                         <p className="text-sm">{cacheOffline === "confirmado" ? "Página armazenada no cache." : cacheOffline === "indisponivel" ? "Mantenha esta página aberta durante a execução offline. Não recarregue sem conexão." : "Cache ainda não confirmado. Evite recarregar sem conexão."}</p>
                         <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
                             <p>Respostas pendentes: <strong>{estadoOffline.respostas}</strong></p>
