@@ -415,6 +415,57 @@ export default function ExecucaoAuditoriaPage() {
     const permiteOffline = auditoria?.pode_responder === true &&
         ["ABERTA", "EM_CORRECAO"].includes(auditoria.versao.status);
     useEffect(() => {
+        if (!permiteOffline || carregando) return;
+        const chave = "qualityOfflineNavigationGuard";
+        const endereco = window.location.href;
+        let protegido = false;
+        let restaurando = false;
+
+        const proteger = () => {
+            if (navigator.onLine || protegido || window.location.href !== endereco) return;
+            // Preserva os dados internos do histórico do Next.js.
+            if (window.history.state?.[chave] !== endereco) {
+                window.history.pushState({ ...window.history.state, [chave]: endereco }, "", endereco);
+            }
+            protegido = true;
+        };
+
+        const interceptar = (evento: PopStateEvent) => {
+            if (!protegido || navigator.onLine) return;
+            if (window.location.href !== endereco) return;
+            // A entrada anterior tem a mesma URL; não deixa o router processar o retorno.
+            evento.stopImmediatePropagation();
+            if (evento.state?.[chave] === endereco) {
+                restaurando = false;
+                return;
+            }
+            if (!restaurando) {
+                restaurando = true;
+                window.history.forward();
+            }
+        };
+
+        const liberar = () => {
+            if (!navigator.onLine) return;
+            protegido = false;
+            restaurando = false;
+            if (window.location.href === endereco && window.history.state?.[chave] === endereco) {
+                window.history.back();
+            }
+        };
+
+        window.addEventListener("popstate", interceptar, true);
+        window.addEventListener("offline", proteger);
+        window.addEventListener("online", liberar);
+        proteger();
+        return () => {
+            window.removeEventListener("popstate", interceptar, true);
+            window.removeEventListener("offline", proteger);
+            window.removeEventListener("online", liberar);
+        };
+    }, [id, permiteOffline, carregando]);
+
+    useEffect(() => {
         if (!usuarioOffline || !versaoOffline || !permiteOffline || carregando) return;
         let ativo = true;
         const escopo = { usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline };
