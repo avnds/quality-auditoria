@@ -457,50 +457,48 @@ export default function ExecucaoAuditoriaPage() {
         if (!permiteOffline || carregando) return;
         const chave = "qualityOfflineNavigationGuard";
         const endereco = window.location.href;
-        let protegido = false;
+        let preparado = window.history.state?.[chave] === endereco;
         let restaurando = false;
 
-        const proteger = () => {
-            if (navigator.onLine || protegido || window.location.href !== endereco) return;
-            // Preserva os dados internos do histórico do Next.js.
-            if (window.history.state?.[chave] !== endereco) {
-                window.history.pushState({ ...window.history.state, [chave]: endereco }, "", endereco);
-            }
-            protegido = true;
+        const preparar = (evento: Event) => {
+            if (!evento.isTrusted || preparado || window.location.href !== endereco) return;
+            // Cria a entrada durante uma interação real, inclusive antes de perder a rede.
+            window.history.pushState({ ...window.history.state, [chave]: endereco }, "", endereco);
+            preparado = true;
         };
 
         const interceptar = (evento: PopStateEvent) => {
-            if (!protegido || navigator.onLine) return;
-            if (window.location.href !== endereco) return;
-            // A entrada anterior tem a mesma URL; não deixa o router processar o retorno.
-            evento.stopImmediatePropagation();
+            if (!preparado || window.location.href !== endereco) return;
             if (evento.state?.[chave] === endereco) {
                 restaurando = false;
+                if (!navigator.onLine) evento.stopImmediatePropagation();
                 return;
             }
-            if (!restaurando) {
+            if (restaurando) return;
+            evento.stopImmediatePropagation();
+            if (navigator.onLine) {
+                // Ignora a entrada auxiliar ao voltar com conexão.
+                preparado = false;
+                window.history.back();
+            } else {
                 restaurando = true;
                 window.history.forward();
             }
         };
 
-        const liberar = () => {
-            if (!navigator.onLine) return;
-            protegido = false;
+        const reconectar = () => {
             restaurando = false;
-            if (window.location.href === endereco && window.history.state?.[chave] === endereco) {
-                window.history.back();
-            }
         };
 
+        window.addEventListener("pointerup", preparar, true);
+        window.addEventListener("keydown", preparar, true);
         window.addEventListener("popstate", interceptar, true);
-        window.addEventListener("offline", proteger);
-        window.addEventListener("online", liberar);
-        proteger();
+        window.addEventListener("online", reconectar);
         return () => {
+            window.removeEventListener("pointerup", preparar, true);
+            window.removeEventListener("keydown", preparar, true);
             window.removeEventListener("popstate", interceptar, true);
-            window.removeEventListener("offline", proteger);
-            window.removeEventListener("online", liberar);
+            window.removeEventListener("online", reconectar);
         };
     }, [id, permiteOffline, carregando]);
 
