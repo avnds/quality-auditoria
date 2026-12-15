@@ -1,11 +1,12 @@
 "use client";
 
+import { registrosDoUsuarioOffline } from "@/lib/offline/registro-auditoria";
 import { bloquearAcessoOffline } from "@/lib/offline/bloquear-acesso";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function LogoutButton() {
+export default function LogoutButton({ usuarioId }: { usuarioId: string }) {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
 
@@ -13,6 +14,11 @@ export default function LogoutButton() {
         setLoading(true);
 
         try {
+            const pendencias = await registrosDoUsuarioOffline(usuarioId);
+            if ((pendencias.respostas || pendencias.evidencias) && !window.confirm(`Existem ${pendencias.respostas} resposta(s) e ${pendencias.evidencias} fotografia(s) pendentes. Sair e descartar os dados não sincronizados?`)) {
+                setLoading(false);
+                return;
+            }
             const response = await fetch("/api/auth/logout", {
                 method: "POST",
             });
@@ -22,6 +28,7 @@ export default function LogoutButton() {
             }
 
             await bloquearAcessoOffline();
+            await registrosDoUsuarioOffline(usuarioId, true);
             router.push("/login");
             router.refresh();
         } catch (error) {
