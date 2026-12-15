@@ -111,7 +111,8 @@ export function sincronizarRespostas(
 
 async function executar(
     escopo: EscopoOffline,
-    aoConfirmar: (itemId: string, respostaId: string) => void
+    aoConfirmar: (itemId: string, respostaId: string) => void,
+    operacaoPrioritaria?: string
 ): Promise<void> {
     if (!navigator.onLine) return;
     const url = "/api/auditorias/" + encodeURIComponent(escopo.auditoriaId);
