@@ -932,6 +932,30 @@ export default function ExecucaoAuditoriaPage() {
 
 
     const fotosEmGravacao = useRef(0);
+    const seletorFotoRef = useRef<HTMLInputElement | null>(null);
+    const [fotosProcessando, setFotosProcessando] = useState<Record<string, number>>({});
+
+    useEffect(() => () => {
+        seletorFotoRef.current?.remove();
+        seletorFotoRef.current = null;
+    }, []);
+
+    function abrirSeletorFoto(input: HTMLInputElement) {
+        seletorFotoRef.current?.remove();
+        seletorFotoRef.current = input;
+        input.style.position = "fixed";
+        input.style.left = "-10000px";
+        input.style.width = "1px";
+        input.style.height = "1px";
+        input.tabIndex = -1;
+        input.setAttribute("aria-hidden", "true");
+        input.addEventListener("cancel", () => {
+            input.remove();
+            if (seletorFotoRef.current === input) seletorFotoRef.current = null;
+        }, { once: true });
+        document.body.appendChild(input);
+        input.click();
+    }
 
     async function adicionarEvidencia(
         itemId: string,
@@ -964,6 +988,8 @@ export default function ExecucaoAuditoriaPage() {
         }
         input.onchange = async () => {
             const arquivo = input.files?.[0];
+            input.remove();
+            if (seletorFotoRef.current === input) seletorFotoRef.current = null;
 
             if (!arquivo) {
                 return;
@@ -979,6 +1005,7 @@ export default function ExecucaoAuditoriaPage() {
             }
 
             fotosEmGravacao.current++;
+            setFotosProcessando(atual => ({ ...atual, [itemId]: (atual[itemId] ?? 0) + 1 }));
             try {
                 setErroResposta((estadoAtual) => ({
                     ...estadoAtual,
@@ -1097,10 +1124,11 @@ export default function ExecucaoAuditoriaPage() {
                 }));
             } finally {
                 fotosEmGravacao.current--;
+                setFotosProcessando(atual => ({ ...atual, [itemId]: Math.max(0, (atual[itemId] ?? 1) - 1) }));
             }
         };
 
-        input.click();
+        abrirSeletorFoto(input);
     }
 
     const substituirEvidencia = async (
@@ -1127,6 +1155,8 @@ export default function ExecucaoAuditoriaPage() {
 
         input.onchange = async () => {
             const arquivo = input.files?.[0];
+            input.remove();
+            if (seletorFotoRef.current === input) seletorFotoRef.current = null;
 
             if (!arquivo) {
                 return;
@@ -1148,6 +1178,7 @@ export default function ExecucaoAuditoriaPage() {
 
 
             fotosEmGravacao.current++;
+            setFotosProcessando(atual => ({ ...atual, [itemId]: (atual[itemId] ?? 0) + 1 }));
             let gravadaLocalmente = false;
             try {
                 const pendente = await registrarEvidenciaPendente(escopo, {
@@ -1284,10 +1315,11 @@ export default function ExecucaoAuditoriaPage() {
                 );
             } finally {
                 fotosEmGravacao.current--;
+                setFotosProcessando(atual => ({ ...atual, [itemId]: Math.max(0, (atual[itemId] ?? 1) - 1) }));
             }
         };
 
-        input.click();
+        abrirSeletorFoto(input);
     };
     async function enviarParaValidacao() {
         if (!auditoria || !podeEditarAuditoria()) {
@@ -2533,6 +2565,9 @@ export default function ExecucaoAuditoriaPage() {
                                                                                             </div>
                                                                                         )}
 
+                                                                                        {(fotosProcessando[item.id] ?? 0) > 0 && (
+                                                                                            <p role="status" className="mt-2 text-sm text-slate-600 dark:text-slate-300">Processando fotografia…</p>
+                                                                                        )}
                                                                                         {erroResposta[item.id] && (
                                                                                             <p className="mt-2 text-sm font-medium text-red-600 dark:text-red-300">
                                                                                                 {erroResposta[item.id]}
