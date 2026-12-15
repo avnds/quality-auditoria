@@ -534,6 +534,7 @@ export default function ExecucaoAuditoriaPage() {
         let ativo = true;
         const escopo = { usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline };
         let sincronizando = false;
+        let operacaoPrioritaria: string | undefined;
         let precisaAtualizar = false;
         let falhasConsecutivas = 0;
         let proximaTentativa = 0;
@@ -562,10 +563,12 @@ export default function ExecucaoAuditoriaPage() {
                 precisaAtualizar = true;
                 emitirDiagnosticoOffline("Sincronização iniciada");
                 let falhou = false;
+            const alvoManual = operacaoPrioritaria;
+            operacaoPrioritaria = undefined;
             await sincronizarRespostas(escopo, (itemId, respostaId) => {
                 if (!ativo) return;
                 setRespostaIds(atual => ({ ...atual, [itemId]: respostaId }));
-            }).catch(erro => {
+            }, alvoManual).catch(erro => {
                 console.warn("Sincronização parcial:", erro);
                 falhou = true;
                 falhasConsecutivas++;
@@ -646,7 +649,9 @@ export default function ExecucaoAuditoriaPage() {
             agendar(0);
         };
         window.addEventListener("quality:offline:registro-alterado", registroAlterado);
-        const tentarNovamente = () => {
+        const tentarNovamente = (evento: Event) => {
+            const alvo = (evento as CustomEvent<string>).detail;
+            if (typeof alvo === "string") operacaoPrioritaria = alvo;
             proximaTentativa = 0;
             falhasConsecutivas = 0;
             if (!sincronizando) agendar(0);
@@ -2529,7 +2534,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                             <p className="text-xs">{f.tipo === "substituir" ? "Substituição pendente" : "Envio pendente"}</p>
                                                                                                                             {podeEditarAuditoria() && (
                                                                                                                                 <div className="mt-2 flex flex-col gap-1">
-                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border px-2 py-1 text-xs" onClick={() => window.dispatchEvent(new Event("quality:offline:tentar-novamente"))}>Tentar novamente</button>
+                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border px-2 py-1 text-xs" onClick={() => window.dispatchEvent(new CustomEvent("quality:offline:tentar-novamente", { detail: f.operacaoId }))}>Tentar novamente</button>
                                                                                                                                     <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border border-red-500 px-2 py-1 text-xs text-red-700 dark:text-red-300 disabled:opacity-50" onClick={() => void cancelarFotoPendente(f.operacaoId, f.itemId)}>{acoesFotoPendente[f.operacaoId] ? "Aguardando fila…" : "Cancelar envio"}</button>
                                                                                                                                 </div>
                                                                                                                             )}
