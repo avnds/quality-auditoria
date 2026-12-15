@@ -7,6 +7,11 @@ export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promi
     const controlador = new AbortController();
     const usuarioInicial = localStorage.getItem("quality:offline:usuario");
     const interromper = () => controlador.abort();
+    const operacaoId = opcoes.body instanceof FormData ? opcoes.body.get("operacaoId") : null;
+    const cancelarFoto = (evento: Event) => {
+        if (operacaoId && (evento as CustomEvent<string>).detail === operacaoId) interromper();
+    };
+    window.addEventListener("quality:offline:cancelar-foto", cancelarFoto);
     const verificarBloqueio = (evento: StorageEvent) => {
         if (evento.key === "quality:offline:bloqueio" || evento.key === null ||
             (evento.key === "quality:offline:usuario" && evento.newValue !== usuarioInicial)) interromper();
@@ -24,6 +29,7 @@ export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promi
         });
     } finally {
         clearTimeout(timer);
+        window.removeEventListener("quality:offline:cancelar-foto", cancelarFoto);
         window.removeEventListener("storage", verificarBloqueio);
         window.removeEventListener("quality:offline:logout", interromper);
     }
@@ -216,6 +222,8 @@ async function executar(
             if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
             await medirOffline("confirmação IndexedDB", () => confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId));
         } catch (erro) {
+            const recente = await lerRegistroOffline(escopo);
+            if (!recente?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
             itensComFalha.add(evidencia.itemId);
             falhas.push(erro instanceof Error ? erro.message : String(erro));
         }
