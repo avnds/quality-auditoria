@@ -998,10 +998,8 @@ export default function ExecucaoAuditoriaPage() {
                     respostaId
                 );
 
-                formData.append(
-                    "arquivo",
-                    arquivo
-                );
+                if (!pendente.arquivo) throw new Error("Fotografia local indisponível.");
+                formData.append("arquivo", pendente.arquivo, pendente.nomeArquivo ?? "foto.jpg");
 
                 await comFilaDeEnvio(escopo, async () => {
                 const atual = await lerRegistroOffline(escopo);
@@ -1148,10 +1146,6 @@ export default function ExecucaoAuditoriaPage() {
                 evidencia.id
             );
 
-            formData.append(
-                "arquivo",
-                arquivo
-            );
 
             fotosEmGravacao.current++;
             let gravadaLocalmente = false;
@@ -1160,6 +1154,8 @@ export default function ExecucaoAuditoriaPage() {
                     itemId, tipo: "substituir", evidenciaId: evidencia.id, arquivo, nomeArquivo: arquivo.name,
                 });
                 gravadaLocalmente = true;
+                if (!pendente.arquivo) throw new Error("Fotografia local indisponível.");
+                formData.append("arquivo", pendente.arquivo, pendente.nomeArquivo ?? "foto.jpg");
                 if (!navigator.onLine) {
                     setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
                     return;
