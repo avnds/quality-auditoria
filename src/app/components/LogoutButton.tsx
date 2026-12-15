@@ -12,13 +12,17 @@ export default function LogoutButton({ usuarioId }: { usuarioId: string }) {
 
     async function handleLogout() {
         setLoading(true);
+        const chaveLogout = "quality:logout:" + usuarioId;
+        const prazo = String(Date.now() + 120000);
 
         try {
+            localStorage.setItem(chaveLogout, prazo);
             const pendencias = await registrosDoUsuarioOffline(usuarioId);
             if ((pendencias.respostas || pendencias.evidencias) && !window.confirm(`Existem ${pendencias.respostas} resposta(s) e ${pendencias.evidencias} fotografia(s) pendentes. Sair e descartar os dados não sincronizados?`)) {
                 setLoading(false);
                 return;
             }
+            localStorage.setItem(chaveLogout, String(Date.now() + 120000));
             const response = await fetch("/api/auth/logout", {
                 method: "POST",
             });
@@ -39,6 +43,9 @@ export default function LogoutButton({ usuarioId }: { usuarioId: string }) {
         } catch (error) {
             console.error("Erro ao sair:", error);
             setLoading(false);
+        } finally {
+            localStorage.removeItem(chaveLogout);
+            window.dispatchEvent(new Event("quality:offline:tentar-novamente"));
         }
     }
 
