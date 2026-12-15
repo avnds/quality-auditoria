@@ -97,6 +97,9 @@ export async function atualizarRegistroOffline(
             let erro: unknown;
             pedido.onsuccess = () => {
                 try {
+                    if (localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId) {
+                        throw new Error("Autorização offline encerrada.");
+                    }
                     const atual = (pedido.result as RegistroOffline | undefined) ?? {
                         escopo, respostas: {}, evidencias: [], atualizadoEm: Date.now(),
                     };
