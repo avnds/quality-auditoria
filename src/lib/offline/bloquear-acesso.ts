@@ -1,4 +1,5 @@
 export async function bloquearAcessoOffline(): Promise<void> {
+    window.dispatchEvent(new Event("quality:offline:logout"));
     try {
         for (const chave of Object.keys(sessionStorage)) {
             if (chave.startsWith("quality:offline:")) sessionStorage.removeItem(chave);
