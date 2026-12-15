@@ -28,7 +28,12 @@ export default function LogoutButton({ usuarioId }: { usuarioId: string }) {
             }
 
             await bloquearAcessoOffline();
-            await registrosDoUsuarioOffline(usuarioId, true);
+            try {
+                await registrosDoUsuarioOffline(usuarioId, true);
+            } catch (erroLocal) {
+                console.error("Não foi possível limpar os registros locais:", erroLocal);
+                window.alert("Sessão encerrada, mas não foi possível limpar os dados locais. O acesso offline foi bloqueado.");
+            }
             router.push("/login");
             router.refresh();
         } catch (error) {
