@@ -1033,6 +1033,12 @@ export default function ExecucaoAuditoriaPage() {
 
             fotosEmGravacao.current++;
             setFotosProcessando(atual => ({ ...atual, [itemId]: (atual[itemId] ?? 0) + 1 }));
+            let indicadorLocalAtivo = true;
+            const concluirIndicadorLocal = () => {
+                if (!indicadorLocalAtivo) return;
+                indicadorLocalAtivo = false;
+                setFotosProcessando(atual => ({ ...atual, [itemId]: Math.max(0, (atual[itemId] ?? 1) - 1) }));
+            };
             try {
                 setErroResposta((estadoAtual) => ({
                     ...estadoAtual,
@@ -1041,6 +1047,7 @@ export default function ExecucaoAuditoriaPage() {
                 const pendente = await registrarEvidenciaPendente(escopo, {
                     itemId, tipo: "adicionar", arquivo, nomeArquivo: arquivo.name,
                 }, auditoria.setores.flatMap(s => s.secoes.flatMap(secao => secao.itens)).find(i => i.id === itemId)?.resposta?.evidencias.map(e => e.id) ?? []);
+                concluirIndicadorLocal();
                 if (!navigator.onLine || !respostaId) {
                     setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
                     return;
@@ -1151,7 +1158,7 @@ export default function ExecucaoAuditoriaPage() {
                 }));
             } finally {
                 fotosEmGravacao.current--;
-                setFotosProcessando(atual => ({ ...atual, [itemId]: Math.max(0, (atual[itemId] ?? 1) - 1) }));
+                concluirIndicadorLocal();
             }
         };
 
@@ -1206,12 +1213,19 @@ export default function ExecucaoAuditoriaPage() {
 
             fotosEmGravacao.current++;
             setFotosProcessando(atual => ({ ...atual, [itemId]: (atual[itemId] ?? 0) + 1 }));
+            let indicadorLocalAtivo = true;
+            const concluirIndicadorLocal = () => {
+                if (!indicadorLocalAtivo) return;
+                indicadorLocalAtivo = false;
+                setFotosProcessando(atual => ({ ...atual, [itemId]: Math.max(0, (atual[itemId] ?? 1) - 1) }));
+            };
             let gravadaLocalmente = false;
             try {
                 const pendente = await registrarEvidenciaPendente(escopo, {
                     itemId, tipo: "substituir", evidenciaId: evidencia.id, arquivo, nomeArquivo: arquivo.name,
                 });
                 gravadaLocalmente = true;
+                concluirIndicadorLocal();
                 if (!pendente.arquivo) throw new Error("Fotografia local indisponível.");
                 formData.append("arquivo", pendente.arquivo, pendente.nomeArquivo ?? "foto.jpg");
                 if (!navigator.onLine) {
@@ -1342,7 +1356,7 @@ export default function ExecucaoAuditoriaPage() {
                 );
             } finally {
                 fotosEmGravacao.current--;
-                setFotosProcessando(atual => ({ ...atual, [itemId]: Math.max(0, (atual[itemId] ?? 1) - 1) }));
+                concluirIndicadorLocal();
             }
         };
 
