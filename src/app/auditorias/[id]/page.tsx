@@ -2295,6 +2295,36 @@ export default function ExecucaoAuditoriaPage() {
                                         </div>
                                     </button>
 
+                                    {(() => {
+                                        const semFoto = setor.secoes.flatMap(secao => secao.itens
+                                            .filter(item => ["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(respostas[item.id]) &&
+                                                !item.resposta?.evidencias.length && !fotosLocais.some(f => f.itemId === item.id))
+                                            .map(item => ({ item, secao: secao.nome })));
+                                        if (!semFoto.length) return null;
+                                        return (
+                                            <div className="border-b border-red-200 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950/40 sm:px-6">
+                                                <p className="font-semibold text-[#c22a2e] dark:text-red-300">
+                                                    {semFoto.length} {semFoto.length === 1 ? "item sem evidência fotográfica" : "itens sem evidência fotográfica"}
+                                                </p>
+                                                <div className="mt-2 space-y-1">
+                                                    {semFoto.map(({ item, secao }) => (
+                                                        <button key={item.id} type="button"
+                                                            className="block w-full rounded-md border border-ui-border bg-surface px-3 py-2 text-left text-sm text-foreground hover:bg-muted-surface"
+                                                            onClick={() => {
+                                                                setSetoresAbertos(atual => ({ ...atual, [setor.auditoria_setor_id]: true }));
+                                                                requestAnimationFrame(() => requestAnimationFrame(() => {
+                                                                    document.getElementById("item-auditoria-" + item.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                                                }));
+                                                            }}>
+                                                            <span className="font-semibold">{secao} · Item {item.ordem}</span>
+                                                            <span className="block">{item.texto}</span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
+
                                     {/* SEÇÕES */}
                                     {setoresAbertos[setor.auditoria_setor_id] && (
                                         <div className="divide-y divide-ui-border">
@@ -2342,7 +2372,8 @@ export default function ExecucaoAuditoriaPage() {
                                                                     return (
                                                                         <div
                                                                             key={item.id}
-                                                                            className="rounded-lg border border-ui-border bg-muted-surface p-4"
+                                                                            id={"item-auditoria-" + item.id}
+                                                                            className="scroll-mt-28 rounded-lg border border-ui-border bg-muted-surface p-4"
                                                                         >
                                                                             <div className="flex gap-3">
                                                                                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted-surface text-sm font-bold text-foreground">
