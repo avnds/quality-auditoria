@@ -5,6 +5,14 @@ import { confirmarRespostaSincronizada } from "./respostas-pendentes";
 // Compatível com navegadores que não implementam AbortSignal.timeout.
 export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promise<Response> {
     const controlador = new AbortController();
+    const usuarioInicial = localStorage.getItem("quality:offline:usuario");
+    const interromper = () => controlador.abort();
+    const verificarBloqueio = (evento: StorageEvent) => {
+        if (evento.key === "quality:offline:bloqueio" || evento.key === null ||
+            (evento.key === "quality:offline:usuario" && evento.newValue !== usuarioInicial)) interromper();
+    };
+    window.addEventListener("storage", verificarBloqueio);
+    window.addEventListener("quality:offline:logout", interromper);
     const limite = opcoes.body instanceof FormData ? 90000 : 15000;
     const timer = setTimeout(() => controlador.abort(), limite);
     try {
@@ -16,6 +24,8 @@ export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promi
         });
     } finally {
         clearTimeout(timer);
+        window.removeEventListener("storage", verificarBloqueio);
+        window.removeEventListener("quality:offline:logout", interromper);
     }
 }
 
