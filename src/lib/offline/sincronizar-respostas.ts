@@ -128,9 +128,10 @@ async function executar(
     }
     const restante = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
     if (!restante || Object.keys(restante.respostas).length || !restante.evidencias.length) return;
-    const consulta = await medirOffline("consulta auditoria", () => fetchOffline(url, { cache: "no-store" }));
-    const atualizado = await consulta.json();
-    if (!consulta.ok || !atualizado.success || atualizado.auditoria?.usuario_id !== escopo.usuarioId ||
+    const houveRespostas = Object.keys(registro.respostas).length > 0;
+    const consulta = houveRespostas ? await medirOffline("consulta auditoria", () => consultarAuditoria(url)) : null;
+    const atualizado = consulta ? await consulta.json() : dados;
+    if ((consulta && !consulta.ok) || !atualizado.success || atualizado.auditoria?.usuario_id !== escopo.usuarioId ||
         atualizado.auditoria?.versao?.id !== escopo.versaoId || !atualizado.auditoria?.pode_responder ||
         !["ABERTA", "EM_CORRECAO"].includes(atualizado.auditoria.versao.status)) {
         throw new Error("Não foi possível validar as respostas das evidências.");
@@ -147,14 +148,24 @@ async function executar(
                 setor.secoes.flatMap(secao => secao.itens)
         ) as { id: string; resposta?: { id: string; resultado: string } }[];
         const resposta = itens.find(item => item.id === evidencia.itemId)?.resposta;
-        if (!resposta || !["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(resposta.resultado)) continue;
-        if (evidencia.tipo === "remover" || !evidencia.arquivo) continue;
+        if (!resposta || !["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(resposta.resultado)) {
+            itensComFalha.add(evidencia.itemId);
+            falhas.push("Fotografia pendente sem resposta compatível.");
+            emitirDiagnosticoOffline("Fotografia bloqueada", "Resposta incompatível ou ausente");
+            continue;
+        }
+        if (evidencia.tipo === "remover" || !evidencia.arquivo) {
+            itensComFalha.add(evidencia.itemId);
+            falhas.push("Operação de fotografia incompatível ou arquivo indisponível.");
+            emitirDiagnosticoOffline("Fotografia bloqueada", "Operação incompatível ou arquivo indisponível");
+            continue;
+        }
         if (itensComFalha.has(evidencia.itemId)) continue;
         try {
             const nome = evidencia.nomeArquivo || "evidencia.jpg";
             const arquivo = evidencia.arquivo;
             if (!arquivo.size) throw new Error("Não foi possível recuperar os bytes da fotografia.");
-            if (evidencia.tipo !== "adicionar" && !evidencia.evidenciaId) continue;
+            if (evidencia.tipo !== "adicionar" && !evidencia.evidenciaId) throw new Error("Fotografia original não identificada.");
             const enviar = (blob: Blob) => {
                 const inicioForm = performance.now();
                 const form = new FormData();
