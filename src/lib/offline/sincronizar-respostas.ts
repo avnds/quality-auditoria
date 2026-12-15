@@ -100,12 +100,13 @@ export async function comFilaDeEnvio<T>(escopo: EscopoOffline, tarefa: () => Pro
 
 export function sincronizarRespostas(
     escopo: EscopoOffline,
-    aoConfirmar: (itemId: string, respostaId: string) => void
+    aoConfirmar: (itemId: string, respostaId: string) => void,
+    operacaoPrioritaria?: string
 ): Promise<void> {
     const chave = JSON.stringify([escopo.usuarioId, escopo.auditoriaId, escopo.versaoId]);
     const existente = emExecucao.get(chave);
     if (existente) return existente;
-    return comFilaDeEnvio(escopo, () => executar(escopo, aoConfirmar));
+    return comFilaDeEnvio(escopo, () => executar(escopo, aoConfirmar, operacaoPrioritaria));
 }
 
 async function executar(
@@ -158,7 +159,9 @@ async function executar(
     }
     const itensComFalha = new Set<string>();
     const falhas: string[] = [];
-    for (const evidencia of restante.evidencias) {
+    const alvo = restante.evidencias.find(e => e.operacaoId === operacaoPrioritaria);
+    const fila = alvo ? restante.evidencias.filter(e => e.itemId === alvo.itemId) : restante.evidencias;
+    for (const evidencia of fila) {
         if (!navigator.onLine || (logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId)) return;
         const atual = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
         if (!atual?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
