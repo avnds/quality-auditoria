@@ -946,11 +946,9 @@ export default function ExecucaoAuditoriaPage() {
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         setAcoesFotoPendente(atual => ({ ...atual, [operacaoId]: true }));
         try {
-            await comFilaDeEnvio(escopo, async () => {
-                const registro = await lerRegistroOffline(escopo);
-                if (!registro?.evidencias.some(e => e.operacaoId === operacaoId)) return;
-                await confirmarEvidenciaSincronizada(escopo, operacaoId);
-            });
+            // Retira a operação imediatamente, sem aguardar o restante da fila.
+            // Um envio já recebido pelo servidor pode ser concluído.
+            await confirmarEvidenciaSincronizada(escopo, operacaoId);
             setFotoLocalAberta(atual => atual === operacaoId ? null : atual);
             setErroResposta(atual => ({ ...atual, [itemId]: "" }));
         } catch {
