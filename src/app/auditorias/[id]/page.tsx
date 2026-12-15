@@ -330,10 +330,10 @@ export default function ExecucaoAuditoriaPage() {
 
                 if (auditoriaCarregada.pode_responder && ["ABERTA", "EM_CORRECAO"].includes(auditoriaCarregada.versao.status)) {
                     try {
+                        if (!recuperadaLocalmente) localStorage.setItem("quality:offline:usuario", auditoriaCarregada.usuario_id);
                         if (!recuperadaLocalmente) await guardarSnapshotOffline({
                             usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id,
                         }, auditoriaCarregada);
-                        if (!recuperadaLocalmente) localStorage.setItem("quality:offline:usuario", auditoriaCarregada.usuario_id);
                         if (!recuperadaLocalmente) sessionStorage.setItem(`quality:offline:${id}`, JSON.stringify({ usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id }));
                         const pendentes = await listarRespostasPendentes({
                             usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id,
