@@ -646,11 +646,18 @@ export default function ExecucaoAuditoriaPage() {
             agendar(0);
         };
         window.addEventListener("quality:offline:registro-alterado", registroAlterado);
+        const tentarNovamente = () => {
+            proximaTentativa = 0;
+            falhasConsecutivas = 0;
+            if (!sincronizando) agendar(0);
+        };
+        window.addEventListener("quality:offline:tentar-novamente", tentarNovamente);
         window.addEventListener("online", sincronizar);
         document.addEventListener("visibilitychange", sincronizar);
         sincronizar();
         return () => {
             ativo = false;
+            window.removeEventListener("quality:offline:tentar-novamente", tentarNovamente);
             window.removeEventListener("online", sincronizar);
             document.removeEventListener("visibilitychange", sincronizar);
             window.removeEventListener("quality:offline:registro-alterado", registroAlterado);
@@ -930,6 +937,28 @@ export default function ExecucaoAuditoriaPage() {
         }
     }
 
+
+    const [acoesFotoPendente, setAcoesFotoPendente] = useState<Record<string, boolean>>({});
+
+    async function cancelarFotoPendente(operacaoId: string, itemId: string) {
+        if (!auditoria || !podeEditarAuditoria() || acoesFotoPendente[operacaoId]) return;
+        if (!window.confirm("Cancelar esta fotografia pendente? Se o envio já tiver sido concluído, a fotografia será preservada no servidor.")) return;
+        const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
+        setAcoesFotoPendente(atual => ({ ...atual, [operacaoId]: true }));
+        try {
+            await comFilaDeEnvio(escopo, async () => {
+                const registro = await lerRegistroOffline(escopo);
+                if (!registro?.evidencias.some(e => e.operacaoId === operacaoId)) return;
+                await confirmarEvidenciaSincronizada(escopo, operacaoId);
+            });
+            setFotoLocalAberta(atual => atual === operacaoId ? null : atual);
+            setErroResposta(atual => ({ ...atual, [itemId]: "" }));
+        } catch {
+            setErroResposta(atual => ({ ...atual, [itemId]: "Não foi possível cancelar a fotografia. Tente novamente." }));
+        } finally {
+            setAcoesFotoPendente(atual => ({ ...atual, [operacaoId]: false }));
+        }
+    }
 
     const fotosEmGravacao = useRef(0);
     const seletorFotoRef = useRef<HTMLInputElement | null>(null);
@@ -2454,6 +2483,12 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                         <div key={f.operacaoId} className="rounded-lg border p-2">
                                                                                                                             <button type="button" onClick={() => setFotoLocalAberta(f.operacaoId)} aria-label="Ampliar foto pendente"><img src={f.url} alt="Evidência salva no dispositivo" className="h-24 w-24 rounded object-cover" /></button>
                                                                                                                             <p className="text-xs">{f.tipo === "substituir" ? "Substituição pendente" : "Envio pendente"}</p>
+                                                                                                                            {podeEditarAuditoria() && (
+                                                                                                                                <div className="mt-2 flex flex-col gap-1">
+                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border px-2 py-1 text-xs" onClick={() => window.dispatchEvent(new Event("quality:offline:tentar-novamente"))}>Tentar novamente</button>
+                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border border-red-500 px-2 py-1 text-xs text-red-700 dark:text-red-300 disabled:opacity-50" onClick={() => void cancelarFotoPendente(f.operacaoId, f.itemId)}>{acoesFotoPendente[f.operacaoId] ? "Aguardando fila…" : "Cancelar envio"}</button>
+                                                                                                                                </div>
+                                                                                                                            )}
                                                                                                                         </div>
                                                                                                                     ))}
                                                                                                                 </div>
