@@ -949,6 +949,7 @@ export default function ExecucaoAuditoriaPage() {
             // Retira a operação imediatamente, sem aguardar o restante da fila.
             // Um envio já recebido pelo servidor pode ser concluído.
             await confirmarEvidenciaSincronizada(escopo, operacaoId);
+            window.dispatchEvent(new CustomEvent("quality:offline:cancelar-foto", { detail: operacaoId }));
             setFotoLocalAberta(atual => atual === operacaoId ? null : atual);
             setErroResposta(atual => ({ ...atual, [itemId]: "" }));
         } catch {
