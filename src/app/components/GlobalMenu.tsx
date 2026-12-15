@@ -150,7 +150,7 @@ export default async function GlobalMenu() {
 
                     <div className="flex shrink-0 flex-col items-end gap-1 py-2">
                         <ThemeSelector />
-                        <LogoutButton />
+                        <LogoutButton usuarioId={usuario.id} />
                     </div>
                 </div>
             </div>
