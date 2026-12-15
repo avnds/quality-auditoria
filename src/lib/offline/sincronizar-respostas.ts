@@ -1,4 +1,4 @@
-import { lerRegistroOffline, type EscopoOffline } from "./registro-auditoria";
+import { lerRegistroOffline, logoutOfflineEmCurso, type EscopoOffline } from "./registro-auditoria";
 import { confirmarEvidenciaSincronizada } from "./evidencias-pendentes";
 import { confirmarRespostaSincronizada } from "./respostas-pendentes";
 
@@ -75,7 +75,7 @@ const emExecucao = new Map<string, Promise<void>>();
 export async function comFilaDeEnvio<T>(escopo: EscopoOffline, tarefa: () => Promise<T>): Promise<T> {
     const chave = JSON.stringify([escopo.usuarioId, escopo.auditoriaId, escopo.versaoId]);
     const verificarAutorizacao = () => {
-        if (localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId) throw new Error("Autorização offline encerrada.");
+        if ((logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId)) throw new Error("Autorização offline encerrada.");
     };
     const anterior = emExecucao.get(chave) ?? Promise.resolve();
     const atual = anterior.catch(() => {}).then(async () => {
@@ -120,7 +120,7 @@ async function executar(
         throw new Error("A auditoria não está autorizada para sincronização.");
     }
     for (const resposta of Object.values(registro.respostas)) {
-        if (!navigator.onLine || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId) return;
+        if (!navigator.onLine || (logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId)) return;
         const atual = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
         if (!Object.values(atual?.respostas ?? {}).some(r => r.revisao === resposta.revisao)) continue;
         const retorno = await fetchOffline(url + "/respostas", {
@@ -153,7 +153,7 @@ async function executar(
     const itensComFalha = new Set<string>();
     const falhas: string[] = [];
     for (const evidencia of restante.evidencias) {
-        if (!navigator.onLine || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId) return;
+        if (!navigator.onLine || (logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId)) return;
         const atual = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
         if (!atual?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
         if (Object.keys(atual.respostas).length) return;
@@ -181,7 +181,7 @@ async function executar(
             if (!arquivo.size) throw new Error("Não foi possível recuperar os bytes da fotografia.");
             if (evidencia.tipo !== "adicionar" && !evidencia.evidenciaId) throw new Error("Fotografia original não identificada.");
             const enviar = (blob: Blob) => {
-                if (localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId) throw new Error("Autorização offline encerrada.");
+                if ((logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId)) throw new Error("Autorização offline encerrada.");
                 const inicioForm = performance.now();
                 const form = new FormData();
                 form.append("arquivo", blob, nome);
