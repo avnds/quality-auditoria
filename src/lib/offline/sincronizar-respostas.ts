@@ -1,5 +1,5 @@
 import { lerRegistroOffline, logoutOfflineEmCurso, type EscopoOffline } from "./registro-auditoria";
-import { confirmarEvidenciaSincronizada } from "./evidencias-pendentes";
+import { confirmarEvidenciaSincronizada, prepararEvidenciaPendenteParaEnvio } from "./evidencias-pendentes";
 import { confirmarRespostaSincronizada } from "./respostas-pendentes";
 
 // Compatível com navegadores que não implementam AbortSignal.timeout.
@@ -186,8 +186,13 @@ async function executar(
         }
         if (itensComFalha.has(evidencia.itemId)) continue;
         try {
-            const nome = evidencia.nomeArquivo || "evidencia.jpg";
-            const arquivo = evidencia.arquivo;
+            const preparada = await medirOffline("preparação fotografia pendente", () => prepararEvidenciaPendenteParaEnvio(escopo, evidencia.operacaoId));
+            if (!preparada?.arquivo) continue;
+            const conferido = await lerRegistroOffline(escopo);
+            if (!conferido?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
+            if (Object.keys(conferido.respostas).length || !navigator.onLine || document.hidden) return;
+            const nome = preparada.nomeArquivo || "evidencia.jpg";
+            const arquivo = preparada.arquivo;
             if (!arquivo.size) throw new Error("Não foi possível recuperar os bytes da fotografia.");
             if (evidencia.tipo !== "adicionar" && !evidencia.evidenciaId) throw new Error("Fotografia original não identificada.");
             const enviar = (blob: Blob) => {
