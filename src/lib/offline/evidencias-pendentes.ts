@@ -23,12 +23,18 @@ export async function registrarEvidenciaPendente(
         arquivo = new Blob([bytes], { type: arquivo.type });
     }
     let nomeArquivo = alteracao.nomeArquivo;
+    let bloqueioEnvio: EvidenciaOffline["bloqueioEnvio"];
     if (alteracao.tipo !== "remover" && arquivo) {
         const original = arquivo;
-        arquivo = await compactarFotografia(original);
-        if (arquivo !== original) nomeArquivo = nomeFotografiaCompactada(nomeArquivo, arquivo);
+        try {
+            arquivo = await compactarFotografia(original);
+            if (arquivo !== original) nomeArquivo = nomeFotografiaCompactada(nomeArquivo, arquivo);
+        } catch {
+            arquivo = original;
+            bloqueioEnvio = "COMPACTACAO";
+        }
     }
-    const operacao: EvidenciaOffline = { ...alteracao, arquivo, nomeArquivo, operacaoId: crypto.randomUUID() };
+    const operacao: EvidenciaOffline = { ...alteracao, arquivo, nomeArquivo, bloqueioEnvio, operacaoId: crypto.randomUUID() };
     await atualizarRegistroOffline(escopo, (atual) => {
         if (alteracao.tipo === "adicionar") {
             const snapshot = atual.snapshot as { setores?: { secoes: { itens: { id: string; resposta?: { evidencias: { id: string }[] } | null }[] }[] }[] } | undefined;
