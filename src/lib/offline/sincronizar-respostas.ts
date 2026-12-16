@@ -1,12 +1,14 @@
 import { lerRegistroOffline, logoutOfflineEmCurso, type EscopoOffline } from "./registro-auditoria";
 import { confirmarEvidenciaSincronizada } from "./evidencias-pendentes";
 import { confirmarRespostaSincronizada } from "./respostas-pendentes";
+import { iniciarTentativaFoto, registrarAdiamentoFotos, registrarFalhaRetornoFoto } from "./diagnostico-fotos";
 
 // Compatível com navegadores que não implementam AbortSignal.timeout.
 export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promise<Response> {
     const controlador = new AbortController();
     const usuarioInicial = localStorage.getItem("quality:offline:usuario");
-    const interromper = () => controlador.abort();
+    let cancelamentoVoluntario = false;
+    const interromper = () => { cancelamentoVoluntario = true; controlador.abort(); };
     const operacaoId = opcoes.body instanceof FormData ? opcoes.body.get("operacaoId") : null;
     const cancelarFoto = (evento: Event) => {
         if (operacaoId && (evento as CustomEvent<string>).detail === operacaoId) interromper();
@@ -20,18 +22,40 @@ export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promi
     window.addEventListener("quality:offline:logout", interromper);
     const limite = opcoes.body instanceof FormData ? 90000 : 15000;
     const timer = setTimeout(() => controlador.abort(), limite);
+    let concluirTentativa: ((falhou: boolean) => void) | undefined;
+    let falhou = false;
     try {
-        const resposta = await medirOffline("HTTP cabeçalhos", () => fetch(url, { ...opcoes, signal: controlador.signal }));
+        const resposta = await medirOffline("HTTP cabeçalhos", () => {
+            if (typeof operacaoId === "string") concluirTentativa = iniciarTentativaFoto(operacaoId);
+            return fetch(url, { ...opcoes, signal: controlador.signal });
+        });
         // Consome o corpo dentro do prazo, não apenas os cabeçalhos.
         const corpo = await medirOffline("HTTP corpo", () => resposta.arrayBuffer());
+        falhou = !resposta.ok;
         return new Response(corpo.byteLength ? corpo : null, {
             status: resposta.status, statusText: resposta.statusText, headers: resposta.headers,
         });
+    } catch (erro) {
+        falhou = true;
+        throw erro;
     } finally {
+        concluirTentativa?.(falhou && !cancelamentoVoluntario);
         clearTimeout(timer);
         window.removeEventListener("quality:offline:cancelar-foto", cancelarFoto);
         window.removeEventListener("storage", verificarBloqueio);
         window.removeEventListener("quality:offline:logout", interromper);
+    }
+}
+
+// O diagnóstico distingue falhas HTTP de respostas bem-sucedidas sem evidência válida.
+export async function lerRetornoFoto(retorno: Response, operacaoId: string) {
+    try {
+        const dados = await retorno.json();
+        if (retorno.ok && !dados?.evidencia?.id) registrarFalhaRetornoFoto(operacaoId);
+        return dados;
+    } catch (erro) {
+        if (retorno.ok) registrarFalhaRetornoFoto(operacaoId);
+        throw erro;
     }
 }
 
@@ -100,19 +124,17 @@ export async function comFilaDeEnvio<T>(escopo: EscopoOffline, tarefa: () => Pro
 
 export function sincronizarRespostas(
     escopo: EscopoOffline,
-    aoConfirmar: (itemId: string, respostaId: string) => void,
-    operacaoPrioritaria?: string
+    aoConfirmar: (itemId: string, respostaId: string) => void
 ): Promise<void> {
     const chave = JSON.stringify([escopo.usuarioId, escopo.auditoriaId, escopo.versaoId]);
     const existente = emExecucao.get(chave);
     if (existente) return existente;
-    return comFilaDeEnvio(escopo, () => executar(escopo, aoConfirmar, operacaoPrioritaria));
+    return comFilaDeEnvio(escopo, () => executar(escopo, aoConfirmar));
 }
 
 async function executar(
     escopo: EscopoOffline,
-    aoConfirmar: (itemId: string, respostaId: string) => void,
-    operacaoPrioritaria?: string
+    aoConfirmar: (itemId: string, respostaId: string) => void
 ): Promise<void> {
     if (!navigator.onLine) return;
     const url = "/api/auditorias/" + encodeURIComponent(escopo.auditoriaId);
@@ -149,7 +171,11 @@ async function executar(
         aoConfirmar(resposta.itemId, String(data.resposta.id));
     }
     const restante = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
-    if (!restante || Object.keys(restante.respostas).length || !restante.evidencias.length) return;
+    if (!restante || !restante.evidencias.length) return;
+    if (Object.keys(restante.respostas).length) {
+        registrarAdiamentoFotos(restante.evidencias.map(e => e.operacaoId));
+        return;
+    }
     const houveRespostas = Object.keys(registro.respostas).length > 0;
     const consulta = houveRespostas ? await medirOffline("consulta auditoria", () => consultarAuditoria(url)) : null;
     const atualizado = consulta ? await consulta.json() : dados;
@@ -160,13 +186,20 @@ async function executar(
     }
     const itensComFalha = new Set<string>();
     const falhas: string[] = [];
-    const alvo = restante.evidencias.find(e => e.operacaoId === operacaoPrioritaria);
-    const fila = alvo ? restante.evidencias.filter(e => e.itemId === alvo.itemId) : restante.evidencias;
-    for (const evidencia of fila) {
+    const loteInicial = new Set(restante.evidencias.map(e => e.operacaoId));
+    const visitadas = new Set<string>();
+    // A leitura por foto já existia. Respeita a posição atual sem ampliar o lote.
+    for (let posicao = 0; posicao < loteInicial.size; posicao++) {
         if (!navigator.onLine || (logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId)) return;
         const atual = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
-        if (!atual?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
-        if (Object.keys(atual.respostas).length) return;
+        if (!atual) return;
+        if (Object.keys(atual.respostas).length) {
+            registrarAdiamentoFotos(atual.evidencias.filter(e => !visitadas.has(e.operacaoId)).map(e => e.operacaoId));
+            return;
+        }
+        const evidencia = atual.evidencias.find(e => !visitadas.has(e.operacaoId));
+        if (!evidencia || !loteInicial.has(evidencia.operacaoId)) break;
+        visitadas.add(evidencia.operacaoId);
         const itens = atualizado.auditoria.setores.flatMap(
             (setor: { secoes: { itens: { id: string; resposta?: { id: string; resultado: string } }[] }[] }) =>
                 setor.secoes.flatMap(secao => secao.itens)
@@ -215,14 +248,19 @@ async function executar(
                 if (!navigator.onLine || document.hidden) throw erro;
                 const recente = await lerRegistroOffline(escopo);
                 const pendente = recente?.evidencias.find(e => e.operacaoId === evidencia.operacaoId);
-                if (!pendente?.arquivo || Object.keys(recente?.respostas ?? {}).length) throw erro;
+                if (!pendente?.arquivo || Object.keys(recente?.respostas ?? {}).length) {
+                    if (pendente?.arquivo && Object.keys(recente?.respostas ?? {}).length) {
+                        registrarAdiamentoFotos([evidencia.operacaoId]);
+                    }
+                    throw erro;
+                }
                 const original = pendente.arquivo;
                 const reconstruido = await medirOffline("reconstrução fotografia iOS", async () =>
                     new File([await original.arrayBuffer()], nome, { type: original.type }));
                 if (!reconstruido.size || reconstruido.size !== original.size) throw erro;
                 retorno = await enviar(reconstruido);
             }
-            const data = await retorno.json();
+            const data = await lerRetornoFoto(retorno, evidencia.operacaoId);
             if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
             await medirOffline("confirmação IndexedDB", () => confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId));
         } catch (erro) {

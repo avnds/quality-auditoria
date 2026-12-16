@@ -21,6 +21,7 @@ export type EvidenciaOffline = {
     tipo: "adicionar" | "substituir" | "remover";
     arquivo?: Blob;
     nomeArquivo?: string;
+    reenvioSolicitado?: boolean;
 };
 
 export type RegistroOffline = {

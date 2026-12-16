@@ -4,6 +4,7 @@ import {
     type EscopoOffline,
     type RespostaOffline,
 } from "./registro-auditoria";
+import { limparDiagnosticoFoto } from "./diagnostico-fotos";
 
 export type AlteracaoResposta = Omit<RespostaOffline, "revisao">;
 
@@ -17,13 +18,17 @@ export async function registrarRespostaPendente(
     alteracao: AlteracaoResposta
 ): Promise<RespostaOffline> {
     const resposta = { ...alteracao, revisao: crypto.randomUUID() };
-    await atualizarRegistroOffline(escopo, (atual) => ({
-        ...atual,
-        respostas: { ...atual.respostas, [chaveResposta(resposta)]: resposta },
-        evidencias: resposta.resultado === "CONFORME" || resposta.resultado === "NAO_APLICAVEL"
-            ? atual.evidencias.filter(e => e.itemId !== resposta.itemId)
-            : atual.evidencias,
-    }));
+    let fotosRemovidas: string[] = [];
+    await atualizarRegistroOffline(escopo, (atual) => {
+        const removerFotos = resposta.resultado === "CONFORME" || resposta.resultado === "NAO_APLICAVEL";
+        if (removerFotos) fotosRemovidas = atual.evidencias.filter(e => e.itemId === resposta.itemId).map(e => e.operacaoId);
+        return {
+            ...atual,
+            respostas: { ...atual.respostas, [chaveResposta(resposta)]: resposta },
+            evidencias: removerFotos ? atual.evidencias.filter(e => e.itemId !== resposta.itemId) : atual.evidencias,
+        };
+    });
+    fotosRemovidas.forEach(limparDiagnosticoFoto);
     return resposta;
 }
 
