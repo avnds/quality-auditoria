@@ -35,6 +35,10 @@ const BANCO = "quality-auditorias-offline";
 const STORE = "execucoes";
 const VERSAO = 1;
 
+export function logoutOfflineEmCurso(usuarioId: string): boolean {
+    return Number(localStorage.getItem("quality:logout:" + usuarioId) ?? 0) > Date.now();
+}
+
 function chave(escopo: EscopoOffline): string {
     if (!escopo.usuarioId || !escopo.auditoriaId || !escopo.versaoId) {
         throw new Error("Escopo offline incompleto.");
@@ -97,6 +101,9 @@ export async function atualizarRegistroOffline(
             let erro: unknown;
             pedido.onsuccess = () => {
                 try {
+                    if (logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId) {
+                        throw new Error("Autorização offline encerrada.");
+                    }
                     const atual = (pedido.result as RegistroOffline | undefined) ?? {
                         escopo, respostas: {}, evidencias: [], atualizadoEm: Date.now(),
                     };
@@ -121,4 +128,34 @@ export async function atualizarRegistroOffline(
 
 export async function guardarSnapshotOffline(escopo: EscopoOffline, snapshot: unknown): Promise<void> {
     await atualizarRegistroOffline(escopo, atual => ({ ...atual, snapshot }));
+}
+
+
+// Usado exclusivamente pelo fluxo de logout explícito.
+export async function registrosDoUsuarioOffline(usuarioId: string, excluir = false): Promise<{ respostas: number; evidencias: number }> {
+    if (!usuarioId) throw new Error("Usuário offline não identificado.");
+    const db = await abrirBanco();
+    try {
+        return await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, excluir ? "readwrite" : "readonly");
+            const pedido = tx.objectStore(STORE).openCursor();
+            const totais = { respostas: 0, evidencias: 0 };
+            pedido.onsuccess = () => {
+                const cursor = pedido.result;
+                if (!cursor) return;
+                const registro = cursor.value as RegistroOffline;
+                if (registro.escopo.usuarioId === usuarioId) {
+                    totais.respostas += Object.keys(registro.respostas).length;
+                    totais.evidencias += registro.evidencias.length;
+                    if (excluir) cursor.delete();
+                }
+                cursor.continue();
+            };
+            tx.oncomplete = () => resolve(totais);
+            tx.onabort = () => reject(tx.error ?? new Error("Operação offline interrompida."));
+            tx.onerror = () => reject(tx.error ?? new Error("Falha ao consultar dados offline."));
+        });
+    } finally {
+        db.close();
+    }
 }

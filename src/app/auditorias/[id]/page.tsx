@@ -330,10 +330,10 @@ export default function ExecucaoAuditoriaPage() {
 
                 if (auditoriaCarregada.pode_responder && ["ABERTA", "EM_CORRECAO"].includes(auditoriaCarregada.versao.status)) {
                     try {
+                        if (!recuperadaLocalmente) localStorage.setItem("quality:offline:usuario", auditoriaCarregada.usuario_id);
                         if (!recuperadaLocalmente) await guardarSnapshotOffline({
                             usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id,
                         }, auditoriaCarregada);
-                        if (!recuperadaLocalmente) localStorage.setItem("quality:offline:usuario", auditoriaCarregada.usuario_id);
                         if (!recuperadaLocalmente) sessionStorage.setItem(`quality:offline:${id}`, JSON.stringify({ usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id }));
                         const pendentes = await listarRespostasPendentes({
                             usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id,
@@ -415,10 +415,126 @@ export default function ExecucaoAuditoriaPage() {
     const permiteOffline = auditoria?.pode_responder === true &&
         ["ABERTA", "EM_CORRECAO"].includes(auditoria.versao.status);
     useEffect(() => {
+        if (!permiteOffline || carregando) return;
+        const elementos = [document.documentElement, document.body];
+        const propriedades = ["overscroll-behavior-x", "overscroll-behavior-y"];
+        const anteriores = elementos.flatMap(elemento => propriedades.map(propriedade => ({
+            elemento,
+            propriedade,
+            valor: elemento.style.getPropertyValue(propriedade),
+            prioridade: elemento.style.getPropertyPriority(propriedade),
+        })));
+        const restaurar = () => anteriores.forEach(({ elemento, propriedade, valor, prioridade }) => {
+            if (valor) elemento.style.setProperty(propriedade, valor, prioridade);
+            else elemento.style.removeProperty(propriedade);
+        });
+        let inicioBorda: { x: number; y: number } | null = null;
+        const iniciarGesto = (evento: TouchEvent) => {
+            inicioBorda = null;
+            if (navigator.onLine || evento.touches.length !== 1) return;
+            const toque = evento.touches[0];
+            if (toque.clientX <= 24 || toque.clientX >= window.innerWidth - 24) {
+                inicioBorda = { x: toque.clientX, y: toque.clientY };
+            }
+        };
+        const protegerGesto = (evento: TouchEvent) => {
+            if (navigator.onLine || !inicioBorda || evento.touches.length !== 1) return;
+            const toque = evento.touches[0];
+            const dx = toque.clientX - inicioBorda.x;
+            const dy = toque.clientY - inicioBorda.y;
+            if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.5 && evento.cancelable) {
+                evento.preventDefault();
+            }
+        };
+        const encerrarGesto = () => { inicioBorda = null; };
+        document.addEventListener("touchstart", iniciarGesto, { passive: true, capture: true });
+        document.addEventListener("touchmove", protegerGesto, { passive: false, capture: true });
+        document.addEventListener("touchend", encerrarGesto, true);
+        document.addEventListener("touchcancel", encerrarGesto, true);
+        const confirmarSaida = (evento: BeforeUnloadEvent) => {
+            if (navigator.onLine) return;
+            evento.preventDefault();
+            evento.returnValue = "";
+        };
+        const atualizar = () => {
+            if (navigator.onLine) {
+                restaurar();
+                window.removeEventListener("beforeunload", confirmarSaida);
+            } else {
+                anteriores.forEach(({ elemento, propriedade }) => elemento.style.setProperty(propriedade, "none"));
+                window.addEventListener("beforeunload", confirmarSaida);
+            }
+        };
+        window.addEventListener("online", atualizar);
+        window.addEventListener("offline", atualizar);
+        atualizar();
+        return () => {
+            window.removeEventListener("online", atualizar);
+            window.removeEventListener("offline", atualizar);
+            window.removeEventListener("beforeunload", confirmarSaida);
+            document.removeEventListener("touchstart", iniciarGesto, true);
+            document.removeEventListener("touchmove", protegerGesto, true);
+            document.removeEventListener("touchend", encerrarGesto, true);
+            document.removeEventListener("touchcancel", encerrarGesto, true);
+            restaurar();
+        };
+    }, [permiteOffline, carregando]);
+
+    useEffect(() => {
+        if (!permiteOffline || carregando) return;
+        const chave = "qualityOfflineNavigationGuard";
+        const endereco = window.location.href;
+        let preparado = window.history.state?.[chave] === endereco;
+        let restaurando = false;
+
+        const preparar = (evento: Event) => {
+            if (!evento.isTrusted || preparado || window.location.href !== endereco) return;
+            // Cria a entrada durante uma interação real, inclusive antes de perder a rede.
+            window.history.pushState({ ...window.history.state, [chave]: endereco }, "", endereco);
+            preparado = true;
+        };
+
+        const interceptar = (evento: PopStateEvent) => {
+            if (!preparado || window.location.href !== endereco) return;
+            if (evento.state?.[chave] === endereco) {
+                restaurando = false;
+                if (!navigator.onLine) evento.stopImmediatePropagation();
+                return;
+            }
+            if (restaurando) return;
+            evento.stopImmediatePropagation();
+            if (navigator.onLine) {
+                // Ignora a entrada auxiliar ao voltar com conexão.
+                preparado = false;
+                window.history.back();
+            } else {
+                restaurando = true;
+                window.history.forward();
+            }
+        };
+
+        const reconectar = () => {
+            restaurando = false;
+        };
+
+        window.addEventListener("pointerup", preparar, true);
+        window.addEventListener("keydown", preparar, true);
+        window.addEventListener("popstate", interceptar, true);
+        window.addEventListener("online", reconectar);
+        return () => {
+            window.removeEventListener("pointerup", preparar, true);
+            window.removeEventListener("keydown", preparar, true);
+            window.removeEventListener("popstate", interceptar, true);
+            window.removeEventListener("online", reconectar);
+        };
+    }, [id, permiteOffline, carregando]);
+
+    useEffect(() => {
         if (!usuarioOffline || !versaoOffline || !permiteOffline || carregando) return;
         let ativo = true;
         const escopo = { usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline };
         let sincronizando = false;
+        let operacaoPrioritaria: string | undefined;
         let precisaAtualizar = false;
         let falhasConsecutivas = 0;
         let proximaTentativa = 0;
@@ -447,10 +563,12 @@ export default function ExecucaoAuditoriaPage() {
                 precisaAtualizar = true;
                 emitirDiagnosticoOffline("Sincronização iniciada");
                 let falhou = false;
+            const alvoManual = operacaoPrioritaria;
+            operacaoPrioritaria = undefined;
             await sincronizarRespostas(escopo, (itemId, respostaId) => {
                 if (!ativo) return;
                 setRespostaIds(atual => ({ ...atual, [itemId]: respostaId }));
-            }).catch(erro => {
+            }, alvoManual).catch(erro => {
                 console.warn("Sincronização parcial:", erro);
                 falhou = true;
                 falhasConsecutivas++;
@@ -531,11 +649,20 @@ export default function ExecucaoAuditoriaPage() {
             agendar(0);
         };
         window.addEventListener("quality:offline:registro-alterado", registroAlterado);
+        const tentarNovamente = (evento: Event) => {
+            const alvo = (evento as CustomEvent<string>).detail;
+            if (typeof alvo === "string") operacaoPrioritaria = alvo;
+            proximaTentativa = 0;
+            falhasConsecutivas = 0;
+            if (!sincronizando) agendar(0);
+        };
+        window.addEventListener("quality:offline:tentar-novamente", tentarNovamente);
         window.addEventListener("online", sincronizar);
         document.addEventListener("visibilitychange", sincronizar);
         sincronizar();
         return () => {
             ativo = false;
+            window.removeEventListener("quality:offline:tentar-novamente", tentarNovamente);
             window.removeEventListener("online", sincronizar);
             document.removeEventListener("visibilitychange", sincronizar);
             window.removeEventListener("quality:offline:registro-alterado", registroAlterado);
@@ -816,7 +943,52 @@ export default function ExecucaoAuditoriaPage() {
     }
 
 
+    const [acoesFotoPendente, setAcoesFotoPendente] = useState<Record<string, boolean>>({});
+
+    async function cancelarFotoPendente(operacaoId: string, itemId: string) {
+        if (!auditoria || !podeEditarAuditoria() || acoesFotoPendente[operacaoId]) return;
+        if (!window.confirm("Cancelar esta fotografia pendente? Se o envio já tiver sido concluído, a fotografia será preservada no servidor.")) return;
+        const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
+        setAcoesFotoPendente(atual => ({ ...atual, [operacaoId]: true }));
+        try {
+            // Retira a operação imediatamente, sem aguardar o restante da fila.
+            // Um envio já recebido pelo servidor pode ser concluído.
+            await confirmarEvidenciaSincronizada(escopo, operacaoId);
+            window.dispatchEvent(new CustomEvent("quality:offline:cancelar-foto", { detail: operacaoId }));
+            setFotoLocalAberta(atual => atual === operacaoId ? null : atual);
+            setErroResposta(atual => ({ ...atual, [itemId]: "" }));
+        } catch {
+            setErroResposta(atual => ({ ...atual, [itemId]: "Não foi possível cancelar a fotografia. Tente novamente." }));
+        } finally {
+            setAcoesFotoPendente(atual => ({ ...atual, [operacaoId]: false }));
+        }
+    }
+
     const fotosEmGravacao = useRef(0);
+    const seletorFotoRef = useRef<HTMLInputElement | null>(null);
+    const [fotosProcessando, setFotosProcessando] = useState<Record<string, number>>({});
+
+    useEffect(() => () => {
+        seletorFotoRef.current?.remove();
+        seletorFotoRef.current = null;
+    }, []);
+
+    function abrirSeletorFoto(input: HTMLInputElement) {
+        seletorFotoRef.current?.remove();
+        seletorFotoRef.current = input;
+        input.style.position = "fixed";
+        input.style.left = "-10000px";
+        input.style.width = "1px";
+        input.style.height = "1px";
+        input.tabIndex = -1;
+        input.setAttribute("aria-hidden", "true");
+        input.addEventListener("cancel", () => {
+            input.remove();
+            if (seletorFotoRef.current === input) seletorFotoRef.current = null;
+        }, { once: true });
+        document.body.appendChild(input);
+        input.click();
+    }
 
     async function adicionarEvidencia(
         itemId: string,
@@ -849,6 +1021,8 @@ export default function ExecucaoAuditoriaPage() {
         }
         input.onchange = async () => {
             const arquivo = input.files?.[0];
+            input.remove();
+            if (seletorFotoRef.current === input) seletorFotoRef.current = null;
 
             if (!arquivo) {
                 return;
@@ -864,6 +1038,13 @@ export default function ExecucaoAuditoriaPage() {
             }
 
             fotosEmGravacao.current++;
+            setFotosProcessando(atual => ({ ...atual, [itemId]: (atual[itemId] ?? 0) + 1 }));
+            let indicadorLocalAtivo = true;
+            const concluirIndicadorLocal = () => {
+                if (!indicadorLocalAtivo) return;
+                indicadorLocalAtivo = false;
+                setFotosProcessando(atual => ({ ...atual, [itemId]: Math.max(0, (atual[itemId] ?? 1) - 1) }));
+            };
             try {
                 setErroResposta((estadoAtual) => ({
                     ...estadoAtual,
@@ -872,6 +1053,7 @@ export default function ExecucaoAuditoriaPage() {
                 const pendente = await registrarEvidenciaPendente(escopo, {
                     itemId, tipo: "adicionar", arquivo, nomeArquivo: arquivo.name,
                 }, auditoria.setores.flatMap(s => s.secoes.flatMap(secao => secao.itens)).find(i => i.id === itemId)?.resposta?.evidencias.map(e => e.id) ?? []);
+                concluirIndicadorLocal();
                 if (!navigator.onLine || !respostaId) {
                     setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
                     return;
@@ -883,10 +1065,8 @@ export default function ExecucaoAuditoriaPage() {
                     respostaId
                 );
 
-                formData.append(
-                    "arquivo",
-                    arquivo
-                );
+                if (!pendente.arquivo) throw new Error("Fotografia local indisponível.");
+                formData.append("arquivo", pendente.arquivo, pendente.nomeArquivo ?? "foto.jpg");
 
                 await comFilaDeEnvio(escopo, async () => {
                 const atual = await lerRegistroOffline(escopo);
@@ -984,10 +1164,11 @@ export default function ExecucaoAuditoriaPage() {
                 }));
             } finally {
                 fotosEmGravacao.current--;
+                concluirIndicadorLocal();
             }
         };
 
-        input.click();
+        abrirSeletorFoto(input);
     }
 
     const substituirEvidencia = async (
@@ -1014,6 +1195,8 @@ export default function ExecucaoAuditoriaPage() {
 
         input.onchange = async () => {
             const arquivo = input.files?.[0];
+            input.remove();
+            if (seletorFotoRef.current === input) seletorFotoRef.current = null;
 
             if (!arquivo) {
                 return;
@@ -1033,18 +1216,24 @@ export default function ExecucaoAuditoriaPage() {
                 evidencia.id
             );
 
-            formData.append(
-                "arquivo",
-                arquivo
-            );
 
             fotosEmGravacao.current++;
+            setFotosProcessando(atual => ({ ...atual, [itemId]: (atual[itemId] ?? 0) + 1 }));
+            let indicadorLocalAtivo = true;
+            const concluirIndicadorLocal = () => {
+                if (!indicadorLocalAtivo) return;
+                indicadorLocalAtivo = false;
+                setFotosProcessando(atual => ({ ...atual, [itemId]: Math.max(0, (atual[itemId] ?? 1) - 1) }));
+            };
             let gravadaLocalmente = false;
             try {
                 const pendente = await registrarEvidenciaPendente(escopo, {
                     itemId, tipo: "substituir", evidenciaId: evidencia.id, arquivo, nomeArquivo: arquivo.name,
                 });
                 gravadaLocalmente = true;
+                concluirIndicadorLocal();
+                if (!pendente.arquivo) throw new Error("Fotografia local indisponível.");
+                formData.append("arquivo", pendente.arquivo, pendente.nomeArquivo ?? "foto.jpg");
                 if (!navigator.onLine) {
                     setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
                     return;
@@ -1173,10 +1362,11 @@ export default function ExecucaoAuditoriaPage() {
                 );
             } finally {
                 fotosEmGravacao.current--;
+                concluirIndicadorLocal();
             }
         };
 
-        input.click();
+        abrirSeletorFoto(input);
     };
     async function enviarParaValidacao() {
         if (!auditoria || !podeEditarAuditoria()) {
@@ -1761,6 +1951,11 @@ export default function ExecucaoAuditoriaPage() {
                     <section className="mb-4 rounded-xl border border-ui-border bg-surface p-4 text-foreground shadow-sm" aria-live="polite">
                         <h2 className="font-semibold text-heading">Sincronização da auditoria</h2>
                         <p className="text-sm">{estadoOffline.online ? "Rede conectada" : "Sem conexão"}</p>
+                        {!estadoOffline.online && (
+                            <p className="mt-2 text-sm font-medium text-foreground">
+                                Proteção de navegação offline ativa. Restabeleça a conexão antes de sair ou atualizar esta página.
+                            </p>
+                        )}
                         <p className="text-sm">{cacheOffline === "confirmado" ? "Página armazenada no cache." : cacheOffline === "indisponivel" ? "Mantenha esta página aberta durante a execução offline. Não recarregue sem conexão." : "Cache ainda não confirmado. Evite recarregar sem conexão."}</p>
                         <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
                             <p>Respostas pendentes: <strong>{estadoOffline.respostas}</strong></p>
@@ -2118,6 +2313,36 @@ export default function ExecucaoAuditoriaPage() {
                                         </div>
                                     </button>
 
+                                    {(() => {
+                                        const semFoto = setor.secoes.flatMap(secao => secao.itens
+                                            .filter(item => ["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(respostas[item.id]) &&
+                                                !item.resposta?.evidencias.length && !fotosLocais.some(f => f.itemId === item.id))
+                                            .map(item => ({ item, secao: secao.nome })));
+                                        if (!semFoto.length) return null;
+                                        return (
+                                            <div className="border-b border-red-200 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950/40 sm:px-6">
+                                                <p className="font-semibold text-[#c22a2e] dark:text-red-300">
+                                                    {semFoto.length} {semFoto.length === 1 ? "item sem evidência fotográfica" : "itens sem evidência fotográfica"}
+                                                </p>
+                                                <div className="mt-2 space-y-1">
+                                                    {semFoto.map(({ item, secao }) => (
+                                                        <button key={item.id} type="button"
+                                                            className="block w-full rounded-md border border-ui-border bg-surface px-3 py-2 text-left text-sm text-foreground hover:bg-muted-surface"
+                                                            onClick={() => {
+                                                                setSetoresAbertos(atual => ({ ...atual, [setor.auditoria_setor_id]: true }));
+                                                                requestAnimationFrame(() => requestAnimationFrame(() => {
+                                                                    document.getElementById("item-auditoria-" + item.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                                                }));
+                                                            }}>
+                                                            <span className="font-semibold">{secao} · Item {item.ordem}</span>
+                                                            <span className="block">{item.texto}</span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
+
                                     {/* SEÇÕES */}
                                     {setoresAbertos[setor.auditoria_setor_id] && (
                                         <div className="divide-y divide-ui-border">
@@ -2165,7 +2390,8 @@ export default function ExecucaoAuditoriaPage() {
                                                                     return (
                                                                         <div
                                                                             key={item.id}
-                                                                            className="rounded-lg border border-ui-border bg-muted-surface p-4"
+                                                                            id={"item-auditoria-" + item.id}
+                                                                            className="scroll-mt-28 rounded-lg border border-ui-border bg-muted-surface p-4"
                                                                         >
                                                                             <div className="flex gap-3">
                                                                                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted-surface text-sm font-bold text-foreground">
@@ -2306,6 +2532,12 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                         <div key={f.operacaoId} className="rounded-lg border p-2">
                                                                                                                             <button type="button" onClick={() => setFotoLocalAberta(f.operacaoId)} aria-label="Ampliar foto pendente"><img src={f.url} alt="Evidência salva no dispositivo" className="h-24 w-24 rounded object-cover" /></button>
                                                                                                                             <p className="text-xs">{f.tipo === "substituir" ? "Substituição pendente" : "Envio pendente"}</p>
+                                                                                                                            {podeEditarAuditoria() && (
+                                                                                                                                <div className="mt-2 flex flex-col gap-1">
+                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border px-2 py-1 text-xs" onClick={() => window.dispatchEvent(new CustomEvent("quality:offline:tentar-novamente", { detail: f.operacaoId }))}>Tentar novamente</button>
+                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border border-red-500 px-2 py-1 text-xs text-red-700 dark:text-red-300 disabled:opacity-50" onClick={() => void cancelarFotoPendente(f.operacaoId, f.itemId)}>{acoesFotoPendente[f.operacaoId] ? "Aguardando fila…" : "Cancelar envio"}</button>
+                                                                                                                                </div>
+                                                                                                                            )}
                                                                                                                         </div>
                                                                                                                     ))}
                                                                                                                 </div>
@@ -2417,6 +2649,9 @@ export default function ExecucaoAuditoriaPage() {
                                                                                             </div>
                                                                                         )}
 
+                                                                                        {(fotosProcessando[item.id] ?? 0) > 0 && (
+                                                                                            <p role="status" className="mt-2 text-sm text-slate-600 dark:text-slate-300">Processando fotografia…</p>
+                                                                                        )}
                                                                                         {erroResposta[item.id] && (
                                                                                             <p className="mt-2 text-sm font-medium text-red-600 dark:text-red-300">
                                                                                                 {erroResposta[item.id]}

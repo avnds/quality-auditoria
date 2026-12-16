@@ -1,10 +1,23 @@
-import { lerRegistroOffline, type EscopoOffline } from "./registro-auditoria";
+import { lerRegistroOffline, logoutOfflineEmCurso, type EscopoOffline } from "./registro-auditoria";
 import { confirmarEvidenciaSincronizada } from "./evidencias-pendentes";
 import { confirmarRespostaSincronizada } from "./respostas-pendentes";
 
 // Compatível com navegadores que não implementam AbortSignal.timeout.
 export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promise<Response> {
     const controlador = new AbortController();
+    const usuarioInicial = localStorage.getItem("quality:offline:usuario");
+    const interromper = () => controlador.abort();
+    const operacaoId = opcoes.body instanceof FormData ? opcoes.body.get("operacaoId") : null;
+    const cancelarFoto = (evento: Event) => {
+        if (operacaoId && (evento as CustomEvent<string>).detail === operacaoId) interromper();
+    };
+    window.addEventListener("quality:offline:cancelar-foto", cancelarFoto);
+    const verificarBloqueio = (evento: StorageEvent) => {
+        if (evento.key === "quality:offline:bloqueio" || evento.key === null ||
+            (evento.key === "quality:offline:usuario" && evento.newValue !== usuarioInicial)) interromper();
+    };
+    window.addEventListener("storage", verificarBloqueio);
+    window.addEventListener("quality:offline:logout", interromper);
     const limite = opcoes.body instanceof FormData ? 90000 : 15000;
     const timer = setTimeout(() => controlador.abort(), limite);
     try {
@@ -16,6 +29,9 @@ export async function fetchOffline(url: string, opcoes: RequestInit = {}): Promi
         });
     } finally {
         clearTimeout(timer);
+        window.removeEventListener("quality:offline:cancelar-foto", cancelarFoto);
+        window.removeEventListener("storage", verificarBloqueio);
+        window.removeEventListener("quality:offline:logout", interromper);
     }
 }
 
@@ -64,11 +80,15 @@ const emExecucao = new Map<string, Promise<void>>();
 // Serializa envios no mesmo contexto de execução, inclusive os imediatos.
 export async function comFilaDeEnvio<T>(escopo: EscopoOffline, tarefa: () => Promise<T>): Promise<T> {
     const chave = JSON.stringify([escopo.usuarioId, escopo.auditoriaId, escopo.versaoId]);
+    const verificarAutorizacao = () => {
+        if ((logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId)) throw new Error("Autorização offline encerrada.");
+    };
     const anterior = emExecucao.get(chave) ?? Promise.resolve();
     const atual = anterior.catch(() => {}).then(async () => {
+        verificarAutorizacao();
         // Web Locks serializa também entre abas, quando disponível.
         if (typeof navigator !== "undefined" && navigator.locks) {
-            return navigator.locks.request("quality:envio:" + chave, { mode: "exclusive" }, tarefa);
+            return navigator.locks.request("quality:envio:" + chave, { mode: "exclusive" }, () => { verificarAutorizacao(); return tarefa(); });
         }
         return tarefa();
     });
@@ -80,17 +100,19 @@ export async function comFilaDeEnvio<T>(escopo: EscopoOffline, tarefa: () => Pro
 
 export function sincronizarRespostas(
     escopo: EscopoOffline,
-    aoConfirmar: (itemId: string, respostaId: string) => void
+    aoConfirmar: (itemId: string, respostaId: string) => void,
+    operacaoPrioritaria?: string
 ): Promise<void> {
     const chave = JSON.stringify([escopo.usuarioId, escopo.auditoriaId, escopo.versaoId]);
     const existente = emExecucao.get(chave);
     if (existente) return existente;
-    return comFilaDeEnvio(escopo, () => executar(escopo, aoConfirmar));
+    return comFilaDeEnvio(escopo, () => executar(escopo, aoConfirmar, operacaoPrioritaria));
 }
 
 async function executar(
     escopo: EscopoOffline,
-    aoConfirmar: (itemId: string, respostaId: string) => void
+    aoConfirmar: (itemId: string, respostaId: string) => void,
+    operacaoPrioritaria?: string
 ): Promise<void> {
     if (!navigator.onLine) return;
     const url = "/api/auditorias/" + encodeURIComponent(escopo.auditoriaId);
@@ -106,7 +128,7 @@ async function executar(
         throw new Error("A auditoria não está autorizada para sincronização.");
     }
     for (const resposta of Object.values(registro.respostas)) {
-        if (!navigator.onLine) return;
+        if (!navigator.onLine || (logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId)) return;
         const atual = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
         if (!Object.values(atual?.respostas ?? {}).some(r => r.revisao === resposta.revisao)) continue;
         const retorno = await fetchOffline(url + "/respostas", {
@@ -128,17 +150,20 @@ async function executar(
     }
     const restante = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
     if (!restante || Object.keys(restante.respostas).length || !restante.evidencias.length) return;
-    const consulta = await medirOffline("consulta auditoria", () => fetchOffline(url, { cache: "no-store" }));
-    const atualizado = await consulta.json();
-    if (!consulta.ok || !atualizado.success || atualizado.auditoria?.usuario_id !== escopo.usuarioId ||
+    const houveRespostas = Object.keys(registro.respostas).length > 0;
+    const consulta = houveRespostas ? await medirOffline("consulta auditoria", () => consultarAuditoria(url)) : null;
+    const atualizado = consulta ? await consulta.json() : dados;
+    if ((consulta && !consulta.ok) || !atualizado.success || atualizado.auditoria?.usuario_id !== escopo.usuarioId ||
         atualizado.auditoria?.versao?.id !== escopo.versaoId || !atualizado.auditoria?.pode_responder ||
         !["ABERTA", "EM_CORRECAO"].includes(atualizado.auditoria.versao.status)) {
         throw new Error("Não foi possível validar as respostas das evidências.");
     }
     const itensComFalha = new Set<string>();
     const falhas: string[] = [];
-    for (const evidencia of restante.evidencias) {
-        if (!navigator.onLine) return;
+    const alvo = restante.evidencias.find(e => e.operacaoId === operacaoPrioritaria);
+    const fila = alvo ? restante.evidencias.filter(e => e.itemId === alvo.itemId) : restante.evidencias;
+    for (const evidencia of fila) {
+        if (!navigator.onLine || (logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId)) return;
         const atual = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
         if (!atual?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
         if (Object.keys(atual.respostas).length) return;
@@ -147,15 +172,26 @@ async function executar(
                 setor.secoes.flatMap(secao => secao.itens)
         ) as { id: string; resposta?: { id: string; resultado: string } }[];
         const resposta = itens.find(item => item.id === evidencia.itemId)?.resposta;
-        if (!resposta || !["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(resposta.resultado)) continue;
-        if (evidencia.tipo === "remover" || !evidencia.arquivo) continue;
+        if (!resposta || !["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(resposta.resultado)) {
+            itensComFalha.add(evidencia.itemId);
+            falhas.push("Fotografia pendente sem resposta compatível.");
+            emitirDiagnosticoOffline("Fotografia bloqueada", "Resposta incompatível ou ausente");
+            continue;
+        }
+        if (evidencia.tipo === "remover" || !evidencia.arquivo) {
+            itensComFalha.add(evidencia.itemId);
+            falhas.push("Operação de fotografia incompatível ou arquivo indisponível.");
+            emitirDiagnosticoOffline("Fotografia bloqueada", "Operação incompatível ou arquivo indisponível");
+            continue;
+        }
         if (itensComFalha.has(evidencia.itemId)) continue;
         try {
             const nome = evidencia.nomeArquivo || "evidencia.jpg";
             const arquivo = evidencia.arquivo;
             if (!arquivo.size) throw new Error("Não foi possível recuperar os bytes da fotografia.");
-            if (evidencia.tipo !== "adicionar" && !evidencia.evidenciaId) continue;
+            if (evidencia.tipo !== "adicionar" && !evidencia.evidenciaId) throw new Error("Fotografia original não identificada.");
             const enviar = (blob: Blob) => {
+                if ((logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId)) throw new Error("Autorização offline encerrada.");
                 const inicioForm = performance.now();
                 const form = new FormData();
                 form.append("arquivo", blob, nome);
@@ -190,6 +226,8 @@ async function executar(
             if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
             await medirOffline("confirmação IndexedDB", () => confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId));
         } catch (erro) {
+            const recente = await lerRegistroOffline(escopo);
+            if (!recente?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
             itensComFalha.add(evidencia.itemId);
             falhas.push(erro instanceof Error ? erro.message : String(erro));
         }
