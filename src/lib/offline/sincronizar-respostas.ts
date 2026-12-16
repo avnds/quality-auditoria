@@ -1,4 +1,4 @@
-import { lerRegistroOffline, logoutOfflineEmCurso, type EscopoOffline } from "./registro-auditoria";
+import { atualizarRegistroOffline, lerRegistroOffline, logoutOfflineEmCurso, type EscopoOffline } from "./registro-auditoria";
 import { confirmarEvidenciaSincronizada, prepararEvidenciaPendenteParaEnvio } from "./evidencias-pendentes";
 import { confirmarRespostaSincronizada } from "./respostas-pendentes";
 
@@ -161,11 +161,16 @@ async function executar(
     const itensComFalha = new Set<string>();
     const falhas: string[] = [];
     const alvo = restante.evidencias.find(e => e.operacaoId === operacaoPrioritaria);
-    const fila = alvo ? restante.evidencias.filter(e => e.itemId === alvo.itemId) : restante.evidencias;
+    const fila = alvo ? [...restante.evidencias.filter(e => e.itemId === alvo.itemId), ...restante.evidencias.filter(e => e.itemId !== alvo.itemId)] : restante.evidencias;
     for (const evidencia of fila) {
         if (!navigator.onLine || (logoutOfflineEmCurso(escopo.usuarioId) || localStorage.getItem("quality:offline:usuario") !== escopo.usuarioId)) return;
         const atual = await medirOffline("leitura IndexedDB", () => lerRegistroOffline(escopo));
-        if (!atual?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
+        const operacaoAtual = atual?.evidencias.find(e => e.operacaoId === evidencia.operacaoId);
+        if (!atual || !operacaoAtual) continue;
+        if (operacaoAtual.bloqueioEnvio && operacaoPrioritaria !== evidencia.operacaoId) {
+            itensComFalha.add(evidencia.itemId);
+            continue;
+        }
         if (Object.keys(atual.respostas).length) return;
         const itens = atualizado.auditoria.setores.flatMap(
             (setor: { secoes: { itens: { id: string; resposta?: { id: string; resultado: string } }[] }[] }) =>
@@ -186,7 +191,17 @@ async function executar(
         }
         if (itensComFalha.has(evidencia.itemId)) continue;
         try {
-            const preparada = await medirOffline("preparação fotografia pendente", () => prepararEvidenciaPendenteParaEnvio(escopo, evidencia.operacaoId));
+            let preparada;
+            try {
+                preparada = await medirOffline("preparação fotografia pendente", () => prepararEvidenciaPendenteParaEnvio(escopo, evidencia.operacaoId));
+            } catch (erro) {
+                await atualizarRegistroOffline(escopo, registro => ({
+                    ...registro, evidencias: registro.evidencias.map(e => e.operacaoId === evidencia.operacaoId ? { ...e, bloqueioEnvio: "COMPACTACAO" } : e),
+                }));
+                itensComFalha.add(evidencia.itemId);
+                emitirDiagnosticoOffline("Fotografia bloqueada", "Falha na preparação; arquivo preservado");
+                continue;
+            }
             if (!preparada?.arquivo) continue;
             const conferido = await lerRegistroOffline(escopo);
             if (!conferido?.evidencias.some(e => e.operacaoId === evidencia.operacaoId)) continue;
@@ -226,6 +241,14 @@ async function executar(
                     new File([await original.arrayBuffer()], nome, { type: original.type }));
                 if (!reconstruido.size || reconstruido.size !== original.size) throw erro;
                 retorno = await enviar(reconstruido);
+            }
+            if (retorno.status === 413) {
+                await atualizarRegistroOffline(escopo, registro => ({
+                    ...registro, evidencias: registro.evidencias.map(e => e.operacaoId === evidencia.operacaoId ? { ...e, bloqueioEnvio: "HTTP_413" } : e),
+                }));
+                itensComFalha.add(evidencia.itemId);
+                emitirDiagnosticoOffline("Fotografia bloqueada", "HTTP 413; arquivo preservado");
+                continue;
             }
             const data = await retorno.json();
             if (!retorno.ok || !data.evidencia?.id) throw new Error(data.message || "Falha ao sincronizar fotografia.");
