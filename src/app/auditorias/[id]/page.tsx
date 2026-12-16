@@ -103,9 +103,9 @@ function CartaoFotoPendente({ foto, podeEditar, cancelando, abrir, cancelar, ree
     );
 }
 
-type PendenciaEvidencia = { id: string; ordem: number; texto: string; secao: string };
+type PendenciaEvidencia = { id: string; ordem: number; texto: string; secao: string; semFoto: boolean; fotosPendentes: number };
 
-function MenuEvidenciasFaltantes({ pendencias, aoSelecionar }: {
+function MenuPendenciasEvidencias({ pendencias, aoSelecionar }: {
     pendencias: PendenciaEvidencia[];
     aoSelecionar: (itemId: string) => void;
 }) {
@@ -113,6 +113,8 @@ function MenuEvidenciasFaltantes({ pendencias, aoSelecionar }: {
     const area = useRef<HTMLDivElement>(null);
     const botao = useRef<HTMLButtonElement>(null);
     const listaId = useId();
+    const faltantes = pendencias.filter(item => item.semFoto).length;
+    const fotosPendentes = pendencias.reduce((total, item) => total + item.fotosPendentes, 0);
 
     useEffect(() => {
         if (!pendencias.length) setAberto(false);
@@ -142,14 +144,17 @@ function MenuEvidenciasFaltantes({ pendencias, aoSelecionar }: {
             {pendencias.length > 0 && (
                 <>
                     <button ref={botao} type="button" aria-expanded={aberto} aria-controls={listaId}
-                        className="flex h-10 w-full touch-manipulation items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 text-left text-xs font-semibold text-[#c22a2e] transition active:scale-[0.98] dark:border-red-900 dark:bg-red-950/40 dark:text-red-300 sm:text-sm"
+                        className={`flex h-10 w-full touch-manipulation items-center justify-between gap-2 rounded-md border px-3 text-left text-xs font-semibold transition active:scale-[0.98] sm:text-sm ${faltantes ? "border-red-200 bg-red-50 text-[#c22a2e] dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"}`}
                         onClick={() => setAberto(atual => !atual)}>
-                        <span aria-live="polite">⚠ {pendencias.length} {pendencias.length === 1 ? "evidência faltando" : "evidências faltando"}</span>
+                        <span className="min-w-0 leading-4" aria-live="polite">
+                            {faltantes > 0 && <span className="block">⚠ {faltantes} {faltantes === 1 ? "evidência faltando" : "evidências faltando"}</span>}
+                            {fotosPendentes > 0 && <span className="block text-amber-800 dark:text-amber-300">⏳ {fotosPendentes} {fotosPendentes === 1 ? "foto pendente" : "fotos pendentes"}</span>}
+                        </span>
                         <span aria-hidden="true">{aberto ? "▲" : "▼"}</span>
                     </button>
                     {aberto && (
                         <div id={listaId} className="absolute left-4 right-4 top-full z-30 max-h-60 overflow-y-auto overscroll-contain rounded-lg border border-red-200 bg-surface p-2 shadow-lg dark:border-red-900 sm:left-6 sm:right-6"
-                            aria-label="Itens sem evidência fotográfica">
+                            aria-label="Pendências de evidências fotográficas">
                             <ul className="space-y-1">
                                 {pendencias.map(item => (
                                     <li key={item.id}>
@@ -161,6 +166,8 @@ function MenuEvidenciasFaltantes({ pendencias, aoSelecionar }: {
                                             }}>
                                             <span className="font-semibold">{item.secao} · Item {item.ordem}</span>
                                             <span className="block">{item.texto}</span>
+                                            {item.semFoto && <span className="mt-1 block text-xs font-semibold text-[#c22a2e] dark:text-red-300">Sem evidência</span>}
+                                            {item.fotosPendentes > 0 && <span className="mt-1 block text-xs font-semibold text-amber-800 dark:text-amber-300">{item.fotosPendentes} {item.fotosPendentes === 1 ? "foto apenas no dispositivo" : "fotos apenas no dispositivo"}</span>}
                                         </button>
                                     </li>
                                 ))}
@@ -2480,11 +2487,15 @@ export default function ExecucaoAuditoriaPage() {
                                         </div>
                                     </button>
 
-                                    <MenuEvidenciasFaltantes
-                                        pendencias={setor.secoes.flatMap(secao => secao.itens
-                                            .filter(item => ["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(respostas[item.id]) &&
-                                                !item.resposta?.evidencias.length && !fotosLocais.some(f => f.itemId === item.id))
-                                            .map(item => ({ id: item.id, ordem: item.ordem, texto: item.texto, secao: secao.nome })))}
+                                    <MenuPendenciasEvidencias
+                                        pendencias={setor.secoes.flatMap(secao => secao.itens.flatMap(item => {
+                                            const fotosPendentes = fotosLocais.filter(f => f.itemId === item.id).length;
+                                            const semFoto = ["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(respostas[item.id]) &&
+                                                !item.resposta?.evidencias.length && fotosPendentes === 0;
+                                            return semFoto || fotosPendentes > 0
+                                                ? [{ id: item.id, ordem: item.ordem, texto: item.texto, secao: secao.nome, semFoto, fotosPendentes }]
+                                                : [];
+                                        }))}
                                         aoSelecionar={itemId => {
                                             setSetoresAbertos(atual => ({ ...atual, [setor.auditoria_setor_id]: true }));
                                             requestAnimationFrame(() => requestAnimationFrame(() => {
