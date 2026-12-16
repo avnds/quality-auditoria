@@ -105,7 +105,7 @@ export function sincronizarRespostas(
 ): Promise<void> {
     const chave = JSON.stringify([escopo.usuarioId, escopo.auditoriaId, escopo.versaoId]);
     const existente = emExecucao.get(chave);
-    if (existente) return existente;
+    if (existente && !operacaoPrioritaria) return existente;
     return comFilaDeEnvio(escopo, () => executar(escopo, aoConfirmar, operacaoPrioritaria));
 }
 
@@ -159,6 +159,8 @@ async function executar(
         throw new Error("Não foi possível validar as respostas das evidências.");
     }
     const itensComFalha = new Set<string>();
+    const evidenciasComFalha = new Set<string>();
+    const chaveEvidencia = (e: typeof restante.evidencias[number]) => JSON.stringify([e.itemId, e.evidenciaId ?? e.operacaoId]);
     const falhas: string[] = [];
     const alvo = restante.evidencias.find(e => e.operacaoId === operacaoPrioritaria);
     const fila = alvo ? [...restante.evidencias.filter(e => e.itemId === alvo.itemId), ...restante.evidencias.filter(e => e.itemId !== alvo.itemId)] : restante.evidencias;
@@ -168,7 +170,7 @@ async function executar(
         const operacaoAtual = atual?.evidencias.find(e => e.operacaoId === evidencia.operacaoId);
         if (!atual || !operacaoAtual) continue;
         if (operacaoAtual.bloqueioEnvio && operacaoPrioritaria !== evidencia.operacaoId) {
-            itensComFalha.add(evidencia.itemId);
+            evidenciasComFalha.add(chaveEvidencia(evidencia));
             continue;
         }
         if (Object.keys(atual.respostas).length) return;
@@ -189,16 +191,16 @@ async function executar(
             emitirDiagnosticoOffline("Fotografia bloqueada", "Operação incompatível ou arquivo indisponível");
             continue;
         }
-        if (itensComFalha.has(evidencia.itemId)) continue;
+        if (itensComFalha.has(evidencia.itemId) || evidenciasComFalha.has(chaveEvidencia(evidencia))) continue;
         try {
             let preparada;
             try {
-                preparada = await medirOffline("preparação fotografia pendente", () => prepararEvidenciaPendenteParaEnvio(escopo, evidencia.operacaoId));
+                preparada = operacaoAtual.arquivo && operacaoAtual.arquivo.size <= 3_000_000 ? operacaoAtual : await medirOffline("preparação fotografia pendente", () => prepararEvidenciaPendenteParaEnvio(escopo, evidencia.operacaoId));
             } catch (erro) {
                 await atualizarRegistroOffline(escopo, registro => ({
                     ...registro, evidencias: registro.evidencias.map(e => e.operacaoId === evidencia.operacaoId ? { ...e, bloqueioEnvio: "COMPACTACAO" } : e),
                 }));
-                itensComFalha.add(evidencia.itemId);
+                evidenciasComFalha.add(chaveEvidencia(evidencia));
                 emitirDiagnosticoOffline("Fotografia bloqueada", "Falha na preparação; arquivo preservado");
                 continue;
             }
@@ -246,7 +248,7 @@ async function executar(
                 await atualizarRegistroOffline(escopo, registro => ({
                     ...registro, evidencias: registro.evidencias.map(e => e.operacaoId === evidencia.operacaoId ? { ...e, bloqueioEnvio: "HTTP_413" } : e),
                 }));
-                itensComFalha.add(evidencia.itemId);
+                evidenciasComFalha.add(chaveEvidencia(evidencia));
                 emitirDiagnosticoOffline("Fotografia bloqueada", "HTTP 413; arquivo preservado");
                 continue;
             }
