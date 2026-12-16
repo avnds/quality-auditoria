@@ -1,4 +1,4 @@
-import { compactarFotografia, nomeFotografiaCompactada } from "./compactar-fotografia";
+import { compactarFotografia, nomeFotografiaCompactada, LIMITE_FOTOGRAFIA_ENVIO } from "./compactar-fotografia";
 import { atualizarRegistroOffline, lerRegistroOffline, type EscopoOffline, type EvidenciaOffline } from "./registro-auditoria";
 
 export async function registrarEvidenciaPendente(
@@ -56,4 +56,25 @@ export async function confirmarEvidenciaSincronizada(
         ...atual,
         evidencias: atual.evidencias.filter((e) => e.operacaoId !== operacaoId),
     }));
+}
+
+/** Recupera uma operação antiga sem criar outro ID nem ressuscitar uma operação cancelada. */
+export async function prepararEvidenciaPendenteParaEnvio(
+    escopo: EscopoOffline,
+    operacaoId: string
+): Promise<EvidenciaOffline | undefined> {
+    const anterior = (await lerRegistroOffline(escopo))?.evidencias.find(e => e.operacaoId === operacaoId);
+    if (!anterior?.arquivo || anterior.arquivo.size <= LIMITE_FOTOGRAFIA_ENVIO) return anterior;
+    const original = anterior.arquivo;
+    const compactado = await compactarFotografia(original);
+    if (!compactado.size || compactado.size > LIMITE_FOTOGRAFIA_ENVIO) throw new Error("Fotografia acima do limite seguro.");
+    const registro = await atualizarRegistroOffline(escopo, atual => ({
+        ...atual,
+        evidencias: atual.evidencias.map(e => {
+            if (e.operacaoId !== operacaoId || !e.arquivo || e.arquivo.size <= LIMITE_FOTOGRAFIA_ENVIO) return e;
+            if (e.arquivo.size !== original.size || e.arquivo.type !== original.type) throw new Error("Fotografia pendente alterada durante o processamento.");
+            return { ...e, arquivo: compactado, nomeArquivo: nomeFotografiaCompactada(e.nomeArquivo, compactado) };
+        }),
+    }));
+    return registro.evidencias.find(e => e.operacaoId === operacaoId);
 }
