@@ -542,6 +542,19 @@ export default function ExecucaoAuditoriaPage() {
         let proximaTentativa = 0;
         let tentativa: number | undefined;
         const paginaVisivel = () => document.visibilityState !== "hidden";
+        const temFotosEnviaveis = (fotos: EvidenciaOffline[] = [], prioridade?: string) => {
+            const bloqueadas = new Set<string>();
+            for (const foto of fotos) {
+                const chave = JSON.stringify([foto.itemId, foto.evidenciaId ?? foto.operacaoId]);
+                if (bloqueadas.has(chave)) continue;
+                if (foto.bloqueioEnvio && foto.operacaoId !== prioridade) {
+                    bloqueadas.add(chave);
+                    continue;
+                }
+                return true;
+            }
+            return false;
+        };
         const agendar = (atraso: number) => {
             if (!ativo || !navigator.onLine || !paginaVisivel()) return;
             if (tentativa !== undefined) window.clearTimeout(tentativa);
@@ -556,8 +569,8 @@ export default function ExecucaoAuditoriaPage() {
             try {
                 const antes = await lerRegistroOffline(escopo);
                 if (!ativo) return;
-                const temPendencias = !!(Object.keys(antes?.respostas ?? {}).length || antes?.evidencias.some(e => !e.bloqueioEnvio || e.operacaoId === operacaoPrioritaria));
-                if (!temPendencias && !precisaAtualizar) return;
+                const temPendencias = !!(Object.keys(antes?.respostas ?? {}).length || temFotosEnviaveis(antes?.evidencias, operacaoPrioritaria));
+                if (!temPendencias && !precisaAtualizar) { operacaoPrioritaria = undefined; return; }
                 if (!operacaoPrioritaria && Date.now() < proximaTentativa && !Object.keys(antes?.respostas ?? {}).length) {
                     agendar(proximaTentativa - Date.now());
                     return;
@@ -631,7 +644,7 @@ export default function ExecucaoAuditoriaPage() {
                 if (ativo && navigator.onLine && paginaVisivel()) {
                     try {
                         const restante = await lerRegistroOffline(escopo);
-                        if (ativo && (Object.keys(restante?.respostas ?? {}).length || restante?.evidencias.some(e => !e.bloqueioEnvio && !restante.evidencias.some(b => b.itemId === e.itemId && b.bloqueioEnvio && restante.evidencias.indexOf(b) < restante.evidencias.indexOf(e))) || operacaoPrioritaria || precisaAtualizar)) {
+                        if (ativo && (Object.keys(restante?.respostas ?? {}).length || temFotosEnviaveis(restante?.evidencias, operacaoPrioritaria) || operacaoPrioritaria || precisaAtualizar)) {
                             agendar(operacaoPrioritaria ? 0 : proximaTentativa > 0 ? Math.max(1000, proximaTentativa - Date.now()) : 15000);
                         } else if (ativo) {
                             emitirDiagnosticoOffline(restante?.evidencias.length ? "Sincronização aguardando ação manual" : "Sincronização concluída");
