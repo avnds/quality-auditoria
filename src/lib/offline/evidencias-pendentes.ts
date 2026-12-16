@@ -1,3 +1,4 @@
+import { compactarFotografia, nomeFotografiaCompactada } from "./compactar-fotografia";
 import { atualizarRegistroOffline, lerRegistroOffline, type EscopoOffline, type EvidenciaOffline } from "./registro-auditoria";
 
 export async function registrarEvidenciaPendente(
@@ -21,7 +22,13 @@ export async function registrarEvidenciaPendente(
         }
         arquivo = new Blob([bytes], { type: arquivo.type });
     }
-    const operacao: EvidenciaOffline = { ...alteracao, arquivo, operacaoId: crypto.randomUUID() };
+    let nomeArquivo = alteracao.nomeArquivo;
+    if (alteracao.tipo !== "remover" && arquivo) {
+        const original = arquivo;
+        arquivo = await compactarFotografia(original);
+        if (arquivo !== original) nomeArquivo = nomeFotografiaCompactada(nomeArquivo, arquivo);
+    }
+    const operacao: EvidenciaOffline = { ...alteracao, arquivo, nomeArquivo, operacaoId: crypto.randomUUID() };
     await atualizarRegistroOffline(escopo, (atual) => {
         if (alteracao.tipo === "adicionar") {
             const snapshot = atual.snapshot as { setores?: { secoes: { itens: { id: string; resposta?: { evidencias: { id: string }[] } | null }[] }[] }[] } | undefined;
