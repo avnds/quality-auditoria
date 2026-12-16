@@ -558,7 +558,7 @@ export default function ExecucaoAuditoriaPage() {
                 if (!ativo) return;
                 const temPendencias = !!(Object.keys(antes?.respostas ?? {}).length || antes?.evidencias.some(e => !e.bloqueioEnvio || e.operacaoId === operacaoPrioritaria));
                 if (!temPendencias && !precisaAtualizar) return;
-                if (Date.now() < proximaTentativa && !Object.keys(antes?.respostas ?? {}).length) {
+                if (!operacaoPrioritaria && Date.now() < proximaTentativa && !Object.keys(antes?.respostas ?? {}).length) {
                     agendar(proximaTentativa - Date.now());
                     return;
                 }
@@ -1060,6 +1060,10 @@ export default function ExecucaoAuditoriaPage() {
                     itemId, tipo: "adicionar", arquivo, nomeArquivo: arquivo.name,
                 }, auditoria.setores.flatMap(s => s.secoes.flatMap(secao => secao.itens)).find(i => i.id === itemId)?.resposta?.evidencias.map(e => e.id) ?? []);
                 concluirIndicadorLocal();
+                if (pendente.bloqueioEnvio) {
+                    setErroResposta(atual => ({ ...atual, [itemId]: "Falha na compactação. Fotografia original salva no dispositivo." }));
+                    return;
+                }
                 if (!navigator.onLine || !respostaId) {
                     setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
                     return;
@@ -1076,7 +1080,7 @@ export default function ExecucaoAuditoriaPage() {
 
                 await comFilaDeEnvio(escopo, async () => {
                 const atual = await lerRegistroOffline(escopo);
-                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId)) return;
+                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId && !e.bloqueioEnvio)) return;
                 // Respostas pendentes têm prioridade sobre qualquer envio de foto.
                 if (Object.keys(atual.respostas).length) {
                     setErroResposta(estado => ({ ...estado, [itemId]: "Foto salva no dispositivo. Aguardando sincronização da resposta." }));
@@ -1245,6 +1249,10 @@ export default function ExecucaoAuditoriaPage() {
                 });
                 gravadaLocalmente = true;
                 concluirIndicadorLocal();
+                if (pendente.bloqueioEnvio) {
+                    setErroResposta(atual => ({ ...atual, [itemId]: "Falha na compactação. Fotografia original salva no dispositivo." }));
+                    return;
+                }
                 if (!pendente.arquivo) throw new Error("Fotografia local indisponível.");
                 formData.append("arquivo", pendente.arquivo, pendente.nomeArquivo ?? "foto.jpg");
                 if (!navigator.onLine) {
@@ -1253,7 +1261,7 @@ export default function ExecucaoAuditoriaPage() {
                 }
                 await comFilaDeEnvio(escopo, async () => {
                 const atual = await lerRegistroOffline(escopo);
-                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId)) return;
+                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId && !e.bloqueioEnvio)) return;
                 // Respostas pendentes têm prioridade sobre qualquer envio de foto.
                 if (Object.keys(atual.respostas).length) {
                     setErroResposta(estado => ({ ...estado, [itemId]: "Foto salva no dispositivo. Aguardando sincronização da resposta." }));
@@ -2555,7 +2563,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                             {f.bloqueioEnvio && <p className="text-xs text-red-700 dark:text-red-300">{f.bloqueioEnvio === "HTTP_413" ? "Arquivo rejeitado por tamanho." : "Falha ao compactar."} Fotografia preservada.</p>}
                                                                                                                             {podeEditarAuditoria() && (
                                                                                                                                 <div className="mt-2 flex flex-col gap-1">
-                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border px-2 py-1 text-xs" onClick={() => { setReenvioSolicitado(f.operacaoId); window.dispatchEvent(new CustomEvent("quality:offline:tentar-novamente", { detail: f.operacaoId })); }}>{reenvioSolicitado === f.operacaoId ? "Reenvio solicitado…" : "Tentar novamente"}</button>
+                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border px-2 py-1 text-xs" onClick={() => { if (!navigator.onLine) { setErroResposta(atual => ({ ...atual, [f.itemId]: "Sem conexão. Conecte-se para tentar novamente." })); return; } setReenvioSolicitado(f.operacaoId); window.dispatchEvent(new CustomEvent("quality:offline:tentar-novamente", { detail: f.operacaoId })); }}>{reenvioSolicitado === f.operacaoId ? "Reenvio solicitado…" : "Tentar novamente"}</button>
                                                                                                                                     <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border border-red-500 px-2 py-1 text-xs text-red-700 dark:text-red-300 disabled:opacity-50" onClick={() => void cancelarFotoPendente(f.operacaoId, f.itemId)}>{acoesFotoPendente[f.operacaoId] ? "Aguardando fila…" : "Cancelar envio"}</button>
                                                                                                                                 </div>
                                                                                                                             )}
