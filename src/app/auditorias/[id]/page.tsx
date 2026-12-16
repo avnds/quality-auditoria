@@ -6,7 +6,7 @@ import { sincronizarRespostas, comFilaDeEnvio, fetchOffline, emitirDiagnosticoOf
 import { listarRespostasPendentes } from "@/lib/offline/respostas-pendentes";
 import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
 import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada } from "@/lib/offline/evidencias-pendentes";
-import { guardarSnapshotOffline, lerRegistroOffline, atualizarRegistroOffline, type RespostaOffline, type EvidenciaOffline } from "@/lib/offline/registro-auditoria";
+import { guardarSnapshotOffline, lerRegistroOffline, type RespostaOffline } from "@/lib/offline/registro-auditoria";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -402,10 +402,8 @@ export default function ExecucaoAuditoriaPage() {
     }, []);
 
     const [fotoLocalAberta, setFotoLocalAberta] = useState<string | null>(null);
-    const [fotosLocais, setFotosLocais] = useState<{ operacaoId: string; itemId: string; tipo: string; url: string; bloqueioEnvio?: EvidenciaOffline["bloqueioEnvio"] }[]>([]);
+    const [fotosLocais, setFotosLocais] = useState<{ operacaoId: string; itemId: string; tipo: string; url: string }[]>([]);
     const urlsLocais = useRef(new Map<string, string>());
-    const tamanhosFotosLocais = useRef(new Map<string, number>());
-    const [reenvioSolicitado, setReenvioSolicitado] = useState<string | null>(null);
     useEffect(() => () => {
         for (const url of urlsLocais.current.values()) URL.revokeObjectURL(url);
         urlsLocais.current.clear();
@@ -542,19 +540,6 @@ export default function ExecucaoAuditoriaPage() {
         let proximaTentativa = 0;
         let tentativa: number | undefined;
         const paginaVisivel = () => document.visibilityState !== "hidden";
-        const temFotosEnviaveis = (fotos: EvidenciaOffline[] = [], prioridade?: string) => {
-            const bloqueadas = new Set<string>();
-            for (const foto of fotos) {
-                const chave = JSON.stringify([foto.itemId, foto.evidenciaId ?? foto.operacaoId]);
-                if (bloqueadas.has(chave)) continue;
-                if (foto.bloqueioEnvio && foto.operacaoId !== prioridade) {
-                    bloqueadas.add(chave);
-                    continue;
-                }
-                return true;
-            }
-            return false;
-        };
         const agendar = (atraso: number) => {
             if (!ativo || !navigator.onLine || !paginaVisivel()) return;
             if (tentativa !== undefined) window.clearTimeout(tentativa);
@@ -569,9 +554,9 @@ export default function ExecucaoAuditoriaPage() {
             try {
                 const antes = await lerRegistroOffline(escopo);
                 if (!ativo) return;
-                const temPendencias = !!(Object.keys(antes?.respostas ?? {}).length || temFotosEnviaveis(antes?.evidencias, operacaoPrioritaria));
-                if (!temPendencias && !precisaAtualizar) { operacaoPrioritaria = undefined; return; }
-                if (!operacaoPrioritaria && Date.now() < proximaTentativa && !Object.keys(antes?.respostas ?? {}).length) {
+                const temPendencias = !!(Object.keys(antes?.respostas ?? {}).length || antes?.evidencias.length);
+                if (!temPendencias && !precisaAtualizar) return;
+                if (Date.now() < proximaTentativa && !Object.keys(antes?.respostas ?? {}).length) {
                     agendar(proximaTentativa - Date.now());
                     return;
                 }
@@ -644,17 +629,16 @@ export default function ExecucaoAuditoriaPage() {
                 if (ativo && navigator.onLine && paginaVisivel()) {
                     try {
                         const restante = await lerRegistroOffline(escopo);
-                        if (ativo && (Object.keys(restante?.respostas ?? {}).length || temFotosEnviaveis(restante?.evidencias, operacaoPrioritaria) || operacaoPrioritaria || precisaAtualizar)) {
-                            agendar(operacaoPrioritaria ? 0 : proximaTentativa > 0 ? Math.max(1000, proximaTentativa - Date.now()) : 15000);
+                        if (ativo && (Object.keys(restante?.respostas ?? {}).length || restante?.evidencias.length || precisaAtualizar)) {
+                            agendar(proximaTentativa > 0 ? Math.max(1000, proximaTentativa - Date.now()) : 15000);
                         } else if (ativo) {
-                            emitirDiagnosticoOffline(restante?.evidencias.length ? "Sincronização aguardando ação manual" : "Sincronização concluída");
+                            emitirDiagnosticoOffline("Sincronização concluída");
                         }
                     } catch (erro) {
                         console.warn("Não foi possível consultar pendências:", erro);
                     }
                 }
                 sincronizando = false;
-                if (ativo && !operacaoPrioritaria) setReenvioSolicitado(null);
             }
         };
         const registroAlterado = (evento: Event) => {
@@ -701,20 +685,17 @@ export default function ExecucaoAuditoriaPage() {
                 const fotos = (registro?.evidencias ?? []).flatMap(e => {
                     if (!e.arquivo) return [];
                     let url = urlsLocais.current.get(e.operacaoId);
-                    if (url && tamanhosFotosLocais.current.get(e.operacaoId) !== e.arquivo.size) { URL.revokeObjectURL(url); url = undefined; }
                     if (!url) {
                         url = URL.createObjectURL(e.arquivo);
                         urlsLocais.current.set(e.operacaoId, url);
-                        tamanhosFotosLocais.current.set(e.operacaoId, e.arquivo.size);
                     }
-                    return [{ operacaoId: e.operacaoId, itemId: e.itemId, tipo: e.tipo, url, bloqueioEnvio: e.bloqueioEnvio }];
+                    return [{ operacaoId: e.operacaoId, itemId: e.itemId, tipo: e.tipo, url }];
                 });
                 const ids = new Set(fotos.map(f => f.operacaoId));
                 for (const [operacaoId, url] of urlsLocais.current) {
                     if (!ids.has(operacaoId)) {
                         URL.revokeObjectURL(url);
                         urlsLocais.current.delete(operacaoId);
-                        tamanhosFotosLocais.current.delete(operacaoId);
                     }
                 }
                 // Limpe somente avisos de pendência, preservando erros reais.
@@ -1073,10 +1054,6 @@ export default function ExecucaoAuditoriaPage() {
                     itemId, tipo: "adicionar", arquivo, nomeArquivo: arquivo.name,
                 }, auditoria.setores.flatMap(s => s.secoes.flatMap(secao => secao.itens)).find(i => i.id === itemId)?.resposta?.evidencias.map(e => e.id) ?? []);
                 concluirIndicadorLocal();
-                if (pendente.bloqueioEnvio) {
-                    setErroResposta(atual => ({ ...atual, [itemId]: "Falha na compactação. Fotografia original salva no dispositivo." }));
-                    return;
-                }
                 if (!navigator.onLine || !respostaId) {
                     setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
                     return;
@@ -1093,7 +1070,7 @@ export default function ExecucaoAuditoriaPage() {
 
                 await comFilaDeEnvio(escopo, async () => {
                 const atual = await lerRegistroOffline(escopo);
-                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId && !e.bloqueioEnvio)) return;
+                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId)) return;
                 // Respostas pendentes têm prioridade sobre qualquer envio de foto.
                 if (Object.keys(atual.respostas).length) {
                     setErroResposta(estado => ({ ...estado, [itemId]: "Foto salva no dispositivo. Aguardando sincronização da resposta." }));
@@ -1108,13 +1085,6 @@ export default function ExecucaoAuditoriaPage() {
                     }
                 );
 
-                if (response.status === 413) {
-                    await atualizarRegistroOffline(escopo, registro => ({
-                        ...registro, evidencias: registro.evidencias.map(e => e.operacaoId === pendente.operacaoId ? { ...e, bloqueioEnvio: "HTTP_413" } : e),
-                    }));
-                    setErroResposta(atual => ({ ...atual, [itemId]: "Fotografia rejeitada por tamanho. Arquivo preservado no dispositivo." }));
-                    return;
-                }
                 const data = await response.json();
 
                 if (!response.ok) {
@@ -1262,10 +1232,6 @@ export default function ExecucaoAuditoriaPage() {
                 });
                 gravadaLocalmente = true;
                 concluirIndicadorLocal();
-                if (pendente.bloqueioEnvio) {
-                    setErroResposta(atual => ({ ...atual, [itemId]: "Falha na compactação. Fotografia original salva no dispositivo." }));
-                    return;
-                }
                 if (!pendente.arquivo) throw new Error("Fotografia local indisponível.");
                 formData.append("arquivo", pendente.arquivo, pendente.nomeArquivo ?? "foto.jpg");
                 if (!navigator.onLine) {
@@ -1274,7 +1240,7 @@ export default function ExecucaoAuditoriaPage() {
                 }
                 await comFilaDeEnvio(escopo, async () => {
                 const atual = await lerRegistroOffline(escopo);
-                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId && !e.bloqueioEnvio)) return;
+                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId)) return;
                 // Respostas pendentes têm prioridade sobre qualquer envio de foto.
                 if (Object.keys(atual.respostas).length) {
                     setErroResposta(estado => ({ ...estado, [itemId]: "Foto salva no dispositivo. Aguardando sincronização da resposta." }));
@@ -1289,13 +1255,6 @@ export default function ExecucaoAuditoriaPage() {
                     }
                 );
 
-                if (response.status === 413) {
-                    await atualizarRegistroOffline(escopo, registro => ({
-                        ...registro, evidencias: registro.evidencias.map(e => e.operacaoId === pendente.operacaoId ? { ...e, bloqueioEnvio: "HTTP_413" } : e),
-                    }));
-                    setErroResposta(atual => ({ ...atual, [itemId]: "Fotografia rejeitada por tamanho. Arquivo preservado no dispositivo." }));
-                    return;
-                }
                 const data = await response.json();
 
                 if (!response.ok) {
@@ -2573,10 +2532,9 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                         <div key={f.operacaoId} className="rounded-lg border p-2">
                                                                                                                             <button type="button" onClick={() => setFotoLocalAberta(f.operacaoId)} aria-label="Ampliar foto pendente"><img src={f.url} alt="Evidência salva no dispositivo" className="h-24 w-24 rounded object-cover" /></button>
                                                                                                                             <p className="text-xs">{f.tipo === "substituir" ? "Substituição pendente" : "Envio pendente"}</p>
-                                                                                                                            {f.bloqueioEnvio && <p className="text-xs text-red-700 dark:text-red-300">{f.bloqueioEnvio === "HTTP_413" ? "Arquivo rejeitado por tamanho." : "Falha ao compactar."} Fotografia preservada.</p>}
                                                                                                                             {podeEditarAuditoria() && (
                                                                                                                                 <div className="mt-2 flex flex-col gap-1">
-                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border px-2 py-1 text-xs" onClick={() => { if (!navigator.onLine) { setErroResposta(atual => ({ ...atual, [f.itemId]: "Sem conexão. Conecte-se para tentar novamente." })); return; } setReenvioSolicitado(f.operacaoId); window.dispatchEvent(new CustomEvent("quality:offline:tentar-novamente", { detail: f.operacaoId })); }}>{reenvioSolicitado === f.operacaoId ? "Reenvio solicitado…" : "Tentar novamente"}</button>
+                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border px-2 py-1 text-xs" onClick={() => window.dispatchEvent(new CustomEvent("quality:offline:tentar-novamente", { detail: f.operacaoId }))}>Tentar novamente</button>
                                                                                                                                     <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border border-red-500 px-2 py-1 text-xs text-red-700 dark:text-red-300 disabled:opacity-50" onClick={() => void cancelarFotoPendente(f.operacaoId, f.itemId)}>{acoesFotoPendente[f.operacaoId] ? "Aguardando fila…" : "Cancelar envio"}</button>
                                                                                                                                 </div>
                                                                                                                             )}

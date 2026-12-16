@@ -21,7 +21,6 @@ export type EvidenciaOffline = {
     tipo: "adicionar" | "substituir" | "remover";
     arquivo?: Blob;
     nomeArquivo?: string;
-    bloqueioEnvio?: "HTTP_413" | "COMPACTACAO";
 };
 
 export type RegistroOffline = {
