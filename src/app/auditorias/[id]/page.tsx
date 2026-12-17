@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { lerPreferenciaCopiaFoto, guardarPreferenciaCopiaFoto, solicitarCopiaFoto } from "@/lib/auditorias/copia-foto-camera";
 import { sincronizarRespostas, comFilaDeEnvio, fetchOffline, emitirDiagnosticoOffline, lerRetornoFoto } from "@/lib/offline/sincronizar-respostas";
 import { EVENTO_DIAGNOSTICO_FOTO, PREFIXO_DIAGNOSTICO_FOTO, lerDiagnosticoFoto, fotoEmEnvio, registrarAdiamentoFotos } from "@/lib/offline/diagnostico-fotos";
 import { listarRespostasPendentes } from "@/lib/offline/respostas-pendentes";
@@ -377,15 +378,58 @@ export default function ExecucaoAuditoriaPage() {
         return window.matchMedia("(max-width: 767px) and (pointer: coarse)").matches;
     }
 
-    function escolherOrigemEvidencia(origem: "camera" | "arquivo") {
-        if (!escolhaEvidencia) return;
+    const [perguntarCopiaFoto, setPerguntarCopiaFoto] = useState(false);
+    const [avisosCopiaFoto, setAvisosCopiaFoto] = useState<Record<string, string>>({});
+    // Mantém somente a última captura desta auditoria para um download manual,
+    // caso o navegador tenha bloqueado a solicitação automática sem informar.
+    const [ultimaCopiaFoto, setUltimaCopiaFoto] = useState<{ auditoriaId: string; usuarioId: string; itemId: string; foto: Blob } | null>(null);
+    const numeroCapturaCopia = useRef(0);
+
+    function escolherOrigemEvidencia(origem: "camera" | "arquivo", preferencia?: boolean) {
+        if (!escolhaEvidencia || !auditoria || !podeEditarAuditoria()) return;
+        if (origem === "camera") {
+            if (preferencia !== undefined) {
+                guardarPreferenciaCopiaFoto(auditoria.usuario_id, preferencia);
+            } else if (lerPreferenciaCopiaFoto(auditoria.usuario_id) === null) {
+                setPerguntarCopiaFoto(true);
+                return;
+            }
+        }
         const escolha = escolhaEvidencia;
+        setPerguntarCopiaFoto(false);
         setEscolhaEvidencia(null);
         if (escolha.tipo === "adicionar") {
             void adicionarEvidencia(escolha.itemId, origem);
         } else {
             void substituirEvidencia(escolha.evidencia, escolha.itemId, origem);
         }
+    }
+
+    function prepararCopiaFoto(origem: "camera" | "arquivo" | undefined, usuarioId: string, itemId: string, arquivo: File) {
+        const ativada = origem === "camera" && lerPreferenciaCopiaFoto(usuarioId) === true;
+        const numeroCaptura = origem === "camera" ? ++numeroCapturaCopia.current : 0;
+        if (origem === "camera") setUltimaCopiaFoto(null);
+        let solicitada = false;
+        return (foto: Blob = arquivo) => {
+            if (!ativada || solicitada) return;
+            solicitada = true;
+            // Não propaga falhas de download nem altera os avisos da evidência.
+            try {
+                if (numeroCaptura === numeroCapturaCopia.current) {
+                    setUltimaCopiaFoto({ auditoriaId: id, usuarioId, itemId, foto });
+                }
+                const disparada = solicitarCopiaFoto(foto);
+                setAvisosCopiaFoto(atual => ({
+                    ...atual,
+                    [itemId]: disparada ? "" : "Não foi possível solicitar a cópia nos Arquivos do celular.",
+                }));
+            } catch {
+                setAvisosCopiaFoto(atual => ({
+                    ...atual,
+                    [itemId]: "Não foi possível solicitar a cópia nos Arquivos do celular.",
+                }));
+            }
+        };
     }
 
     const timersObservacao = useRef<
@@ -1179,6 +1223,7 @@ export default function ExecucaoAuditoriaPage() {
             return;
         }
         if (!origem && dispositivoMovel()) {
+            setPerguntarCopiaFoto(false);
             setEscolhaEvidencia({ tipo: "adicionar", itemId });
             return;
         }
@@ -1200,7 +1245,9 @@ export default function ExecucaoAuditoriaPage() {
                 return;
             }
 
+            const solicitarCopia = prepararCopiaFoto(origem, escopo.usuarioId, itemId, arquivo);
             if (arquivo.size > 10 * 1024 * 1024) {
+                solicitarCopia();
                 setErroResposta((estadoAtual) => ({
                     ...estadoAtual,
                     [itemId]:
@@ -1226,6 +1273,7 @@ export default function ExecucaoAuditoriaPage() {
                     itemId, tipo: "adicionar", arquivo, nomeArquivo: arquivo.name,
                 }, auditoria.setores.flatMap(s => s.secoes.flatMap(secao => secao.itens)).find(i => i.id === itemId)?.resposta?.evidencias.map(e => e.id) ?? []);
                 concluirIndicadorLocal();
+                solicitarCopia(pendente.arquivo);
                 if (!navigator.onLine || !respostaId) {
                     setErroResposta((atual) => ({ ...atual, [itemId]: "Foto salva no dispositivo. Aguardando sincronização." }));
                     return;
@@ -1323,6 +1371,7 @@ export default function ExecucaoAuditoriaPage() {
                 });
                 });
             } catch (error) {
+                solicitarCopia();
                 console.error(
                     "Erro ao enviar evidência:",
                     error
@@ -1352,6 +1401,7 @@ export default function ExecucaoAuditoriaPage() {
         if (!podeEditarAuditoria() || !auditoria) return;
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         if (!origem && dispositivoMovel()) {
+            setPerguntarCopiaFoto(false);
             setEscolhaEvidencia({ tipo: "substituir", itemId, evidencia });
             return;
         }
@@ -1375,7 +1425,9 @@ export default function ExecucaoAuditoriaPage() {
                 return;
             }
 
+            const solicitarCopia = prepararCopiaFoto(origem, escopo.usuarioId, itemId, arquivo);
             if (arquivo.size > 10 * 1024 * 1024) {
+                solicitarCopia();
                 alert(
                     "A imagem deve ter no máximo 10 MB."
                 );
@@ -1405,6 +1457,7 @@ export default function ExecucaoAuditoriaPage() {
                 });
                 gravadaLocalmente = true;
                 concluirIndicadorLocal();
+                solicitarCopia(pendente.arquivo);
                 if (!pendente.arquivo) throw new Error("Fotografia local indisponível.");
                 formData.append("arquivo", pendente.arquivo, pendente.nomeArquivo ?? "foto.jpg");
                 if (!navigator.onLine) {
@@ -1520,6 +1573,7 @@ export default function ExecucaoAuditoriaPage() {
                 );
                 });
             } catch (error) {
+                solicitarCopia();
                 console.error(
                     "Erro ao substituir evidência:",
                     error
@@ -2804,6 +2858,23 @@ export default function ExecucaoAuditoriaPage() {
                                                                                         {(fotosProcessando[item.id] ?? 0) > 0 && (
                                                                                             <p role="status" className="mt-2 text-sm text-slate-600 dark:text-slate-300">Processando fotografia…</p>
                                                                                         )}
+                                                                                        {ultimaCopiaFoto?.auditoriaId === id && ultimaCopiaFoto.usuarioId === auditoria.usuario_id && ultimaCopiaFoto.itemId === item.id && podeEditarAuditoria() && (
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                onClick={() => {
+                                                                                                    const disparada = solicitarCopiaFoto(ultimaCopiaFoto.foto);
+                                                                                                    setAvisosCopiaFoto(atual => ({ ...atual, [item.id]: disparada ? "" : "Não foi possível solicitar a cópia nos Arquivos do celular." }));
+                                                                                                }}
+                                                                                                className="mt-1 min-h-[36px] touch-manipulation rounded px-1 text-xs font-medium text-heading underline active:opacity-70"
+                                                                                            >
+                                                                                                Baixar cópia da última foto
+                                                                                            </button>
+                                                                                        )}
+                                                                                        {avisosCopiaFoto[item.id] && (
+                                                                                            <p role="status" className="mt-2 text-sm text-amber-700 dark:text-amber-300">
+                                                                                                {avisosCopiaFoto[item.id]}
+                                                                                            </p>
+                                                                                        )}
                                                                                         {erroResposta[item.id] && (
                                                                                             <p className="mt-2 text-sm font-medium text-red-600 dark:text-red-300">
                                                                                                 {erroResposta[item.id]}
@@ -2881,18 +2952,32 @@ export default function ExecucaoAuditoriaPage() {
                         <h2 id="titulo-origem-evidencia" className="text-lg font-bold text-heading">
                             {escolhaEvidencia.tipo === "adicionar" ? "Adicionar evidência" : "Substituir evidência"}
                         </h2>
-                        <p className="mt-1 text-sm text-muted-text">Como deseja selecionar a foto?</p>
-                        <div className="mt-5 flex flex-col gap-3">
-                            <button type="button" onClick={() => escolherOrigemEvidencia("camera")} className="touch-manipulation min-h-[48px] rounded-xl bg-[#22365b] px-4 py-3 text-base sm:text-sm font-semibold text-white hover:bg-[#182947]">
-                                Tirar foto com a câmera
-                            </button>
-                            <button type="button" onClick={() => escolherOrigemEvidencia("arquivo")} className="touch-manipulation min-h-[48px] rounded-xl border border-ui-border px-4 py-3 text-base sm:text-sm font-semibold text-heading hover:bg-muted-surface">
-                                Escolher da galeria ou arquivos
-                            </button>
-                            <button type="button" onClick={() => setEscolhaEvidencia(null)} className="touch-manipulation min-h-[44px] rounded-xl px-4 py-2 text-base sm:text-sm font-medium text-muted-text hover:bg-muted-surface">
-                                Cancelar
-                            </button>
-                        </div>
+                        {perguntarCopiaFoto ? (
+                            <>
+                                <p className="mt-2 text-sm font-medium text-foreground">Deseja salvar uma cópia das fotos tiradas pela câmera nos Arquivos do celular?</p>
+                                <p className="mt-2 text-sm text-muted-text">O Quality lembrará sua escolha. O navegador pode solicitar confirmação. Se a cópia não aparecer nos Arquivos/Downloads, use o botão de baixar a última foto. Altere a preferência no menu do celular.</p>
+                                <div className="mt-5 flex flex-col gap-3">
+                                    <button type="button" onClick={() => escolherOrigemEvidencia("camera", true)} className="touch-manipulation min-h-[48px] rounded-xl bg-[#22365b] px-4 py-3 text-base font-semibold text-white active:scale-[0.98]">Sim, salvar sempre</button>
+                                    <button type="button" onClick={() => escolherOrigemEvidencia("camera", false)} className="touch-manipulation min-h-[48px] rounded-xl border border-ui-border px-4 py-3 text-base font-semibold text-heading active:scale-[0.98]">Não salvar</button>
+                                    <button type="button" onClick={() => setPerguntarCopiaFoto(false)} className="touch-manipulation min-h-[44px] rounded-xl px-4 py-2 text-base font-medium text-muted-text hover:bg-muted-surface">Voltar</button>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <p className="mt-1 text-sm text-muted-text">Como deseja selecionar a foto?</p>
+                                <div className="mt-5 flex flex-col gap-3">
+                                    <button type="button" onClick={() => escolherOrigemEvidencia("camera")} className="touch-manipulation min-h-[48px] rounded-xl bg-[#22365b] px-4 py-3 text-base sm:text-sm font-semibold text-white hover:bg-[#182947]">
+                                        Tirar foto com a câmera
+                                    </button>
+                                    <button type="button" onClick={() => escolherOrigemEvidencia("arquivo")} className="touch-manipulation min-h-[48px] rounded-xl border border-ui-border px-4 py-3 text-base sm:text-sm font-semibold text-heading hover:bg-muted-surface">
+                                        Escolher da galeria ou arquivos
+                                    </button>
+                                    <button type="button" onClick={() => setEscolhaEvidencia(null)} className="touch-manipulation min-h-[44px] rounded-xl px-4 py-2 text-base sm:text-sm font-medium text-muted-text hover:bg-muted-surface">
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </>
+                        )}
                     </div>
                 </div>
             )}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
+import { lerPreferenciaCopiaFoto, guardarPreferenciaCopiaFoto } from "@/lib/auditorias/copia-foto-camera";
 
 type ItemMenu = {
     nome: string;
@@ -11,19 +12,34 @@ type ItemMenu = {
 
 type GlobalMenuMobileProps = {
     itens: ItemMenu[];
+    usuarioCopiaFotoId?: string;
 };
 
 export default function GlobalMenuMobile({
     itens,
+    usuarioCopiaFotoId,
 }: GlobalMenuMobileProps) {
     const [aberto, setAberto] = useState(false);
     const pathname = usePathname();
+    const [copiaFoto, setCopiaFoto] = useState<boolean | null>(null);
+
+    function alternarMenu() {
+        if (!aberto && usuarioCopiaFotoId) setCopiaFoto(lerPreferenciaCopiaFoto(usuarioCopiaFotoId));
+        setAberto(!aberto);
+    }
+
+    function alternarCopiaFoto() {
+        if (!usuarioCopiaFotoId) return;
+        const novaPreferencia = copiaFoto !== true;
+        guardarPreferenciaCopiaFoto(usuarioCopiaFotoId, novaPreferencia);
+        setCopiaFoto(novaPreferencia);
+    }
 
     return (
         <div className="lg:hidden">
             <button
                 type="button"
-                onClick={() => setAberto(!aberto)}
+                onClick={alternarMenu}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-ui-border text-heading transition hover:bg-muted-surface"
                 aria-label={aberto ? "Fechar menu" : "Abrir menu"}
                 aria-expanded={aberto}
@@ -67,6 +83,22 @@ export default function GlobalMenuMobile({
                                 );
                             })}
                         </div>
+                        {usuarioCopiaFotoId && (
+                            <div className="mt-2 border-t border-ui-border px-4 pt-2">
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={copiaFoto === true}
+                                    onClick={alternarCopiaFoto}
+                                    className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg text-left text-sm font-medium text-foreground touch-manipulation active:opacity-70"
+                                >
+                                    <span>Salvar fotos da câmera nos Arquivos</span>
+                                    <span aria-hidden="true" className={`shrink-0 rounded-full px-2 py-1 text-xs ${copiaFoto === true ? "bg-[#22365b] text-white" : "bg-muted-surface text-muted-text"}`}>
+                                        {copiaFoto === true ? "Ligado" : copiaFoto === false ? "Desligado" : "Perguntar"}
+                                    </span>
+                                </button>
+                            </div>
+                        )}
                     </nav>
                 </div>
             )}
