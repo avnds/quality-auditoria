@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 type UsuarioAtual = {
@@ -54,6 +54,21 @@ type ChecklistDoSetor = {
     versoes: VersaoChecklist[];
 };
 
+type RevisaoAuditoria = {
+    payload: {
+        lojaId: string;
+        auditorId: string;
+        encarregadoNome: string;
+        gerenteSetorNome: string;
+        gerenteLojaNome: string;
+        setores: { setorId: string; checklistVersaoId: string }[];
+    };
+    lojaNome: string;
+    auditorNome: string;
+    incluidos: { id: string; nome: string; versao?: number }[];
+    excluidos: { id: string; nome: string }[];
+};
+
 export default function NovaAuditoriaForm({
     usuario,
 }: NovaAuditoriaFormProps) {
@@ -92,6 +107,19 @@ export default function NovaAuditoriaForm({
     const [gerenteSetorNome, setGerenteSetorNome] = useState("");
 
     const [erro, setErro] = useState("");
+    const dialogRevisaoRef = useRef<HTMLDialogElement>(null);
+    const enviandoRef = useRef(false);
+    const [revisao, setRevisao] = useState<RevisaoAuditoria | null>(null);
+    const [etapaConfirmacao, setEtapaConfirmacao] = useState<1 | 2>(1);
+    const [criando, setCriando] = useState(false);
+    const [confirmacaoFinalLiberada, setConfirmacaoFinalLiberada] = useState(false);
+
+    // Separa as duas confirmações mesmo em caso de toque duplo.
+    useEffect(() => {
+        if (etapaConfirmacao !== 2) return;
+        const timer = window.setTimeout(() => setConfirmacaoFinalLiberada(true), 650);
+        return () => window.clearTimeout(timer);
+    }, [etapaConfirmacao]);
 
     useEffect(() => {
         async function carregarClientes() {
@@ -396,7 +424,9 @@ export default function NovaAuditoriaForm({
             }));
         }
     }
-    async function criarAuditoria() {
+    function revisarAuditoria() {
+        if (enviandoRef.current || dialogRevisaoRef.current?.open) return;
+
         try {
             setErro("");
 
@@ -430,7 +460,12 @@ export default function NovaAuditoriaForm({
                 return;
             }
 
-            const setoresPayload = [];
+            if (carregandoSetores || setoresSelecionados.some((id) => carregandoChecklists[id])) {
+                setErro("Aguarde o carregamento dos setores e checklists.");
+                return;
+            }
+
+            const setoresPayload: RevisaoAuditoria["payload"]["setores"] = [];
 
             for (const setorId of setoresSelecionados) {
                 const checklistDoSetor = checklistsPorSetor[setorId];
@@ -461,19 +496,53 @@ export default function NovaAuditoriaForm({
                 });
             }
 
-            const response = await fetch("/api/auditorias", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
+            const incluidos = setoresPayload.map(({ setorId, checklistVersaoId }) => ({
+                id: setorId,
+                nome: setores.find((setor) => setor.id === setorId)?.nome ?? setorId,
+                versao: checklistsPorSetor[setorId]?.versoes.find(
+                    (versao) => versao.id === checklistVersaoId
+                )?.numero,
+            }));
+
+            setRevisao({
+                payload: {
                     lojaId,
                     auditorId,
                     encarregadoNome: encarregadoNome.trim(),
                     gerenteSetorNome: gerenteSetorNome.trim(),
                     gerenteLojaNome: responsavelLojaNome.trim(),
                     setores: setoresPayload,
-                }),
+                },
+                lojaNome: lojas.find((loja) => loja.id === lojaId)?.nome ?? lojaId,
+                auditorNome: usuario.perfil === "CONSULTOR"
+                    ? usuario.nome
+                    : auditores.find((auditor) => auditor.id === auditorId)?.nome ?? auditorId,
+                incluidos,
+                excluidos: setores.filter((setor) => !setoresSelecionados.includes(setor.id))
+                    .map(({ id, nome }) => ({ id, nome })),
+            });
+            setEtapaConfirmacao(1);
+            dialogRevisaoRef.current?.showModal();
+        } catch (error) {
+            console.error(error);
+            setRevisao(null);
+            setErro("Não foi possível revisar a auditoria. Tente novamente.");
+        }
+    }
+
+    async function criarAuditoria() {
+        if (!revisao || etapaConfirmacao !== 2 || !confirmacaoFinalLiberada || enviandoRef.current) return;
+        enviandoRef.current = true;
+        setCriando(true);
+        setErro("");
+
+        try {
+            const response = await fetch("/api/auditorias", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(revisao.payload),
             });
 
             const data = await response.json();
@@ -486,6 +555,9 @@ export default function NovaAuditoriaForm({
 
             window.location.href = "/auditorias";
         } catch (error) {
+            enviandoRef.current = false;
+            setCriando(false);
+            dialogRevisaoRef.current?.close();
             console.error(error);
 
             setErro(
@@ -916,7 +988,8 @@ export default function NovaAuditoriaForm({
 
                         <button
                             type="button"
-                            onClick={criarAuditoria}
+                            onClick={revisarAuditoria}
+                            disabled={criando}
                             className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#c22a2e] px-5 py-3 font-semibold text-white hover:bg-[#a92327]"
                         >
                             Criar Auditoria
@@ -924,6 +997,116 @@ export default function NovaAuditoriaForm({
                     </div>
                 </div>
             </div>
+
+            <dialog
+                ref={dialogRevisaoRef}
+                aria-labelledby="titulo-revisao-auditoria"
+                onCancel={(event) => {
+                    if (enviandoRef.current) event.preventDefault();
+                }}
+                onClose={() => {
+                    setRevisao(null);
+                    setEtapaConfirmacao(1);
+                    setConfirmacaoFinalLiberada(false);
+                }}
+                className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-ui-border bg-surface p-5 text-foreground shadow-xl backdrop:bg-black/60 sm:p-6"
+            >
+                {revisao && (
+                    <>
+                        <h2 id="titulo-revisao-auditoria" className="text-lg font-bold">
+                            {etapaConfirmacao === 1 ? "Confira os setores" : "Confirmar criação"}
+                        </h2>
+                        <p className="mt-1 text-sm text-muted-text">
+                            {etapaConfirmacao === 1 ? "Confirmação 1 de 2" : "Confirmação 2 de 2"}
+                        </p>
+                        <div className="mt-4 rounded-lg border border-ui-border bg-muted-surface p-3 text-sm">
+                            <p><strong>Loja:</strong> {revisao.lojaNome}</p>
+                            <p className="mt-1"><strong>Auditor:</strong> {revisao.auditorNome}</p>
+                        </div>
+
+                        {etapaConfirmacao === 1 ? (
+                            <div className="mt-4 space-y-4">
+                                <section className="rounded-lg border border-green-300 bg-green-50 p-3 dark:border-green-800 dark:bg-green-950">
+                                    <h3 className="font-semibold text-green-800 dark:text-green-300">
+                                        Setores incluídos ({revisao.incluidos.length})
+                                    </h3>
+                                    <ul className="mt-2 space-y-1 text-sm text-green-900 dark:text-green-200">
+                                        {revisao.incluidos.map((setor) => (
+                                            <li key={setor.id}>
+                                                ✓ {setor.nome}{setor.versao !== undefined ? ` — V${setor.versao}` : ""}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </section>
+
+                                {revisao.excluidos.length > 0 ? (
+                                    <section className="rounded-lg border border-red-300 bg-red-50 p-3 dark:border-red-800 dark:bg-red-950">
+                                        <h3 className="font-semibold text-red-800 dark:text-red-300">
+                                            Setores não selecionados ({revisao.excluidos.length})
+                                        </h3>
+                                        <ul className="mt-2 space-y-1 text-sm text-red-900 dark:text-red-200">
+                                            {revisao.excluidos.map((setor) => (
+                                                <li key={setor.id}>• {setor.nome}</li>
+                                            ))}
+                                        </ul>
+                                        <p className="mt-3 text-sm font-medium text-red-800 dark:text-red-300">
+                                            Esses setores ficarão de fora da auditoria.
+                                        </p>
+                                    </section>
+                                ) : (
+                                    <p className="text-sm font-medium text-green-800 dark:text-green-300">
+                                        Todos os setores disponíveis foram selecionados.
+                                    </p>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="mt-4 space-y-3 text-sm">
+                                <p>
+                                    Você confirma a criação desta auditoria com {revisao.incluidos.length} de {revisao.incluidos.length + revisao.excluidos.length} setores?
+                                </p>
+                                {revisao.excluidos.length > 0 && (
+                                    <p className="font-semibold text-red-700 dark:text-red-300">
+                                        {revisao.excluidos.length} setor(es) ficarão de fora. Volte se precisar incluí-los.
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                            <button
+                                type="button"
+                                disabled={criando}
+                                onClick={() => {
+                                    if (etapaConfirmacao === 2) {
+                                        setConfirmacaoFinalLiberada(false);
+                                        setEtapaConfirmacao(1);
+                                    } else {
+                                        dialogRevisaoRef.current?.close();
+                                    }
+                                }}
+                                className="min-h-[44px] rounded-lg border border-ui-border bg-surface px-4 py-3 font-medium text-foreground hover:bg-muted-surface disabled:opacity-50"
+                            >
+                                {etapaConfirmacao === 1 ? "Revisar seleção" : "Voltar"}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={criando || (etapaConfirmacao === 2 && !confirmacaoFinalLiberada)}
+                                onClick={() => {
+                                    if (etapaConfirmacao === 1) {
+                                        setConfirmacaoFinalLiberada(false);
+                                        setEtapaConfirmacao(2);
+                                    } else {
+                                        void criarAuditoria();
+                                    }
+                                }}
+                                className="min-h-[44px] rounded-lg bg-[#c22a2e] px-4 py-3 font-semibold text-white hover:bg-[#a92327] disabled:opacity-50"
+                            >
+                                {etapaConfirmacao === 1 ? "Confirmar setores" : criando ? "Criando..." : "Confirmar e criar"}
+                            </button>
+                        </div>
+                    </>
+                )}
+            </dialog>
         </main>
     );
 }
