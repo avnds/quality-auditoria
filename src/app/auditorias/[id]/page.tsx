@@ -2,19 +2,183 @@
 "use client";
 
 import Link from "next/link";
-import { sincronizarRespostas, comFilaDeEnvio, fetchOffline, emitirDiagnosticoOffline } from "@/lib/offline/sincronizar-respostas";
+import { sincronizarRespostas, comFilaDeEnvio, fetchOffline, emitirDiagnosticoOffline, lerRetornoFoto } from "@/lib/offline/sincronizar-respostas";
+import { EVENTO_DIAGNOSTICO_FOTO, PREFIXO_DIAGNOSTICO_FOTO, lerDiagnosticoFoto, fotoEmEnvio, registrarAdiamentoFotos } from "@/lib/offline/diagnostico-fotos";
 import { listarRespostasPendentes } from "@/lib/offline/respostas-pendentes";
 import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
-import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada } from "@/lib/offline/evidencias-pendentes";
+import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada, reenfileirarEvidenciaPendente } from "@/lib/offline/evidencias-pendentes";
 import { guardarSnapshotOffline, lerRegistroOffline, type RespostaOffline } from "@/lib/offline/registro-auditoria";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
     calcularResultados,
     type RespostaParaCalculo,
     type ResultadoPontuacao,
 } from "@/lib/auditorias/calcular-resultados";
 
+
+type FotoLocal = { operacaoId: string; itemId: string; tipo: string; url: string };
+
+function CartaoFotoPendente({ foto, podeEditar, cancelando, abrir, cancelar, reenfileirar }: {
+    foto: FotoLocal; podeEditar: boolean; cancelando: boolean; abrir: () => void; cancelar: () => void; reenfileirar: () => Promise<boolean>;
+}) {
+    const [diagnostico, setDiagnostico] = useState(() => lerDiagnosticoFoto(foto.operacaoId));
+    const [enviando, setEnviando] = useState(() => fotoEmEnvio(foto.operacaoId));
+    const [solicitado, setSolicitado] = useState(false);
+    const [reposicionada, setReposicionada] = useState(false);
+    const toque = useRef(false);
+    const timer = useRef<number | undefined>(undefined);
+    useEffect(() => {
+        const atualizar = () => {
+            setDiagnostico(lerDiagnosticoFoto(foto.operacaoId));
+            const emEnvio = fotoEmEnvio(foto.operacaoId);
+            setEnviando(emEnvio);
+            if (emEnvio) setReposicionada(false);
+        };
+        const evento = (e: Event) => {
+            if ((e as CustomEvent<string>).detail === foto.operacaoId) atualizar();
+        };
+        const armazenamento = (e: StorageEvent) => {
+            if (e.key === PREFIXO_DIAGNOSTICO_FOTO + foto.operacaoId || e.key === null) atualizar();
+        };
+        window.addEventListener(EVENTO_DIAGNOSTICO_FOTO, evento);
+        window.addEventListener("storage", armazenamento);
+        atualizar();
+        return () => {
+            window.removeEventListener(EVENTO_DIAGNOSTICO_FOTO, evento);
+            window.removeEventListener("storage", armazenamento);
+            if (timer.current !== undefined) window.clearTimeout(timer.current);
+            toque.current = false;
+        };
+    }, [foto.operacaoId]);
+    const reenviar = async () => {
+        if (toque.current || fotoEmEnvio(foto.operacaoId) || cancelando) return;
+        toque.current = true;
+        setSolicitado(true);
+        try {
+            const sucesso = await reenfileirar();
+            if (sucesso) setReposicionada(!fotoEmEnvio(foto.operacaoId));
+        } finally {
+            setSolicitado(false);
+            // Feedback único de interface; não agenda nem repete sincronizações.
+            timer.current = window.setTimeout(() => {
+                toque.current = false;
+                setReposicionada(false);
+            }, 1200);
+        }
+    };
+    const classeBotao = "flex min-h-[36px] w-full items-center justify-center gap-1 rounded border px-1 py-1 text-xs touch-manipulation transition-[transform,background-color] duration-150 active:scale-95 active:bg-slate-200 dark:active:bg-slate-700 motion-reduce:transition-none disabled:opacity-60";
+    const spinner = <span aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin rounded-full border border-current border-t-transparent motion-reduce:animate-none" />;
+    const starvation = diagnostico.adiamentos >= 3;
+    return (
+        <div className="rounded-lg border p-2">
+            <div className="w-24">
+                <button type="button" className="block touch-manipulation" onClick={abrir} aria-label="Ampliar foto pendente">
+                    <img src={foto.url} alt="Evidência salva no dispositivo" className="h-24 w-24 rounded object-cover" />
+                </button>
+                <div className="mt-1 flex justify-center gap-1 text-xs tabular-nums" aria-live="polite">
+                    <span title="Tentativas de envio" aria-label={`Tentativas: ${diagnostico.tentativas}`}>T: {diagnostico.tentativas}</span>
+                    <span aria-hidden="true">|</span>
+                    <span className="text-red-700 dark:text-red-300" title="Falhas de envio" aria-label={`Falhas: ${diagnostico.falhas}`}>F: {diagnostico.falhas}</span>
+                </div>
+                <p className={`text-center text-[10px] leading-4 ${starvation ? "font-medium text-amber-700 dark:text-amber-300" : ""}`} aria-live="polite"
+                    title={starvation ? "Possível starvation: três ou mais adiamentos acumulados por respostas prioritárias." : undefined}>
+                    {starvation ? "⚠ Starvation" : foto.tipo === "substituir" ? "Substituição" : "Pendente"}
+                </p>
+                {(reposicionada || enviando || cancelando) && (
+                    <p className="text-center text-[10px] leading-4" aria-live="polite">{cancelando ? "Cancelando…" : enviando ? "Enviando…" : "No fim da fila"}</p>
+                )}
+                {podeEditar && (
+                    <div className="mt-1 flex flex-col gap-1">
+                        <button type="button" className={classeBotao + " border-ui-border"} disabled={cancelando || enviando || solicitado || reposicionada} onClick={() => void reenviar()}>
+                            {enviando ? <>{spinner} Enviando</> : solicitado ? <>{spinner} Na fila</> : "Reenviar"}
+                        </button>
+                        <button type="button" className={classeBotao + " border-red-500 text-red-700 dark:text-red-300"} disabled={cancelando} onClick={cancelar}>
+                            {cancelando ? <>{spinner} Cancelando</> : "Cancelar"}
+                        </button>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+type PendenciaEvidencia = { id: string; ordem: number; texto: string; secao: string; semFoto: boolean; fotosPendentes: number };
+
+function MenuPendenciasEvidencias({ pendencias, aoSelecionar }: {
+    pendencias: PendenciaEvidencia[];
+    aoSelecionar: (itemId: string) => void;
+}) {
+    const [aberto, setAberto] = useState(false);
+    const area = useRef<HTMLDivElement>(null);
+    const botao = useRef<HTMLButtonElement>(null);
+    const listaId = useId();
+    const faltantes = pendencias.filter(item => item.semFoto).length;
+    const fotosPendentes = pendencias.reduce((total, item) => total + item.fotosPendentes, 0);
+
+    useEffect(() => {
+        if (!pendencias.length) setAberto(false);
+    }, [pendencias.length]);
+
+    useEffect(() => {
+        if (!aberto) return;
+        const fora = (evento: PointerEvent) => {
+            if (evento.target instanceof Node && !area.current?.contains(evento.target)) setAberto(false);
+        };
+        const tecla = (evento: KeyboardEvent) => {
+            if (evento.key === "Escape") {
+                setAberto(false);
+                botao.current?.focus({ preventScroll: true });
+            }
+        };
+        document.addEventListener("pointerdown", fora);
+        document.addEventListener("keydown", tecla);
+        return () => {
+            document.removeEventListener("pointerdown", fora);
+            document.removeEventListener("keydown", tecla);
+        };
+    }, [aberto]);
+
+    return (
+        <div ref={area} className="relative flex h-12 items-center px-4 sm:px-6">
+            {pendencias.length > 0 && (
+                <>
+                    <button ref={botao} type="button" aria-expanded={aberto} aria-controls={listaId}
+                        className={`flex h-10 w-full touch-manipulation items-center justify-between gap-2 rounded-md border px-3 text-left text-xs font-semibold transition active:scale-[0.98] sm:text-sm ${faltantes ? "border-red-200 bg-red-50 text-[#c22a2e] dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"}`}
+                        onClick={() => setAberto(atual => !atual)}>
+                        <span className="min-w-0 leading-4" aria-live="polite">
+                            {faltantes > 0 && <span className="block">⚠ {faltantes} {faltantes === 1 ? "evidência faltando" : "evidências faltando"}</span>}
+                            {fotosPendentes > 0 && <span className="block text-amber-800 dark:text-amber-300">⏳ {fotosPendentes} {fotosPendentes === 1 ? "foto pendente" : "fotos pendentes"}</span>}
+                        </span>
+                        <span aria-hidden="true">{aberto ? "▲" : "▼"}</span>
+                    </button>
+                    {aberto && (
+                        <div id={listaId} className="absolute left-4 right-4 top-full z-30 max-h-60 overflow-y-auto overscroll-contain rounded-lg border border-red-200 bg-surface p-2 shadow-lg dark:border-red-900 sm:left-6 sm:right-6"
+                            aria-label="Pendências de evidências fotográficas">
+                            <ul className="space-y-1">
+                                {pendencias.map(item => (
+                                    <li key={item.id}>
+                                        <button type="button"
+                                            className="block w-full touch-manipulation rounded-md border border-ui-border bg-surface px-3 py-2 text-left text-sm text-foreground transition hover:bg-muted-surface active:scale-[0.98]"
+                                            onClick={() => {
+                                                setAberto(false);
+                                                aoSelecionar(item.id);
+                                            }}>
+                                            <span className="font-semibold">{item.secao} · Item {item.ordem}</span>
+                                            <span className="block">{item.texto}</span>
+                                            {item.semFoto && <span className="mt-1 block text-xs font-semibold text-[#c22a2e] dark:text-red-300">Sem evidência</span>}
+                                            {item.fotosPendentes > 0 && <span className="mt-1 block text-xs font-semibold text-amber-800 dark:text-amber-300">{item.fotosPendentes} {item.fotosPendentes === 1 ? "foto apenas no dispositivo" : "fotos apenas no dispositivo"}</span>}
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </>
+            )}
+        </div>
+    );
+}
 
 type EventoDiagnostico = { etapa: string; detalhe: string; horario: number };
 
@@ -402,7 +566,7 @@ export default function ExecucaoAuditoriaPage() {
     }, []);
 
     const [fotoLocalAberta, setFotoLocalAberta] = useState<string | null>(null);
-    const [fotosLocais, setFotosLocais] = useState<{ operacaoId: string; itemId: string; tipo: string; url: string }[]>([]);
+    const [fotosLocais, setFotosLocais] = useState<FotoLocal[]>([]);
     const urlsLocais = useRef(new Map<string, string>());
     useEffect(() => () => {
         for (const url of urlsLocais.current.values()) URL.revokeObjectURL(url);
@@ -534,7 +698,6 @@ export default function ExecucaoAuditoriaPage() {
         let ativo = true;
         const escopo = { usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline };
         let sincronizando = false;
-        let operacaoPrioritaria: string | undefined;
         let precisaAtualizar = false;
         let falhasConsecutivas = 0;
         let proximaTentativa = 0;
@@ -563,16 +726,14 @@ export default function ExecucaoAuditoriaPage() {
                 precisaAtualizar = true;
                 emitirDiagnosticoOffline("Sincronização iniciada");
                 let falhou = false;
-            const alvoManual = operacaoPrioritaria;
-            operacaoPrioritaria = undefined;
             await sincronizarRespostas(escopo, (itemId, respostaId) => {
                 if (!ativo) return;
                 setRespostaIds(atual => ({ ...atual, [itemId]: respostaId }));
-            }, alvoManual).catch(erro => {
+            }).catch(erro => {
                 console.warn("Sincronização parcial:", erro);
                 falhou = true;
                 falhasConsecutivas++;
-                proximaTentativa = Date.now() + Math.min(300000, 15000 * 2 ** Math.min(falhasConsecutivas, 5));
+                proximaTentativa = Date.now() + Math.min(10000, 1000 * 2 ** Math.min(falhasConsecutivas, 4));
             }).then(async () => {
                 if (!ativo) return;
                 if (falhou) {
@@ -630,7 +791,7 @@ export default function ExecucaoAuditoriaPage() {
                     try {
                         const restante = await lerRegistroOffline(escopo);
                         if (ativo && (Object.keys(restante?.respostas ?? {}).length || restante?.evidencias.length || precisaAtualizar)) {
-                            agendar(proximaTentativa > 0 ? Math.max(1000, proximaTentativa - Date.now()) : 15000);
+                            agendar(proximaTentativa > 0 ? Math.max(1000, proximaTentativa - Date.now()) : 5000);
                         } else if (ativo) {
                             emitirDiagnosticoOffline("Sincronização concluída");
                         }
@@ -649,9 +810,7 @@ export default function ExecucaoAuditoriaPage() {
             agendar(0);
         };
         window.addEventListener("quality:offline:registro-alterado", registroAlterado);
-        const tentarNovamente = (evento: Event) => {
-            const alvo = (evento as CustomEvent<string>).detail;
-            if (typeof alvo === "string") operacaoPrioritaria = alvo;
+        const tentarNovamente = () => {
             proximaTentativa = 0;
             falhasConsecutivas = 0;
             if (!sincronizando) agendar(0);
@@ -945,6 +1104,19 @@ export default function ExecucaoAuditoriaPage() {
 
     const [acoesFotoPendente, setAcoesFotoPendente] = useState<Record<string, boolean>>({});
 
+    async function reenviarFotoPendente(operacaoId: string, itemId: string): Promise<boolean> {
+        if (!auditoria || !podeEditarAuditoria() || acoesFotoPendente[operacaoId] || fotoEmEnvio(operacaoId)) return false;
+        const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
+        try {
+            const reposicionada = await reenfileirarEvidenciaPendente(escopo, operacaoId);
+            if (reposicionada) window.dispatchEvent(new CustomEvent("quality:offline:tentar-novamente", { detail: operacaoId }));
+            return reposicionada;
+        } catch {
+            setErroResposta(atual => ({ ...atual, [itemId]: "Não foi possível recolocar a fotografia na fila." }));
+            return false;
+        }
+    }
+
     async function cancelarFotoPendente(operacaoId: string, itemId: string) {
         if (!auditoria || !podeEditarAuditoria() || acoesFotoPendente[operacaoId]) return;
         if (!window.confirm("Cancelar esta fotografia pendente? Se o envio já tiver sido concluído, a fotografia será preservada no servidor.")) return;
@@ -1070,9 +1242,10 @@ export default function ExecucaoAuditoriaPage() {
 
                 await comFilaDeEnvio(escopo, async () => {
                 const atual = await lerRegistroOffline(escopo);
-                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId)) return;
+                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId && !e.reenvioSolicitado)) return;
                 // Respostas pendentes têm prioridade sobre qualquer envio de foto.
                 if (Object.keys(atual.respostas).length) {
+                    registrarAdiamentoFotos([pendente.operacaoId]);
                     setErroResposta(estado => ({ ...estado, [itemId]: "Foto salva no dispositivo. Aguardando sincronização da resposta." }));
                     return;
                 }
@@ -1085,7 +1258,7 @@ export default function ExecucaoAuditoriaPage() {
                     }
                 );
 
-                const data = await response.json();
+                const data = await lerRetornoFoto(response, pendente.operacaoId);
 
                 if (!response.ok) {
                     throw new Error(
@@ -1240,9 +1413,10 @@ export default function ExecucaoAuditoriaPage() {
                 }
                 await comFilaDeEnvio(escopo, async () => {
                 const atual = await lerRegistroOffline(escopo);
-                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId)) return;
+                if (!atual?.evidencias.some(e => e.operacaoId === pendente.operacaoId && !e.reenvioSolicitado)) return;
                 // Respostas pendentes têm prioridade sobre qualquer envio de foto.
                 if (Object.keys(atual.respostas).length) {
+                    registrarAdiamentoFotos([pendente.operacaoId]);
                     setErroResposta(estado => ({ ...estado, [itemId]: "Foto salva no dispositivo. Aguardando sincronização da resposta." }));
                     return;
                 }
@@ -1255,7 +1429,7 @@ export default function ExecucaoAuditoriaPage() {
                     }
                 );
 
-                const data = await response.json();
+                const data = await lerRetornoFoto(response, pendente.operacaoId);
 
                 if (!response.ok) {
                     throw new Error(
@@ -2203,7 +2377,7 @@ export default function ExecucaoAuditoriaPage() {
                                     key={
                                         setor.auditoria_setor_id
                                     }
-                                    className="overflow-hidden rounded-xl border border-ui-border bg-surface shadow-sm"
+                                    className="rounded-xl border border-ui-border bg-surface shadow-sm"
                                 >
 
                                     {(() => {
@@ -2259,7 +2433,7 @@ export default function ExecucaoAuditoriaPage() {
                                                 setor.auditoria_setor_id
                                             )
                                         }
-                                        className="w-full border-b border-ui-border px-6 py-5 text-left transition hover:bg-muted-surface"
+                                        className="w-full border-b border-ui-border px-6 py-5 text-left transition first:rounded-t-xl hover:bg-muted-surface"
                                         style={{
                                             backgroundColor: "var(--muted-surface)",
                                         }}
@@ -2313,35 +2487,22 @@ export default function ExecucaoAuditoriaPage() {
                                         </div>
                                     </button>
 
-                                    {(() => {
-                                        const semFoto = setor.secoes.flatMap(secao => secao.itens
-                                            .filter(item => ["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(respostas[item.id]) &&
-                                                !item.resposta?.evidencias.length && !fotosLocais.some(f => f.itemId === item.id))
-                                            .map(item => ({ item, secao: secao.nome })));
-                                        if (!semFoto.length) return null;
-                                        return (
-                                            <div className="border-b border-red-200 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950/40 sm:px-6">
-                                                <p className="font-semibold text-[#c22a2e] dark:text-red-300">
-                                                    {semFoto.length} {semFoto.length === 1 ? "item sem evidência fotográfica" : "itens sem evidência fotográfica"}
-                                                </p>
-                                                <div className="mt-2 space-y-1">
-                                                    {semFoto.map(({ item, secao }) => (
-                                                        <button key={item.id} type="button"
-                                                            className="block w-full rounded-md border border-ui-border bg-surface px-3 py-2 text-left text-sm text-foreground hover:bg-muted-surface"
-                                                            onClick={() => {
-                                                                setSetoresAbertos(atual => ({ ...atual, [setor.auditoria_setor_id]: true }));
-                                                                requestAnimationFrame(() => requestAnimationFrame(() => {
-                                                                    document.getElementById("item-auditoria-" + item.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-                                                                }));
-                                                            }}>
-                                                            <span className="font-semibold">{secao} · Item {item.ordem}</span>
-                                                            <span className="block">{item.texto}</span>
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        );
-                                    })()}
+                                    <MenuPendenciasEvidencias
+                                        pendencias={setor.secoes.flatMap(secao => secao.itens.flatMap(item => {
+                                            const fotosPendentes = fotosLocais.filter(f => f.itemId === item.id).length;
+                                            const semFoto = ["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(respostas[item.id]) &&
+                                                !item.resposta?.evidencias.length && fotosPendentes === 0;
+                                            return semFoto || fotosPendentes > 0
+                                                ? [{ id: item.id, ordem: item.ordem, texto: item.texto, secao: secao.nome, semFoto, fotosPendentes }]
+                                                : [];
+                                        }))}
+                                        aoSelecionar={itemId => {
+                                            setSetoresAbertos(atual => ({ ...atual, [setor.auditoria_setor_id]: true }));
+                                            requestAnimationFrame(() => requestAnimationFrame(() => {
+                                                document.getElementById("item-auditoria-" + itemId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                            }));
+                                        }}
+                                    />
 
                                     {/* SEÇÕES */}
                                     {setoresAbertos[setor.auditoria_setor_id] && (
@@ -2529,16 +2690,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                                 <p className="mb-2 text-sm font-semibold text-amber-700 dark:text-amber-300">Fotos aguardando sincronização</p>
                                                                                                                 <div className="flex flex-wrap gap-3">
                                                                                                                     {fotosLocais.filter(f => f.itemId === item.id).map(f => (
-                                                                                                                        <div key={f.operacaoId} className="rounded-lg border p-2">
-                                                                                                                            <button type="button" onClick={() => setFotoLocalAberta(f.operacaoId)} aria-label="Ampliar foto pendente"><img src={f.url} alt="Evidência salva no dispositivo" className="h-24 w-24 rounded object-cover" /></button>
-                                                                                                                            <p className="text-xs">{f.tipo === "substituir" ? "Substituição pendente" : "Envio pendente"}</p>
-                                                                                                                            {podeEditarAuditoria() && (
-                                                                                                                                <div className="mt-2 flex flex-col gap-1">
-                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border px-2 py-1 text-xs" onClick={() => window.dispatchEvent(new CustomEvent("quality:offline:tentar-novamente", { detail: f.operacaoId }))}>Tentar novamente</button>
-                                                                                                                                    <button type="button" disabled={acoesFotoPendente[f.operacaoId]} className="rounded border border-red-500 px-2 py-1 text-xs text-red-700 dark:text-red-300 disabled:opacity-50" onClick={() => void cancelarFotoPendente(f.operacaoId, f.itemId)}>{acoesFotoPendente[f.operacaoId] ? "Aguardando fila…" : "Cancelar envio"}</button>
-                                                                                                                                </div>
-                                                                                                                            )}
-                                                                                                                        </div>
+                                                                                                                        <CartaoFotoPendente key={f.operacaoId} foto={f} podeEditar={podeEditarAuditoria()} cancelando={!!acoesFotoPendente[f.operacaoId]} abrir={() => setFotoLocalAberta(f.operacaoId)} cancelar={() => void cancelarFotoPendente(f.operacaoId, f.itemId)} reenfileirar={() => reenviarFotoPendente(f.operacaoId, f.itemId)} />
                                                                                                                     ))}
                                                                                                                 </div>
                                                                                                             </div>

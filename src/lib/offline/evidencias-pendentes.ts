@@ -1,5 +1,7 @@
 import { atualizarRegistroOffline, lerRegistroOffline, type EscopoOffline, type EvidenciaOffline } from "./registro-auditoria";
 
+import { fotoEmEnvio, limparDiagnosticoFoto } from "./diagnostico-fotos";
+
 export async function registrarEvidenciaPendente(
     escopo: EscopoOffline,
     alteracao: Omit<EvidenciaOffline, "operacaoId">,
@@ -49,4 +51,23 @@ export async function confirmarEvidenciaSincronizada(
         ...atual,
         evidencias: atual.evidencias.filter((e) => e.operacaoId !== operacaoId),
     }));
+    limparDiagnosticoFoto(operacaoId);
+}
+
+// Mantém o mesmo ID e Blob; apenas reposiciona uma operação já existente.
+export function fotoNoFimDaFila(evidencias: EvidenciaOffline[], operacaoId: string): EvidenciaOffline[] {
+    const foto = evidencias.find(e => e.operacaoId === operacaoId);
+    if (!foto || !foto.arquivo || foto.tipo === "remover") return evidencias;
+    return [...evidencias.filter(e => e.operacaoId !== operacaoId), { ...foto, reenvioSolicitado: true }];
+}
+
+export async function reenfileirarEvidenciaPendente(escopo: EscopoOffline, operacaoId: string): Promise<boolean> {
+    let reposicionada = false;
+    await atualizarRegistroOffline(escopo, atual => {
+        if (fotoEmEnvio(operacaoId)) return atual;
+        const evidencias = fotoNoFimDaFila(atual.evidencias, operacaoId);
+        reposicionada = evidencias !== atual.evidencias;
+        return reposicionada ? { ...atual, evidencias } : atual;
+    });
+    return reposicionada;
 }
