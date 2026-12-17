@@ -733,7 +733,7 @@ export default function ExecucaoAuditoriaPage() {
                 console.warn("Sincronização parcial:", erro);
                 falhou = true;
                 falhasConsecutivas++;
-                proximaTentativa = Date.now() + Math.min(300000, 15000 * 2 ** Math.min(falhasConsecutivas, 5));
+                proximaTentativa = Date.now() + Math.min(10000, 1000 * 2 ** Math.min(falhasConsecutivas, 4));
             }).then(async () => {
                 if (!ativo) return;
                 if (falhou) {
@@ -791,7 +791,7 @@ export default function ExecucaoAuditoriaPage() {
                     try {
                         const restante = await lerRegistroOffline(escopo);
                         if (ativo && (Object.keys(restante?.respostas ?? {}).length || restante?.evidencias.length || precisaAtualizar)) {
-                            agendar(proximaTentativa > 0 ? Math.max(1000, proximaTentativa - Date.now()) : 15000);
+                            agendar(proximaTentativa > 0 ? Math.max(1000, proximaTentativa - Date.now()) : 5000);
                         } else if (ativo) {
                             emitirDiagnosticoOffline("Sincronização concluída");
                         }
