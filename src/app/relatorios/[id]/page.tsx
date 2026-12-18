@@ -2,7 +2,7 @@
 
 import ResponsaveisSetor from "@/app/components/ResponsaveisSetor";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 
 type ResultadoPontuacao = {
@@ -79,7 +79,9 @@ type Auditoria = {
         numero: number;
         status: string;
         criada_em: string;
+        finalizada_em: string | null;
     };
+    podeReabrir: boolean;
     podeGerar: boolean;
     podeBaixar: boolean;
     pdfDisponivel: boolean;
@@ -179,6 +181,10 @@ export default function RelatorioPreviewPage() {
     const [carregando, setCarregando] = useState(true);
     const [erro, setErro] = useState("");
     const [gerando, setGerando] = useState(false);
+    const [mostrarReabertura, setMostrarReabertura] = useState(false);
+    const [motivoReabertura, setMotivoReabertura] = useState("");
+    const [reabrindo, setReabrindo] = useState(false);
+    const acaoEmCurso = useRef(false);
 
     const carregarRelatorio = useCallback(async () => {
         setErro("");
@@ -254,7 +260,8 @@ export default function RelatorioPreviewPage() {
     }, [id]);
 
     async function gerarRelatorio() {
-        if (!auditoria?.podeGerar || gerando) return;
+        if (!auditoria?.podeGerar || acaoEmCurso.current || mostrarReabertura) return;
+        acaoEmCurso.current = true;
 
         setGerando(true);
         setErro("");
@@ -282,12 +289,47 @@ export default function RelatorioPreviewPage() {
         } catch {
             setErro("Erro de comunicação ao gerar o relatório.");
         } finally {
+            acaoEmCurso.current = false;
             setGerando(false);
         }
     }
 
+    async function reabrirAuditoria() {
+        const motivo = motivoReabertura.trim();
+        if (!auditoria?.podeReabrir || !motivo || motivo.length > 2000 || acaoEmCurso.current) return;
+        if (!window.confirm("Confirma a reabertura desta auditoria? Ela voltará para ABERTA e o PDF anterior deixará de estar disponível.")) return;
+
+        acaoEmCurso.current = true;
+        setReabrindo(true);
+        setErro("");
+        try {
+            const resposta = await fetch(`/api/auditorias/${id}/reabrir`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    motivo,
+                    versaoId: auditoria.versao.id,
+                    finalizadaEm: auditoria.versao.finalizada_em,
+                }),
+            });
+            const dados = (await resposta.json()) as AcaoResponse;
+            if (!resposta.ok || !dados.success) {
+                setErro(dados.message ?? "Não foi possível reabrir a auditoria.");
+                return;
+            }
+            window.alert("Auditoria reaberta com sucesso. As respostas e evidências foram preservadas.");
+            router.replace("/auditorias");
+            router.refresh();
+        } catch {
+            setErro("Erro de comunicação ao reabrir a auditoria. Atualize a página antes de repetir.");
+        } finally {
+            acaoEmCurso.current = false;
+            setReabrindo(false);
+        }
+    }
+
     function baixarPdf() {
-        if (!auditoria?.podeBaixar || !auditoria.pdfDisponivel) return;
+        if (!auditoria?.podeBaixar || !auditoria.pdfDisponivel || acaoEmCurso.current || mostrarReabertura) return;
 
         window.location.assign(`/api/relatorios/${id}/pdf`);
     }
@@ -349,6 +391,7 @@ export default function RelatorioPreviewPage() {
                         <button
                             type="button"
                             onClick={baixarPdf}
+                            disabled={gerando || reabrindo || mostrarReabertura}
                             className="rounded-lg border border-ui-border px-5 py-3 text-sm font-semibold text-heading hover:bg-muted-surface"
                         >
                             Baixar PDF
@@ -359,7 +402,7 @@ export default function RelatorioPreviewPage() {
                         <button
                             type="button"
                             onClick={() => void gerarRelatorio()}
-                            disabled={gerando}
+                            disabled={gerando || reabrindo || mostrarReabertura}
                             className="rounded-lg bg-[#002B5C] px-5 py-3 text-sm font-semibold text-white hover:bg-[#003d80] disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {gerando
@@ -369,8 +412,66 @@ export default function RelatorioPreviewPage() {
                                     : "Gerar relatório PDF"}
                         </button>
                     )}
+
+                    {auditoria.podeReabrir && (
+                        <button
+                            type="button"
+                            disabled={gerando || reabrindo}
+                            onClick={() => {
+                                setMostrarReabertura((anterior) => !anterior);
+                                setErro("");
+                            }}
+                            className="rounded-lg border border-red-300 px-5 py-3 text-sm font-semibold text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950 disabled:opacity-60"
+                        >
+                            Reabrir auditoria
+                        </button>
+                    )}
                 </div>
             </div>
+
+            {auditoria.podeReabrir && mostrarReabertura && (
+                <section className="space-y-3 rounded-lg border border-red-200 bg-surface p-4 dark:border-red-800">
+                    <h2 className="font-semibold text-heading">Confirmar reabertura da auditoria</h2>
+                    <p className="text-sm text-muted-text">
+                        A versão atual voltará para ABERTA e poderá ser editada pela consultora.
+                        As respostas, evidências e responsáveis serão preservados.
+                        O PDF anterior precisará ser gerado novamente depois da finalização.
+                    </p>
+                    <label htmlFor="motivo-reabertura" className="block text-sm font-medium text-heading">
+                        Motivo da reabertura (obrigatório)
+                    </label>
+                    <textarea
+                        id="motivo-reabertura"
+                        maxLength={2000}
+                        rows={3}
+                        value={motivoReabertura}
+                        disabled={reabrindo}
+                        onChange={(event) => setMotivoReabertura(event.target.value)}
+                        className="w-full rounded-lg border border-ui-border bg-surface p-3 text-sm text-foreground"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            disabled={reabrindo}
+                            onClick={() => {
+                                setMostrarReabertura(false);
+                                setMotivoReabertura("");
+                            }}
+                            className="rounded-lg border border-ui-border px-4 py-2 text-sm font-semibold text-heading disabled:opacity-60"
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            type="button"
+                            disabled={reabrindo || !motivoReabertura.trim()}
+                            onClick={() => void reabrirAuditoria()}
+                            className="rounded-lg bg-[#c22a2e] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                        >
+                            {reabrindo ? "Reabrindo..." : "Confirmar reabertura"}
+                        </button>
+                    </div>
+                </section>
+            )}
 
             {erro && (
                 <div

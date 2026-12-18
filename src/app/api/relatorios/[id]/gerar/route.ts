@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ULTIMA_REABERTURA_SQL } from "@/lib/auditorias/reabertura";
 import { del, get, put } from "@vercel/blob";
 //import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { PDFDocument, PDFImage, StandardFonts, rgb } from "pdf-lib";
@@ -526,7 +527,9 @@ export async function POST(
                     av.id AS auditoria_versao_id,
                     av.numero AS versao_numero,
                     av.status AS versao_status,
-                    av.criada_em AS versao_criada_em
+                    av.criada_em AS versao_criada_em,
+                    av.finalizada_em AS versao_finalizada_em,
+                    ${ULTIMA_REABERTURA_SQL} AS reabertura_id
                 FROM auditorias a
                 INNER JOIN lojas l ON l.id = a.loja_id
                 INNER JOIN clientes c ON c.id = l.cliente_id
@@ -1129,44 +1132,62 @@ export async function POST(
 
         novoArquivoUri = arquivo.url;
 
-        const registroAnterior = await db.execute({
-            sql: `
-                SELECT arquivo_uri
-                FROM relatorios
-                WHERE auditoria_versao_id = ?
-                LIMIT 1
-            `,
-            args: [versaoId],
-        });
+        // Não registra um PDF se a auditoria foi reaberta durante sua geração.
+        // A verificação e a gravação ocorrem na mesma transação de escrita.
+        const transacao = await db.transaction("write");
+        let uriAnterior: string | null = null;
+        try {
+            const atual = await transacao.execute({
+                sql: `
+                    SELECT av.status, av.finalizada_em, ${ULTIMA_REABERTURA_SQL} AS reabertura_id
+                    FROM auditoria_versoes av
+                    WHERE av.id = ? AND av.auditoria_id = ?
+                      AND av.numero = (
+                          SELECT MAX(av2.numero) FROM auditoria_versoes av2
+                          WHERE av2.auditoria_id = av.auditoria_id
+                      )
+                `,
+                args: [versaoId, id],
+            });
+            const versaoAtual = atual.rows[0];
+            if (!versaoAtual || versaoAtual.status !== "FINALIZADA" ||
+                versaoAtual.finalizada_em !== auditoria.versao_finalizada_em ||
+                versaoAtual.reabertura_id !== auditoria.reabertura_id) {
+                await transacao.rollback();
+                try { await del(arquivo.url); } catch (error) {
+                    console.error("Erro ao limpar PDF de auditoria alterada:", error);
+                }
+                novoArquivoUri = null;
+                return NextResponse.json({
+                    success: false,
+                    message: "A auditoria foi alterada durante a geração. Atualize a página.",
+                }, { status: 409 });
+            }
 
-        const uriAnterior =
-            registroAnterior.rows.length > 0 &&
-                registroAnterior.rows[0].arquivo_uri != null
-                ? String(registroAnterior.rows[0].arquivo_uri)
-                : null;
+            const registroAnterior = await transacao.execute({
+                sql: "SELECT arquivo_uri FROM relatorios WHERE auditoria_versao_id = ? LIMIT 1",
+                args: [versaoId],
+            });
+            uriAnterior = registroAnterior.rows[0]?.arquivo_uri == null
+                ? null : String(registroAnterior.rows[0].arquivo_uri);
 
-        await db.execute({
-            sql: `
-                INSERT INTO relatorios (
-                    id,
-                    auditoria_versao_id,
-                    arquivo_uri,
-                    gerado_em,
-                    gerado_por
-                )
-                VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?)
-                ON CONFLICT(auditoria_versao_id) DO UPDATE SET
-                    arquivo_uri = excluded.arquivo_uri,
-                    gerado_em = CURRENT_TIMESTAMP,
-                    gerado_por = excluded.gerado_por
-            `,
-            args: [
-                randomUUID(),
-                versaoId,
-                arquivo.url,
-                usuario.id,
-            ],
-        });
+            await transacao.execute({
+                sql: `
+                    INSERT INTO relatorios (id, auditoria_versao_id, arquivo_uri, gerado_em, gerado_por)
+                    VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'), ?)
+                    ON CONFLICT(auditoria_versao_id) DO UPDATE SET
+                        arquivo_uri = excluded.arquivo_uri,
+                        gerado_em = excluded.gerado_em,
+                        gerado_por = excluded.gerado_por
+                `,
+                args: [randomUUID(), versaoId, arquivo.url, usuario.id],
+            });
+            await transacao.commit();
+        } catch (error) {
+            try { await transacao.rollback(); } catch { /* preserva erro original */ }
+            throw error;
+        }
+        novoArquivoUri = null;
 
         if (uriAnterior && uriAnterior !== arquivo.url) {
             try {

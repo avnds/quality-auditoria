@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
+import { RELATORIO_ATUAL_SQL } from "@/lib/auditorias/reabertura";
 import { responsaveisHistoricosDoSetor } from "@/lib/auditorias/responsaveis";
 import { requirePermission } from "@/lib/auth/require-permission";
 import {
@@ -77,7 +78,8 @@ export async function GET(
                     av.id AS auditoria_versao_id,
                     av.numero AS versao_numero,
                     av.status AS versao_status,
-                    av.criada_em AS versao_criada_em
+                    av.criada_em AS versao_criada_em,
+                    av.finalizada_em AS versao_finalizada_em
                 FROM auditorias a
                 INNER JOIN lojas l ON l.id = a.loja_id
                 INNER JOIN clientes c ON c.id = l.cliente_id
@@ -110,16 +112,20 @@ export async function GET(
 
         const auditoria = auditoriaResult.rows[0];
         const versaoId = String(auditoria.auditoria_versao_id);
-        const [permissaoGerar, permissaoBaixar, relatorioResult] =
+        const [permissaoGerar, permissaoBaixar, permissaoReabrir, relatorioResult] =
             await Promise.all([
                 requirePermission("relatorios.gerar"),
                 requirePermission("relatorios.baixar"),
+                requirePermission("auditorias.corrigir"),
                 db.execute({
                     sql: `
-                SELECT gerado_em
-                FROM relatorios
-                WHERE auditoria_versao_id = ?
-                  AND arquivo_uri IS NOT NULL
+                SELECT r.gerado_em
+                FROM relatorios r
+                INNER JOIN auditoria_versoes av ON av.id = r.auditoria_versao_id
+                WHERE r.auditoria_versao_id = ?
+                  AND av.status = 'FINALIZADA'
+                  AND r.arquivo_uri IS NOT NULL
+                  AND ${RELATORIO_ATUAL_SQL}
                 LIMIT 1
             `,
                     args: [versaoId],
@@ -128,6 +134,8 @@ export async function GET(
 
         const podeGerar = permissaoGerar.autorizado;
         const podeBaixar = permissaoBaixar.autorizado;
+        const podeReabrir = permissaoReabrir.autorizado &&
+            (usuario.perfil === "MASTER" || usuario.perfil === "SUPERVISORA");
 
         const relatorioExistente = relatorioResult.rows[0] ?? null;
 
@@ -382,9 +390,11 @@ export async function GET(
                     numero: Number(auditoria.versao_numero),
                     status: String(auditoria.versao_status),
                     criada_em: String(auditoria.versao_criada_em),
+                    finalizada_em: auditoria.versao_finalizada_em == null ? null : String(auditoria.versao_finalizada_em),
                 },
                 podeGerar,
                 podeBaixar,
+                podeReabrir,
                 pdfDisponivel: Boolean(relatorioExistente),
                 pdfGeradoEm:
                     relatorioExistente?.gerado_em == null
