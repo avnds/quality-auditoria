@@ -2,6 +2,7 @@
 "use client";
 
 import ResponsaveisSetor from "@/app/components/ResponsaveisSetor";
+import { confirmarExclusaoEvidencias } from "@/lib/auditorias/confirmar-exclusao-evidencias";
 import EditarEstruturaAuditoria from "@/app/components/EditarEstruturaAuditoria";
 
 import Link from "next/link";
@@ -391,9 +392,11 @@ export default function ExecucaoAuditoriaPage() {
     // caso o navegador tenha bloqueado a solicitação automática sem informar.
     const [ultimaCopiaFoto, setUltimaCopiaFoto] = useState<{ auditoriaId: string; usuarioId: string; itemId: string; foto: Blob } | null>(null);
     const numeroCapturaCopia = useRef(0);
+    const versaoCopiaPorItem = useRef<Record<string, number>>({});
+    const confirmandoExclusao = useRef(new Set<string>());
 
     function escolherOrigemEvidencia(origem: "camera" | "arquivo", preferencia?: boolean) {
-        if (!escolhaEvidencia || !auditoria || !podeEditarAuditoria()) return;
+        if (!escolhaEvidencia || !auditoria || !podeEditarAuditoria() || confirmandoExclusao.current.has(escolhaEvidencia.itemId)) return;
         if (origem === "camera") {
             if (preferencia !== undefined) {
                 guardarPreferenciaCopiaFoto(auditoria.usuario_id, preferencia);
@@ -415,10 +418,11 @@ export default function ExecucaoAuditoriaPage() {
     function prepararCopiaFoto(origem: "camera" | "arquivo" | undefined, usuarioId: string, itemId: string, arquivo: File) {
         const ativada = origem === "camera" && lerPreferenciaCopiaFoto(usuarioId) === true;
         const numeroCaptura = origem === "camera" ? ++numeroCapturaCopia.current : 0;
+        const versaoCopia = versaoCopiaPorItem.current[itemId] ?? 0;
         if (origem === "camera") setUltimaCopiaFoto(null);
         let solicitada = false;
         return (foto: Blob = arquivo) => {
-            if (!ativada || solicitada) return;
+            if (!ativada || solicitada || (versaoCopiaPorItem.current[itemId] ?? 0) !== versaoCopia) return;
             solicitada = true;
             // Não propaga falhas de download nem altera os avisos da evidência.
             try {
@@ -1217,7 +1221,7 @@ export default function ExecucaoAuditoriaPage() {
         itemId: string,
         origem?: "camera" | "arquivo"
     ) {
-        if (!podeEditarAuditoria() || !auditoria) return;
+        if (!podeEditarAuditoria() || !auditoria || confirmandoExclusao.current.has(itemId)) return;
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         const respostaId = respostaIds[itemId];
 
@@ -1405,7 +1409,7 @@ export default function ExecucaoAuditoriaPage() {
         itemId: string,
         origem?: "camera" | "arquivo"
     ) => {
-        if (!podeEditarAuditoria() || !auditoria) return;
+        if (!podeEditarAuditoria() || !auditoria || confirmandoExclusao.current.has(itemId)) return;
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         if (!origem && dispositivoMovel()) {
             setPerguntarCopiaFoto(false);
@@ -1874,7 +1878,52 @@ export default function ExecucaoAuditoriaPage() {
         itemId: string,
         resultado: Resultado
     ) {
-        if (!podeEditarAuditoria()) return;
+        if (!podeEditarAuditoria() || !auditoria || confirmandoExclusao.current.has(itemId)) return;
+
+        if (resultado === "CONFORME" || resultado === "NAO_APLICAVEL") {
+            // Uma foto ainda em preparação pode não ter chegado ao IndexedDB.
+            if ((fotosProcessando[itemId] ?? 0) > 0) {
+                window.alert("Aguarde a gravação da fotografia deste item antes de alterar a resposta.");
+                return;
+            }
+            confirmandoExclusao.current.add(itemId);
+            try {
+                const itemAtual = auditoria.setores.find(s => s.auditoria_setor_id === auditoriaSetorId)
+                    ?.secoes.flatMap(secao => secao.itens).find(item => item.id === itemId);
+                let possuiEvidencias = !!itemAtual?.resposta?.evidencias.length || fotosLocais.some(f => f.itemId === itemId);
+                let pendenciasIncertas = false;
+                const anterior = respostas[itemId] ?? itemAtual?.resposta?.resultado;
+                // Consulta local somente se vinha de resposta que admite foto e
+                // nenhuma evidência está visível, para identificar pendências ocultas.
+                if (!possuiEvidencias && (anterior === "NAO_CONFORME" || anterior === "PARCIALMENTE_CONFORME")) {
+                    try {
+                        const registro = await lerRegistroOffline({
+                            usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id,
+                        });
+                        const snapshot = registro?.snapshot as Auditoria | undefined;
+                        const itemConfirmado = snapshot?.setores.find(s => s.auditoria_setor_id === auditoriaSetorId)
+                            ?.secoes.flatMap(secao => secao.itens).find(item => item.id === itemId);
+                        possuiEvidencias = !!registro?.evidencias.some(e => e.itemId === itemId) ||
+                            !!itemConfirmado?.resposta?.evidencias.length;
+                    } catch {
+                        pendenciasIncertas = true;
+                    }
+                }
+                if ((possuiEvidencias || pendenciasIncertas) &&
+                    !confirmarExclusaoEvidencias(resultado, mensagem => window.confirm(mensagem), pendenciasIncertas)) {
+                    return;
+                }
+
+                // Executado só depois das duas confirmações, quando necessárias.
+                // Invalida também callbacks de uma captura iniciada anteriormente.
+                versaoCopiaPorItem.current[itemId] = (versaoCopiaPorItem.current[itemId] ?? 0) + 1;
+                setUltimaCopiaFoto(atual => atual?.itemId === itemId ? null : atual);
+                setAvisosCopiaFoto(atual => ({ ...atual, [itemId]: "" }));
+            } finally {
+                confirmandoExclusao.current.delete(itemId);
+            }
+        }
+
         if (timersObservacao.current[itemId]) {
             clearTimeout(timersObservacao.current[itemId]);
             delete timersObservacao.current[itemId];
@@ -2872,7 +2921,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                         {(fotosProcessando[item.id] ?? 0) > 0 && (
                                                                                             <p role="status" className="mt-2 text-sm text-slate-600 dark:text-slate-300">Processando fotografia…</p>
                                                                                         )}
-                                                                                        {ultimaCopiaFoto?.auditoriaId === id && ultimaCopiaFoto.usuarioId === auditoria.usuario_id && ultimaCopiaFoto.itemId === item.id && podeEditarAuditoria() && (
+                                                                                        {exigeObservacao && ultimaCopiaFoto?.auditoriaId === id && ultimaCopiaFoto.usuarioId === auditoria.usuario_id && ultimaCopiaFoto.itemId === item.id && podeEditarAuditoria() && (
                                                                                             <button
                                                                                                 type="button"
                                                                                                 onClick={() => {
@@ -2884,7 +2933,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                 Baixar cópia da última foto
                                                                                             </button>
                                                                                         )}
-                                                                                        {avisosCopiaFoto[item.id] && (
+                                                                                        {exigeObservacao && avisosCopiaFoto[item.id] && (
                                                                                             <p role="status" className="mt-2 text-sm text-amber-700 dark:text-amber-300">
                                                                                                 {avisosCopiaFoto[item.id]}
                                                                                             </p>
