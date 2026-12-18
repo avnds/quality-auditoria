@@ -30,7 +30,7 @@ export function respostasProntas(registro: RegistroOffline, agora: number): Resp
         .slice(0, MAX_RESPOSTAS_POR_CICLO);
 }
 export function fotoPronta(registro: RegistroOffline, agora: number): EvidenciaOffline | undefined {
-    return registro.evidencias.find(f => (f.proximaTentativaEm ?? 0) <= agora && !!respostaDaFoto(registro, f));
+    return registro.evidencias.find(f => !f.bloqueioEnvio && (f.proximaTentativaEm ?? 0) <= agora && !!respostaDaFoto(registro, f));
 }
 // null: nenhuma ação agendada; pendências que esperam a própria resposta
 // serão acordadas por gravação, reconexão, volta à página ou toque manual.
@@ -38,7 +38,7 @@ export function proximaAcaoEm(registro: RegistroOffline | null, agora: number): 
     if (!registro) return null;
     const horarios = [
         ...Object.values(registro.respostas).map(r => r.proximaTentativaEm ?? 0),
-        ...registro.evidencias.filter(f => !!respostaDaFoto(registro,f)).map(f => f.proximaTentativaEm ?? 0),
+        ...registro.evidencias.filter(f => !f.bloqueioEnvio && !!respostaDaFoto(registro,f)).map(f => f.proximaTentativaEm ?? 0),
     ];
     return horarios.length ? Math.max(agora, Math.min(...horarios)) : null;
 }

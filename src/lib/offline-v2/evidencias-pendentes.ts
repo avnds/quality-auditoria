@@ -84,7 +84,7 @@ export async function descartarEvidenciaPendente(escopo: EscopoOffline, operacao
 export function fotoNoFimDaFila(evidencias: EvidenciaOffline[], operacaoId: string): EvidenciaOffline[] {
     const foto = evidencias.find(e => e.operacaoId === operacaoId);
     if (!foto || (!foto.arquivoLocal && !foto.arquivo) || foto.tipo === "remover") return evidencias;
-    return [...evidencias.filter(e => e.operacaoId !== operacaoId), { ...foto, reenvioSolicitado: true, proximaTentativaEm: 0 }];
+    return [...evidencias.filter(e => e.operacaoId !== operacaoId), { ...foto, reenvioSolicitado: true, proximaTentativaEm: 0, bloqueioEnvio: undefined, ultimaFalhaHttp: undefined, repeticoesHttp: 0 }];
 }
 export async function reenfileirarEvidenciaPendente(escopo: EscopoOffline, operacaoId: string): Promise<boolean> {
     let reposicionada = false;
@@ -102,7 +102,7 @@ export async function iniciarEnvioFoto(escopo: EscopoOffline, operacaoId: string
     let iniciada: EvidenciaOffline | undefined;
     await atualizarRegistroOffline(escopo, atual => {
         const foto = atual.evidencias.find(e => e.operacaoId === operacaoId);
-        if (!foto || Object.values(atual.respostas).some(r => r.itemId === foto.itemId)) return atual;
+        if (!foto || foto.bloqueioEnvio || Object.values(atual.respostas).some(r => r.itemId === foto.itemId)) return atual;
         const legado = lerDiagnosticoFoto(operacaoId);
         iniciada = {
             ...foto,
@@ -118,15 +118,22 @@ export async function iniciarEnvioFoto(escopo: EscopoOffline, operacaoId: string
     refletirContadoresFoto(iniciada);
     return { evidencia: iniciada, timeout: timeoutFotografia(iniciada.tentativas!) };
 }
-export async function adiarFotoComFalha(escopo: EscopoOffline, operacaoId: string, motivo: string): Promise<void> {
+export type FalhaHttpFoto = { status: number; codigo?: string };
+export async function adiarFotoComFalha(escopo: EscopoOffline, operacaoId: string, motivo: string, http?: FalhaHttpFoto): Promise<void> {
     let adiada: EvidenciaOffline | undefined;
     await atualizarRegistroOffline(escopo, atual => {
         const foto = atual.evidencias.find(e => e.operacaoId === operacaoId);
         if (!foto) return atual;
         const falhas = (foto.falhas ?? lerDiagnosticoFoto(operacaoId).falhas) + (foto.tentativaEmCurso ? 1 : 0);
         const falhasPreparacao = (foto.falhasPreparacao ?? 0) + (foto.tentativaEmCurso ? 0 : 1);
+        const chaveHttp = http ? String(http.status) + (http.codigo ? ":" + http.codigo : "") : undefined;
+        const repeticoes = chaveHttp ? (chaveHttp === foto.ultimaFalhaHttp ? (foto.repeticoesHttp ?? 0) + 1 : 1) : 0;
+        const exigeAtencao = http && ([413, 415].includes(http.status) ||
+            (repeticoes >= 3 && ([400, 404, 409, 422].includes(http.status) || http.codigo === "ARQUIVO_NAO_CONFIRMADO")));
         adiada = {
             ...foto, falhas, falhasPreparacao, tentativaEmCurso: false, ultimaFalha: motivo,
+            ultimaFalhaHttp: chaveHttp, repeticoesHttp: repeticoes,
+            bloqueioEnvio: exigeAtencao ? motivo : undefined,
             proximaTentativaEm: Date.now() + esperaProgressiva(Math.max(falhas, falhasPreparacao)),
             reenvioSolicitado: false,
         };

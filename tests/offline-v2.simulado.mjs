@@ -327,3 +327,58 @@ globalThis.fetch=async(_url,op)=>new Response(new ReadableStream({start(c){
 }}));
 await assert.rejects(lib.fetchOffline("/teste",{},12),err=>err instanceof lib.TimeoutEnvioV2);
 console.log("PASS: prazo de requisição inclui cabeçalhos e leitura do corpo; AbortController cancela nos dois casos (fetch simulado).");
+
+
+// 413 sem JSON (gateway): pausa só a foto problemática; a seguinte é enviada.
+// A cópia e os contadores sobrevivem a uma nova instância dos módulos.
+const grandeEscopo={usuarioId:"u",auditoriaId:"grande",versaoId:"v"};
+const servidorGrande={...structuredClone(snapshot),id:"grande",usuario_id:"u",versao:{id:"v",status:"ABERTA"},pode_responder:true};
+await lib.guardarSnapshotOffline(grandeEscopo,servidorGrande);
+const grande=await lib.registrarEvidenciaPendente(grandeEscopo,{itemId:"i0",tipo:"adicionar",arquivo:new Blob(["grande"],{type:"image/jpeg"})});
+const normal=await lib.registrarEvidenciaPendente(grandeEscopo,{itemId:"i1",tipo:"adicionar",arquivo:new Blob(["normal"],{type:"image/jpeg"})});
+const envios=[];
+globalThis.fetch=async(url,op={})=>{
+    if(!op.method||op.method==="GET")return Response.json({success:true,auditoria:structuredClone(servidorGrande)});
+    const id=op.body.get("operacaoId");envios.push(id);
+    if(id===grande.operacaoId)return new Response("FUNCTION_PAYLOAD_TOO_LARGE",{status:413});
+    const item=servidorGrande.setores[0].secoes[0].itens[1];
+    item.resposta.evidencias.push({id,ordem:1});
+    return Response.json({success:true,evidencia:{id,respostaId:"r1",ordem:1}});
+};
+await lib.sincronizarRespostas(grandeEscopo,()=>{});
+let rGrande=await lib.lerRegistroOffline(grandeEscopo);
+assert.equal(rGrande.evidencias.find(e=>e.operacaoId===grande.operacaoId).tentativas,1);
+assert.match(rGrande.evidencias.find(e=>e.operacaoId===grande.operacaoId).bloqueioEnvio,/413/);
+await lib.sincronizarRespostas(grandeEscopo,()=>{});
+assert.deepEqual(envios,[grande.operacaoId,normal.operacaoId]);
+lib=await carregar();rGrande=await lib.lerRegistroOffline(grandeEscopo);
+assert.equal(rGrande.evidencias.length,1);
+assert.equal(lib.proximaAcaoEm(rGrande,Date.now()),null);
+assert.equal(await(await lib.lerArquivoEvidencia(grandeEscopo,rGrande.evidencias[0])).text(),"grande");
+await lib.reenfileirarEvidenciaPendente(grandeEscopo,grande.operacaoId);
+assert.equal((await lib.lerRegistroOffline(grandeEscopo)).evidencias[0].falhas,1);
+assert.equal(lib.fotoPronta(await lib.lerRegistroOffline(grandeEscopo),Date.now()).operacaoId,grande.operacaoId);
+await lib.sincronizarRespostas(grandeEscopo,()=>{});
+assert.equal((await lib.lerRegistroOffline(grandeEscopo)).evidencias[0].tentativas,2);
+console.log("PASS: HTTP 413 sem JSON pausa só aquela fotografia; a seguinte sincroniza; dados e contadores preservados ao reabrir e reenviar manualmente.");
+// Conflito pode ser temporário. Pausa apenas após três respostas iguais,
+// enquanto 5xx comuns continuam com backoff e sem descarte.
+await lib.reenfileirarEvidenciaPendente(grandeEscopo,grande.operacaoId);
+let status=409;
+globalThis.fetch=async(url,op={})=>!op.method||op.method==="GET"
+    ? Response.json({success:true,auditoria:servidorGrande})
+    : Response.json({success:false,message:"Conflito simulado"},{status});
+for(let i=1;i<=3;i++){
+    await lib.sincronizarRespostas(grandeEscopo,()=>{});
+    const e=(await lib.lerRegistroOffline(grandeEscopo)).evidencias[0];
+    assert.equal(e.repeticoesHttp,i);assert.equal(!!e.bloqueioEnvio,i===3);
+    if(i<3)await lib.atualizarRegistroOffline(grandeEscopo,r=>({...r,evidencias:r.evidencias.map(f=>({...f,proximaTentativaEm:0}))}));
+}
+await lib.reenfileirarEvidenciaPendente(grandeEscopo,grande.operacaoId);
+status=500;
+for(let i=0;i<4;i++){
+    await lib.sincronizarRespostas(grandeEscopo,()=>{});
+    assert.equal((await lib.lerRegistroOffline(grandeEscopo)).evidencias[0].bloqueioEnvio,undefined);
+    await lib.atualizarRegistroOffline(grandeEscopo,r=>({...r,evidencias:r.evidencias.map(f=>({...f,proximaTentativaEm:0}))}));
+}
+console.log("PASS: 409 repetido três vezes exige ação; HTTP 500 continua tentativas progressivas sem perder o arquivo.");

@@ -36,7 +36,7 @@ const stubs={
     "@/lib/auth/current-user":"export async function getCurrentUser(){return globalThis.testCurrentUser()}",
     "@/lib/auth/authorization":"export async function temPermissao(){throw Error('Não deveria ser consultado antes da autorização V2')}",
     "next/server":"export const NextResponse={json:(data,opts)=>Response.json(data,opts)};",
-    "@vercel/blob":"export async function get(){throw Error('Blob bloqueado')} export async function put(){throw Error('Blob bloqueado')} export async function del(){throw Error('Blob bloqueado')}",
+    "@vercel/blob":"export async function get(){throw Error('Blob bloqueado')} export async function put(){throw Error('Blob bloqueado')} export async function del(){throw Error('Blob bloqueado')} export async function head(){throw Error('Blob bloqueado')}",
     "@/lib/desktop/salvar-evidencia-local":"export async function salvarEvidenciaLocal(){throw Error('Bloqueado')} export function removerEvidenciaLocal(){throw Error('Bloqueado')}",
     "@/lib/desktop/abrir-arquivo-local":"export function abrirArquivoDesktop(){throw Error('Bloqueado')}",
 };
@@ -72,7 +72,9 @@ for(const arquivo of arquivos) {
     const mod=await carregar(arquivo);
     const original=arquivo.replace("api/auditorias-alternativo","api/auditorias");
     const clone=fs.readFileSync(arquivo,"utf8").replace(/^\/\/ API exclusiva.*\n/,"").replace('import { requirePermissionV2 as requirePermission } from "@/lib/auditorias-v2/autorizacao-servidor";','import { requirePermission } from "@/lib/auth/require-permission";');
-    assert.equal(clone.replace(/\r\n/g,"\n"),fs.readFileSync(original,"utf8").replace(/\r\n/g,"\n"),"A lógica de negócio não deve mudar nesta etapa");
+    if (!arquivo.endsWith("/evidencias/route.ts")) {
+        assert.equal(clone.replace(/\r\n/g,"\n"),fs.readFileSync(original,"utf8").replace(/\r\n/g,"\n"),"A lógica de negócio não deve mudar nesta etapa");
+    }
     for(const method of ["GET","POST","PUT","DELETE","PATCH"]) if(typeof mod[method]==="function"){
         handlers++;
         for(const [id,expected] of [[null,401],["c",403],["n",403],["i",403],["sem",403]]) {
@@ -84,7 +86,7 @@ for(const arquivo of arquivos) {
 }
 assert.equal(arquivos.length,10);
 console.log(`PASS: ${handlers} métodos em ${arquivos.length} APIs V2 bloqueiam sessão ausente, revogada, sem flag, inativa ou sem permissão antes da lógica de negócio.`);
-console.log("PASS: cópias das APIs diferem dos originais somente pela autorização V2 e comentário.");
+console.log("PASS: nove APIs preservam a lógica original; a API de evidências V2 recebe proteções independentes testadas separadamente.");
 sqlite.close();
 
 // Seletor: V1 original permanece o fallback, inclusive em falha da autorização experimental.

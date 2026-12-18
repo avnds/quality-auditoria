@@ -1,7 +1,7 @@
 // API exclusiva da execução alternativa (V2). O contrato original permanece intacto.
 import { salvarEvidenciaLocal, removerEvidenciaLocal } from "@/lib/desktop/salvar-evidencia-local";
 import { abrirArquivoDesktop } from "@/lib/desktop/abrir-arquivo-local";
-import { del, get, put } from "@vercel/blob";
+import { del, get, head, put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
 import { requirePermissionV2 as requirePermission } from "@/lib/auditorias-v2/autorizacao-servidor";
@@ -23,6 +23,54 @@ const TIPOS_PERMITIDOS = [
 ] as const;
 
 const TAMANHO_MAXIMO = 10 * 1024 * 1024;
+
+// Um timeout do Turso após o commit não informa se o INSERT/UPDATE
+// ocorreu. Nunca apague a nova imagem nesse caminho ambíguo. A repetição
+// idempotente confirma o registro E a existência do arquivo.
+async function confirmarArquivoExistente(uri: string): Promise<boolean> {
+    try {
+        if (process.env.QUALITY_RUNTIME === "desktop") {
+            const prefixo = "desktop:evidencia:";
+            if (!uri.startsWith(prefixo)) return false;
+            const arquivo = abrirArquivoDesktop("evidencia", uri.slice(prefixo.length));
+            if (!arquivo) return false;
+            const tamanho = Number(arquivo.headers.get("Content-Length") ?? 0);
+            await arquivo.body?.cancel().catch(() => {});
+            return tamanho > 0;
+        }
+        return (await head(uri)).size > 0;
+    } catch (erro) {
+        console.warn("Não foi possível confirmar o arquivo de evidência V2:", erro instanceof Error ? erro.name : "erro");
+        return false;
+    }
+}
+
+function arquivoNaoConfirmado() {
+    return NextResponse.json({
+        success: false,
+        codigo: "ARQUIVO_NAO_CONFIRMADO",
+        message: "O registro existe, mas o arquivo não pôde ser confirmado. A fotografia local deve ser preservada.",
+    }, { status: 503 });
+}
+
+// A fotografia anterior pode continuar referenciada por outra versão.
+// Se a consulta falhar, preserve o arquivo; uma limpeza será possível depois.
+async function removerAnteriorSemReferencias(uri: string): Promise<void> {
+    try {
+        const referencias = await db.execute({
+            sql: "SELECT 1 FROM evidencias WHERE arquivo_uri = ? LIMIT 1",
+            args: [uri],
+        });
+        if (referencias.rows.length) return;
+        if (uri.startsWith("desktop:evidencia:")) {
+            removerEvidenciaLocal(uri.slice("desktop:evidencia:".length));
+        } else if (process.env.QUALITY_RUNTIME !== "desktop") {
+            await del(uri);
+        }
+    } catch (erro) {
+        console.warn("Arquivo anterior preservado após falha de limpeza V2:", erro instanceof Error ? erro.name : "erro");
+    }
+}
 
 function obterExtensao(contentType: string) {
     switch (contentType) {
@@ -261,10 +309,6 @@ export async function POST(
     request: Request,
     context: RouteContext
 ) {
-    let blobCriado: {
-        url: string;
-    } | null = null;
-
     try {
         const resultadoPermissao =
             await requirePermission(
@@ -541,10 +585,11 @@ export async function POST(
 
         if (operacaoId) {
             const existente = await db.execute({
-                sql: "SELECT id, ordem FROM evidencias WHERE id = ? AND resposta_id = ?",
+                sql: "SELECT id, ordem, arquivo_uri FROM evidencias WHERE id = ? AND resposta_id = ?",
                 args: [evidenciaId, respostaId],
             });
             if (existente.rows.length) {
+                if (!await confirmarArquivoExistente(String(existente.rows[0].arquivo_uri))) return arquivoNaoConfirmado();
                 return NextResponse.json({ success: true, evidencia: { id: evidenciaId, respostaId, ordem: Number(existente.rows[0].ordem) } });
             }
         }
@@ -578,35 +623,31 @@ export async function POST(
         if (process.env.QUALITY_RUNTIME === "desktop") {
             const arquivoLocalId = crypto.randomUUID();
             const uri = await salvarEvidenciaLocal(arquivoLocalId, arquivo);
-            try {
-                const insercaoLocal = await db.execute({
-                    sql: `INSERT INTO evidencias (id, resposta_id, arquivo_uri, ordem, capturada_em)
-                          SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM evidencias WHERE resposta_id = ? AND ordem = 1) THEN 2 ELSE 1 END, CURRENT_TIMESTAMP
-                          WHERE EXISTS (
-                              SELECT 1 FROM auditoria_respostas ar
-                              INNER JOIN auditoria_setores aus ON aus.id = ar.auditoria_setor_id
-                              INNER JOIN auditoria_versoes av ON av.id = aus.auditoria_versao_id
-                              INNER JOIN auditorias a ON a.id = av.auditoria_id
-                              WHERE ar.id = ?
-                                AND av.id = ?
-                                AND av.status IN ('ABERTA', 'EM_CORRECAO')
-                                AND a.auditor_id = ?
-                                AND ar.resultado IN ('NAO_CONFORME', 'PARCIALMENTE_CONFORME')
-                                AND (SELECT COUNT(*) FROM evidencias e WHERE e.resposta_id = ar.id) < 2
-                                AND NOT EXISTS (SELECT 1 FROM evidencias e WHERE e.id = ?)
-                          )`,
-                    args: [evidenciaId, respostaId, uri, respostaId, respostaId, String(auditoria.auditoria_versao_id), usuario.id, evidenciaId],
-                });
-                if (insercaoLocal.rowsAffected !== 1) {
-                    removerEvidenciaLocal(arquivoLocalId);
-                    return NextResponse.json(
-                        { success: false, message: "A auditoria mudou de estado ou o limite de evidências foi atingido." },
-                        { status: 409 }
-                    );
-                }
-            } catch (erro) {
+            const insercaoLocal = await db.execute({
+                sql: `INSERT INTO evidencias (id, resposta_id, arquivo_uri, ordem, capturada_em)
+                      SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM evidencias WHERE resposta_id = ? AND ordem = 1) THEN 2 ELSE 1 END, CURRENT_TIMESTAMP
+                      WHERE EXISTS (
+                          SELECT 1 FROM auditoria_respostas ar
+                          INNER JOIN auditoria_setores aus ON aus.id = ar.auditoria_setor_id
+                          INNER JOIN auditoria_versoes av ON av.id = aus.auditoria_versao_id
+                          INNER JOIN auditorias a ON a.id = av.auditoria_id
+                          WHERE ar.id = ?
+                            AND av.id = ?
+                            AND av.status IN ('ABERTA', 'EM_CORRECAO')
+                            AND a.auditor_id = ?
+                            AND ar.resultado IN ('NAO_CONFORME', 'PARCIALMENTE_CONFORME')
+                            AND (SELECT COUNT(*) FROM evidencias e WHERE e.resposta_id = ar.id) < 2
+                            AND NOT EXISTS (SELECT 1 FROM evidencias e WHERE e.id = ?)
+                      )`,
+                args: [evidenciaId, respostaId, uri, respostaId, respostaId, String(auditoria.auditoria_versao_id), usuario.id, evidenciaId],
+            });
+            if (insercaoLocal.rowsAffected !== 1) {
+                if (insercaoLocal.rowsAffected !== 0) throw new Error("Resultado de gravação inconclusivo.");
                 removerEvidenciaLocal(arquivoLocalId);
-                throw erro;
+                return NextResponse.json(
+                    { success: false, message: "A auditoria mudou de estado ou o limite de evidências foi atingido." },
+                    { status: 409 }
+                );
             }
             const gravada = await db.execute({ sql: "SELECT ordem FROM evidencias WHERE id = ? AND resposta_id = ?", args: [evidenciaId, respostaId] });
             return NextResponse.json({ success: true, evidencia: { id: evidenciaId, respostaId, arquivoUri: uri, ordem: Number(gravada.rows[0]?.ordem), capturadaEm: new Date().toISOString() } });
@@ -625,10 +666,6 @@ export async function POST(
 
             }
         );
-
-        blobCriado = {
-            url: blob.url,
-        };
 
 
         const insercaoEvidencia = await db.execute({
@@ -669,15 +706,14 @@ export async function POST(
         });
 
         if (insercaoEvidencia.rowsAffected !== 1) {
+            if (insercaoEvidencia.rowsAffected !== 0) throw new Error("Resultado de gravação inconclusivo.");
             await del(blob.url).catch((erro) => console.error("Falha ao limpar upload não autorizado:", erro));
-            blobCriado = null;
             return NextResponse.json(
                 { success: false, message: "A auditoria mudou de estado ou o limite de evidências foi atingido." },
                 { status: 409 }
             );
         }
 
-        blobCriado = null;
         const gravada = await db.execute({ sql: "SELECT ordem FROM evidencias WHERE id = ? AND resposta_id = ?", args: [evidenciaId, respostaId] });
         return NextResponse.json({
             success: true,
@@ -696,16 +732,8 @@ export async function POST(
             error
         );
 
-        if (blobCriado) {
-            try {
-                await del(blobCriado.url);
-            } catch (erroRemocao) {
-                console.error(
-                    "Erro ao remover Blob após falha no salvamento:",
-                    erroRemocao
-                );
-            }
-        }
+        // Não há prova de rollback: o arquivo pode estar referenciado.
+        // Preservar é preferível a apagar uma fotografia realmente gravada.
 
         return NextResponse.json(
             {
@@ -722,10 +750,6 @@ export async function PUT(
     request: Request,
     context: RouteContext
 ) {
-    let blobCriado: {
-        url: string;
-    } | null = null;
-
     try {
         const resultadoPermissao =
             await requirePermission(
@@ -1016,6 +1040,7 @@ export async function PUT(
                 if (op.evidencia_id !== evidenciaId || op.auditoria_versao_id !== auditoria.auditoria_versao_id || op.usuario_id !== usuario.id || op.tipo !== "substituir") {
                     return NextResponse.json({ success: false, message: "Identificador de operação em conflito." }, { status: 409 });
                 }
+                if (!await confirmarArquivoExistente(String(evidencia.arquivo_uri))) return arquivoNaoConfirmado();
                 return NextResponse.json({ success: true, evidencia: { id: evidenciaId, respostaId: String(evidencia.resposta_id), ordem: Number(evidencia.ordem) } });
             }
         }
@@ -1046,9 +1071,7 @@ export async function PUT(
             // depois da confirmação da troca no banco.
             const novoArquivoId = crypto.randomUUID();
             const uri = await salvarEvidenciaLocal(novoArquivoId, arquivo);
-            let substituicaoLocal;
-            try {
-                substituicaoLocal = await confirmarTroca({
+            const substituicaoLocal = await confirmarTroca({
                     sql: `UPDATE evidencias
                           SET arquivo_uri = ?, capturada_em = CURRENT_TIMESTAMP
                           WHERE id = ?
@@ -1066,25 +1089,15 @@ export async function PUT(
                             )`,
                     args: [uri, evidenciaId, String(evidencia.arquivo_uri), String(auditoria.auditoria_versao_id), usuario.id],
                 });
-            } catch (erro) {
-                removerEvidenciaLocal(novoArquivoId);
-                throw erro;
-            }
             if (substituicaoLocal.rowsAffected !== 1) {
+                if (substituicaoLocal.rowsAffected !== 0) throw new Error("Resultado de gravação inconclusivo.");
                 removerEvidenciaLocal(novoArquivoId);
                 return NextResponse.json(
                     { success: false, message: "A evidência mudou ou a auditoria não permite mais alterações." },
                     { status: 409 }
                 );
             }
-            const uriAnterior = String(evidencia.arquivo_uri);
-            if (uriAnterior.startsWith("desktop:evidencia:")) {
-                try {
-                    removerEvidenciaLocal(uriAnterior.slice("desktop:evidencia:".length));
-                } catch (erro) {
-                    console.error("Falha ao limpar imagem local anterior:", erro);
-                }
-            }
+            await removerAnteriorSemReferencias(String(evidencia.arquivo_uri));
             return NextResponse.json({
                 success: true,
                 evidencia: { id: evidenciaId, respostaId: String(evidencia.resposta_id), arquivoUri: uri, ordem: Number(evidencia.ordem) },
@@ -1104,9 +1117,6 @@ export async function PUT(
             }
         );
 
-        blobCriado = {
-            url: blob.url,
-        };
 
         const substituicao = await confirmarTroca({
             sql: `
@@ -1130,24 +1140,15 @@ export async function PUT(
         });
 
         if (substituicao.rowsAffected !== 1) {
+            if (substituicao.rowsAffected !== 0) throw new Error("Resultado de gravação inconclusivo.");
             await del(blob.url).catch((erro) => console.error("Falha ao limpar substituição não autorizada:", erro));
-            blobCriado = null;
             return NextResponse.json(
                 { success: false, message: "A evidência mudou ou a auditoria não permite mais alterações." },
                 { status: 409 }
             );
         }
 
-        try {
-            await del(
-                String(evidencia.arquivo_uri)
-            );
-        } catch (erroRemocao) {
-            console.error(
-                "Erro ao remover evidência anterior do Blob:",
-                erroRemocao
-            );
-        }
+        await removerAnteriorSemReferencias(String(evidencia.arquivo_uri));
 
         return NextResponse.json({
             success: true,
@@ -1169,16 +1170,8 @@ export async function PUT(
             error
         );
 
-        if (blobCriado) {
-            try {
-                await del(blobCriado.url);
-            } catch (erroRemocao) {
-                console.error(
-                    "Erro ao remover novo Blob após falha na substituição:",
-                    erroRemocao
-                );
-            }
-        }
+        // Não há prova de rollback: o arquivo pode estar referenciado.
+        // Preservar é preferível a apagar uma fotografia realmente gravada.
 
         return NextResponse.json(
             {

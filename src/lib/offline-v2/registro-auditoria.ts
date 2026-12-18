@@ -18,6 +18,8 @@ export type EvidenciaOffline = {
     tentativas?: number; falhas?: number; falhasPreparacao?: number;
     tentativaEmCurso?: boolean; proximaTentativaEm?: number;
     ultimaFalha?: string; criadaEm?: number;
+    // Pausa exclusivamente esta operação quando a resposta HTTP requer atenção.
+    bloqueioEnvio?: string; ultimaFalhaHttp?: string; repeticoesHttp?: number;
 };
 export type RegistroOffline = {
     escopo: EscopoOffline; respostas: Record<string, RespostaOffline>;

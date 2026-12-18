@@ -1,5 +1,5 @@
 import { lerRegistroOffline, lerArquivoEvidencia, guardarSnapshotOffline, logoutOfflineEmCurso, type EscopoOffline } from "./registro-auditoria";
-import { confirmarEvidenciaSincronizada, validarConfirmacaoEvidencia, iniciarEnvioFoto, adiarFotoComFalha } from "./evidencias-pendentes";
+import { confirmarEvidenciaSincronizada, validarConfirmacaoEvidencia, iniciarEnvioFoto, adiarFotoComFalha, type FalhaHttpFoto } from "./evidencias-pendentes";
 import { confirmarRespostaSincronizada, adiarRespostaComFalha } from "./respostas-pendentes";
 import { marcarFotoEmEnvio, registrarAdiamentoFotos } from "./diagnostico-fotos";
 import { fotoPronta, respostaDaFoto, respostasProntas, TIMEOUT_REQUISICAO } from "./politica-fila";
@@ -13,6 +13,24 @@ export class TimeoutEnvioV2 extends Error {
 }
 export class SessaoBloqueadaV2 extends Error {
     constructor(mensagem: string) { super(mensagem); this.name = "SessaoBloqueadaV2"; }
+}
+class ErroHttpFoto extends Error {
+    constructor(public readonly http: FalhaHttpFoto, mensagem: string) { super(mensagem); this.name = "ErroHttpFoto"; }
+}
+
+async function interpretarRetornoFoto(retorno: Response): Promise<unknown> {
+    // O gateway pode responder 413 em texto ou HTML, sem JSON.
+    const dados = await retorno.json().catch(() => null);
+    if (!retorno.ok) {
+        const codigo = typeof dados?.codigo === "string" ? dados.codigo : undefined;
+        const mensagem = retorno.status === 413
+            ? "Foto grande demais para o limite de envio do servidor (HTTP 413). Baixe a cópia local antes de substituí-la por um arquivo menor."
+            : retorno.status === 415
+                ? "Formato recusado pelo servidor (HTTP 415)."
+                : typeof dados?.message === "string" ? dados.message : "Falha HTTP " + retorno.status + " ao enviar fotografia.";
+        throw new ErroHttpFoto({ status: retorno.status, codigo }, mensagem);
+    }
+    return dados;
 }
 // Prazo real da requisição, incluindo leitura da resposta. Sem retry embutido.
 export async function fetchOffline(url: string, opcoes: RequestInit = {}, limite = TIMEOUT_REQUISICAO): Promise<Response> {
@@ -170,7 +188,7 @@ async function executar(escopo: EscopoOffline, aoConfirmar: (itemId: string, res
     const atual = await lerRegistroOffline(escopo);
     if (!atual) return;
     const evidencia = fotoPronta(atual, Date.now());
-    const adiadas = atual.evidencias.filter(e => !respostaDaFoto(atual, e)).map(e => e.operacaoId);
+    const adiadas = atual.evidencias.filter(e => !e.bloqueioEnvio && !respostaDaFoto(atual, e)).map(e => e.operacaoId);
     if (adiadas.length) registrarAdiamentoFotos(adiadas);
     if (!evidencia) return;
     const resposta = respostaDaFoto(atual,evidencia)!;
@@ -198,16 +216,15 @@ async function executar(escopo: EscopoOffline, aoConfirmar: (itemId: string, res
             method: evidencia.tipo === "adicionar" ? "POST" : "PUT", body: form, signal: sinal,
         }, iniciada.timeout));
         if (retorno.status === 401 || retorno.status === 403) throw new SessaoBloqueadaV2("Sessão não autorizada.");
-        const data = await retorno.json();
-        if (!retorno.ok) throw new Error(data?.message || "Falha ao sincronizar fotografia.");
+        const data = await interpretarRetornoFoto(retorno);
         const confirmacao = validarConfirmacaoEvidencia(data, evidencia, resposta.id);
         await medirOffline("confirmação IndexedDB", () => confirmarEvidenciaSincronizada(escopo, evidencia.operacaoId, confirmacao));
         emitirDiagnosticoOffline("Fotografia confirmada", "Cópia local retirada após confirmação.");
     } catch (erro) {
         // Inclui timeout, falha de rede, erro HTTP, retorno inválido e leitura
         // incorreta. Não faz retry imediato: a operação volta ao fim.
-        await adiarFotoComFalha(escopo, evidencia.operacaoId, mensagem(erro));
-        emitirDiagnosticoOffline("Fotografia adiada para o fim da fila", mensagem(erro));
+        await adiarFotoComFalha(escopo, evidencia.operacaoId, mensagem(erro), erro instanceof ErroHttpFoto ? erro.http : undefined);
+        emitirDiagnosticoOffline("Fotografia preservada na fila", mensagem(erro));
         if (erro instanceof SessaoBloqueadaV2) throw erro;
     } finally {
         concluirEnvio();

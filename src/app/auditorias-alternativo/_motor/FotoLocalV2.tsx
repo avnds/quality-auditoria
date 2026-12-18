@@ -8,8 +8,8 @@ const lerMiniatura = criarFilaVisual(2);
 
 // Só abre os bytes de fotografias que estão perto da área visível. O cartão,
 // os contadores e as ações não dependem desta leitura. O URL é liberado ao sair.
-export default function FotoLocalV2({ foto, escopo, ampliada = false, abrir }: {
-    foto: EvidenciaOffline; escopo: EscopoOffline; ampliada?: boolean; abrir?: () => void;
+export default function FotoLocalV2({ foto, escopo, ampliada = false, web = true, abrir }: {
+    foto: EvidenciaOffline; escopo: EscopoOffline; ampliada?: boolean; web?: boolean; abrir?: () => void;
 }) {
     const elemento = useRef<HTMLDivElement>(null);
     const fotoAtual = useRef(foto);
@@ -56,6 +56,9 @@ export default function FotoLocalV2({ foto, escopo, ampliada = false, abrir }: {
     return <div ref={elemento}>
         {ampliada ? <>
             {imagem}
+            {url && <a href={url} download={foto.nomeArquivo || "evidencia.jpg"} className="mt-2 inline-flex min-h-[44px] items-center rounded border px-3 text-sm font-medium touch-manipulation active:opacity-70">Baixar cópia local</a>}
+            {web && (foto.arquivoLocal?.tamanho ?? foto.arquivo?.size ?? 0) > 4_400_000 && <p className="mt-2 max-w-md text-sm text-amber-700 dark:text-amber-300">Fotografia de {((foto.arquivoLocal?.tamanho ?? foto.arquivo?.size ?? 0) / 1_000_000).toFixed(2).replace(".", ",")} MB. Pode exceder o limite de envio do servidor. A cópia local continua guardada.</p>}
+            {foto.ultimaFalha && <p role="status" className="mt-2 max-w-md text-sm text-amber-700 dark:text-amber-300">{foto.ultimaFalha}</p>}
             {falha && <button type="button" className="mt-2 min-h-[44px] rounded border px-3" onClick={() => setTentativa(t => t + 1)}>Tentar visualizar</button>}
         </> : <button type="button" onClick={abrir} className="block touch-manipulation" aria-label="Ampliar foto pendente">{imagem}</button>}
     </div>;
