@@ -1,6 +1,8 @@
 
 "use client";
 
+import ResponsaveisSetor from "@/app/components/ResponsaveisSetor";
+
 import Link from "next/link";
 import { lerPreferenciaCopiaFoto, guardarPreferenciaCopiaFoto, solicitarCopiaFoto } from "@/lib/auditorias/copia-foto-camera";
 import { sincronizarRespostas, comFilaDeEnvio, fetchOffline, emitirDiagnosticoOffline, lerRetornoFoto } from "@/lib/offline/sincronizar-respostas";
@@ -279,6 +281,9 @@ type Setor = {
     auditoria_setor_id: string;
     setor_id: string;
     setor_nome: string;
+    gerente_setor_nome?: string | null;
+    encarregado_nome?: string | null;
+    responsaveis_legado?: boolean;
     checklist_versao_id: string;
     checklist_versao_numero: number;
     checklist_id: string;
@@ -2250,33 +2255,7 @@ export default function ExecucaoAuditoriaPage() {
                             <p className="mt-1 font-semibold text-foreground">
                                 {
                                     auditoria.gerente_loja_nome ||
-                                    "—"
-                                }
-                            </p>
-                        </div>
-
-                        <div>
-                            <p className="text-sm font-medium text-muted-text">
-                                Encarregado do Setor
-                            </p>
-
-                            <p className="mt-1 font-semibold text-foreground">
-                                {
-                                    auditoria.encarregado_nome ||
-                                    "—"
-                                }
-                            </p>
-                        </div>
-
-                        <div>
-                            <p className="text-sm font-medium text-muted-text">
-                                Gerente do Setor
-                            </p>
-
-                            <p className="mt-1 font-semibold text-foreground">
-                                {
-                                    auditoria.gerente_setor_nome ||
-                                    "—"
+                                    "Não informado"
                                 }
                             </p>
                         </div>
@@ -2518,6 +2497,7 @@ export default function ExecucaoAuditoriaPage() {
                                                         {setor.setor_nome}
                                                     </h2>
                                                 </div>
+                                                <ResponsaveisSetor setor={setor} auditoria={auditoria} />
                                             </div>
 
                                             <div className="text-left sm:text-right">

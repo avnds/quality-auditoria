@@ -45,6 +45,7 @@ export async function GET(request: Request) {
                         id,
                         cliente_id,
                         nome,
+                        gerente_loja_nome,
                         cnpj,
                         endereco,
                         numero,
@@ -69,6 +70,7 @@ export async function GET(request: Request) {
                         l.id,
                         l.cliente_id,
                         l.nome,
+                        l.gerente_loja_nome,
                         l.cnpj,
                         l.endereco,
                         l.numero,
@@ -140,6 +142,15 @@ export async function POST(request: Request) {
             typeof body.nome === "string"
                 ? body.nome.trim()
                 : "";
+
+        const gerenteLojaNome =
+            typeof body.gerente_loja_nome === "string"
+                ? body.gerente_loja_nome.trim()
+                : "";
+
+        if (body.gerente_loja_nome != null && typeof body.gerente_loja_nome !== "string" || gerenteLojaNome.length > 200) {
+            return NextResponse.json({ success: false, message: "Informe um nome de gerente válido (até 200 caracteres)." }, { status: 400 });
+        }
 
         const cnpj =
             typeof body.cnpj === "string"
@@ -243,6 +254,7 @@ export async function POST(request: Request) {
                     id,
                     cliente_id,
                     nome,
+                    gerente_loja_nome,
                     cnpj,
                     endereco,
                     numero,
@@ -253,12 +265,13 @@ export async function POST(request: Request) {
                     cep,
                     ativo
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
             `,
             args: [
                 id,
                 clienteId,
                 nome,
+                gerenteLojaNome || null,
                 cnpj || null,
                 endereco,
                 numero || null,
@@ -278,6 +291,7 @@ export async function POST(request: Request) {
                     id,
                     cliente_id: clienteId,
                     nome,
+                    gerente_loja_nome: gerenteLojaNome || null,
                     cnpj: cnpj || null,
                     endereco,
                     numero: numero || null,

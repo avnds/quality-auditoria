@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import db from "@/lib/db";
+import { responsaveisHistoricosDoSetor } from "@/lib/auditorias/responsaveis";
 import { requirePermission } from "@/lib/auth/require-permission";
 import {
     forbiddenResponse,
@@ -55,6 +56,9 @@ type SecaoRelatorio = {
 type SetorRelatorio = {
     id: string;
     nome: string;
+    gerente_setor_nome: string | null;
+    encarregado_nome: string | null;
+    responsaveis_legado: boolean;
     checklist_nome: string;
     checklist_versao_numero: number;
     ordem: number;
@@ -562,6 +566,8 @@ export async function POST(
                     aus.id AS auditoria_setor_id,
                     aus.setor_id,
                     s.nome AS setor_nome,
+                    aus.gerente_setor_nome,
+                    aus.encarregado_nome,
                     aus.checklist_versao_id,
                     cv.numero AS checklist_versao_numero,
                     c.nome AS checklist_nome,
@@ -722,6 +728,10 @@ export async function POST(
             setores.push({
                 id: String(setor.auditoria_setor_id),
                 nome: String(setor.setor_nome),
+                ...responsaveisHistoricosDoSetor(
+                    { gerente_setor_nome: setor.gerente_setor_nome, encarregado_nome: setor.encarregado_nome },
+                    { gerente_setor_nome: auditoria.gerente_setor_nome, encarregado_nome: auditoria.encarregado_nome }
+                ),
                 checklist_nome: String(setor.checklist_nome),
                 checklist_versao_numero: Number(
                     setor.checklist_versao_numero
@@ -817,12 +827,6 @@ export async function POST(
             `Gerente da Loja: ${textoSeguro(auditoria.gerente_loja_nome)}`
         );
         desenho.escreverLinha(
-            `Encarregado do Setor: ${textoSeguro(auditoria.encarregado_nome)}`
-        );
-        desenho.escreverLinha(
-            `Gerente do Setor: ${textoSeguro(auditoria.gerente_setor_nome)}`
-        );
-        desenho.escreverLinha(
             `Data da auditoria: ${formatarData(auditoria.criada_em)}`
         );
         desenho.escreverLinha(
@@ -860,6 +864,11 @@ export async function POST(
                 negrito: true,
                 cor: CORES.azul,
             });
+            if (setor.responsaveis_legado) {
+                desenho.escreverLinha("Responsaveis gerais da auditoria antiga (nao individualizados por setor).", { tamanho: 9, cor: CORES.cinza });
+            }
+            desenho.escreverLinha(`Gerente do Setor: ${textoSeguro(setor.gerente_setor_nome)}`);
+            desenho.escreverLinha(`Encarregado do Setor: ${textoSeguro(setor.encarregado_nome)}`);
             desenho.escreverLinha(
                 `Checklist: ${setor.checklist_nome} (versao ${setor.checklist_versao_numero})`
             );
@@ -881,6 +890,11 @@ export async function POST(
                 cor: CORES.azul,
             });
 
+            if (setor.responsaveis_legado) {
+                desenho.escreverLinha("Responsaveis gerais da auditoria antiga (nao individualizados por setor).", { tamanho: 9, cor: CORES.cinza });
+            }
+            desenho.escreverLinha(`Gerente do Setor: ${textoSeguro(setor.gerente_setor_nome)}`);
+            desenho.escreverLinha(`Encarregado do Setor: ${textoSeguro(setor.encarregado_nome)}`);
             for (const secao of setor.secoes) {
                 desenho.escreverLinha(secao.nome, {
                     tamanho: 11,

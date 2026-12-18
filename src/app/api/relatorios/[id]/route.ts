@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
+import { responsaveisHistoricosDoSetor } from "@/lib/auditorias/responsaveis";
 import { requirePermission } from "@/lib/auth/require-permission";
 import {
     calcularResultados,
@@ -136,6 +137,8 @@ export async function GET(
                     aus.id AS auditoria_setor_id,
                     aus.setor_id,
                     s.nome AS setor_nome,
+                    aus.gerente_setor_nome,
+                    aus.encarregado_nome,
                     aus.checklist_versao_id,
                     cv.numero AS checklist_versao_numero,
                     c.nome AS checklist_nome,
@@ -292,6 +295,10 @@ export async function GET(
                 id: String(setor.auditoria_setor_id),
                 setor_id: String(setor.setor_id),
                 nome: String(setor.setor_nome),
+                ...responsaveisHistoricosDoSetor(
+                    { gerente_setor_nome: setor.gerente_setor_nome, encarregado_nome: setor.encarregado_nome },
+                    { gerente_setor_nome: auditoria.gerente_setor_nome, encarregado_nome: auditoria.encarregado_nome }
+                ),
                 checklist_nome: String(setor.checklist_nome),
                 checklist_versao_numero: Number(
                     setor.checklist_versao_numero

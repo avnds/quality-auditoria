@@ -6,10 +6,22 @@ import { temPermissao } from "@/lib/auth/authorization";
 type SetorInput = {
     setorId: string;
     checklistVersaoId: string;
+    gerenteSetorNome?: string;
+    encarregadoNome?: string;
 };
 
 function texto(valor: unknown): string {
     return typeof valor === "string" ? valor.trim() : "";
+}
+
+function nomeResponsavelValido(valor: unknown): boolean {
+    return valor === undefined || (typeof valor === "string" && valor.trim().length <= 200);
+}
+
+// Um nome informado pelo auditor (inclusive vazio, quando permitido) pertence
+// exclusivamente ao snapshot. Sem o campo, aplica-se o cadastro atual.
+function nomeParaAuditoria(informado: unknown, cadastrado: unknown): string | null {
+    return texto(informado === undefined ? cadastrado : informado) || null;
 }
 
 export async function GET() {
@@ -154,9 +166,6 @@ export async function POST(request: NextRequest) {
         const body = await request.json();
 
         const lojaId = texto(body.lojaId);
-        const gerenteLojaNome = texto(body.gerenteLojaNome);
-        const encarregadoNome = texto(body.encarregadoNome);
-        const gerenteSetorNome = texto(body.gerenteSetorNome);
 
         const setores: SetorInput[] = Array.isArray(body.setores)
             ? body.setores
@@ -174,36 +183,6 @@ export async function POST(request: NextRequest) {
 
 
 
-        if (!gerenteLojaNome) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "O gerente da loja é obrigatório.",
-                },
-                { status: 400 }
-            );
-        }
-
-        if (!encarregadoNome) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "O encarregado do setor é obrigatório.",
-                },
-                { status: 400 }
-            );
-        }
-
-        if (!gerenteSetorNome) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "O gerente do setor é obrigatório.",
-                },
-                { status: 400 }
-            );
-        }
-
         if (setores.length === 0) {
             return NextResponse.json(
                 {
@@ -214,9 +193,21 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        // Compatibilidade com formulários já abertos antes da atualização:
+        // os nomes gerais antigos são preservados como gerais, não atribuídos a cada setor.
+        const formatoLegado = setores.every(item => item?.gerenteSetorNome === undefined && item?.encarregadoNome === undefined)
+            && (body.gerenteSetorNome !== undefined || body.encarregadoNome !== undefined);
+
+        if (!nomeResponsavelValido(body.gerenteLojaNome) ||
+            (formatoLegado && (!nomeResponsavelValido(body.gerenteSetorNome) || !nomeResponsavelValido(body.encarregadoNome))) ||
+            setores.some(item => !nomeResponsavelValido(item?.gerenteSetorNome) || !nomeResponsavelValido(item?.encarregadoNome))) {
+            return NextResponse.json({ success: false, message: "Informe nomes válidos de até 200 caracteres." }, { status: 400 });
+        }
         const setoresNormalizados = setores.map((item) => ({
             setorId: texto(item?.setorId),
             checklistVersaoId: texto(item?.checklistVersaoId),
+            gerenteSetorNome: item?.gerenteSetorNome,
+            encarregadoNome: item?.encarregadoNome,
         }));
 
         if (
@@ -256,6 +247,7 @@ export async function POST(request: NextRequest) {
                     l.nome,
                     l.cliente_id,
                     l.ativo,
+                    l.gerente_loja_nome,
                     c.nome_fantasia AS cliente_nome
                 FROM lojas l
                 INNER JOIN clientes c
@@ -277,6 +269,9 @@ export async function POST(request: NextRequest) {
         }
 
         const loja = lojaResult.rows[0];
+        const gerenteLojaNome = nomeParaAuditoria(body.gerenteLojaNome, loja.gerente_loja_nome);
+        const gerenteSetorLegado = formatoLegado ? nomeParaAuditoria(body.gerenteSetorNome, null) : null;
+        const encarregadoLegado = formatoLegado ? nomeParaAuditoria(body.encarregadoNome, null) : null;
 
         if (Number(loja.ativo) !== 1) {
             return NextResponse.json(
@@ -456,6 +451,8 @@ export async function POST(request: NextRequest) {
             setorId: string;
             checklistVersaoId: string;
             ordem: number;
+            gerenteSetorNome: string | null;
+            encarregadoNome: string | null;
         }[] = [];
 
         for (let index = 0; index < setoresNormalizados.length; index++) {
@@ -498,7 +495,7 @@ export async function POST(request: NextRequest) {
 
             const associacaoResult = await db.execute({
                 sql: `
-                    SELECT 1
+                    SELECT gerente_setor_nome, encarregado_nome
                     FROM loja_setores
                     WHERE loja_id = ?
                       AND setor_id = ?
@@ -579,6 +576,8 @@ export async function POST(request: NextRequest) {
                 setorId: item.setorId,
                 checklistVersaoId: item.checklistVersaoId,
                 ordem: index + 1,
+                gerenteSetorNome: formatoLegado ? null : nomeParaAuditoria(item.gerenteSetorNome, associacaoResult.rows[0].gerente_setor_nome),
+                encarregadoNome: formatoLegado ? null : nomeParaAuditoria(item.encarregadoNome, associacaoResult.rows[0].encarregado_nome),
             });
         }
 
@@ -596,9 +595,9 @@ export async function POST(request: NextRequest) {
                             id,
                             loja_id,
                             auditor_id,
-                            encarregado_nome,
+                            gerente_loja_nome,
                             gerente_setor_nome,
-                            gerente_loja_nome
+                            encarregado_nome
                         )
                         VALUES (?, ?, ?, ?, ?, ?)
                     `,
@@ -606,9 +605,9 @@ export async function POST(request: NextRequest) {
                         auditoriaId,
                         lojaId,
                         auditorId,
-                        encarregadoNome,
-                        gerenteSetorNome,
                         gerenteLojaNome,
+                        gerenteSetorLegado,
+                        encarregadoLegado,
                     ],
                 },
                 {
@@ -635,9 +634,11 @@ export async function POST(request: NextRequest) {
                             auditoria_versao_id,
                             setor_id,
                             checklist_versao_id,
-                            ordem
+                            ordem,
+                            gerente_setor_nome,
+                            encarregado_nome
                         )
-                        VALUES (?, ?, ?, ?, ?)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
                     `,
                     args: [
                         crypto.randomUUID(),
@@ -645,6 +646,8 @@ export async function POST(request: NextRequest) {
                         item.setorId,
                         item.checklistVersaoId,
                         item.ordem,
+                        item.gerenteSetorNome,
+                        item.encarregadoNome,
                     ],
                 })),
                 {

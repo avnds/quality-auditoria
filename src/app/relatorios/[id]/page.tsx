@@ -1,5 +1,7 @@
 "use client";
 
+import ResponsaveisSetor from "@/app/components/ResponsaveisSetor";
+
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 
@@ -51,6 +53,9 @@ type SetorAuditoria = {
     id: string;
     setor_id: string;
     nome: string;
+    gerente_setor_nome: string | null;
+    encarregado_nome: string | null;
+    responsaveis_legado: boolean;
     checklist_nome: string;
     checklist_versao_numero: number;
     ordem: number;
@@ -421,20 +426,6 @@ export default function RelatorioPreviewPage() {
                     </div>
 
                     <div>
-                        <p className="text-xs text-muted-text">Encarregado do Setor</p>
-                        <p className="mt-1 font-medium text-foreground">
-                            {auditoria.encarregado_nome || "Não informado"}
-                        </p>
-                    </div>
-
-                    <div>
-                        <p className="text-xs text-muted-text">Gerente do Setor</p>
-                        <p className="mt-1 font-medium text-foreground">
-                            {auditoria.gerente_setor_nome || "Não informado"}
-                        </p>
-                    </div>
-
-                    <div>
                         <p className="text-xs text-muted-text">Data da auditoria</p>
                         <p className="mt-1 font-medium text-foreground">
                             {formatarData(auditoria.criada_em)}
@@ -509,6 +500,7 @@ export default function RelatorioPreviewPage() {
                                     {setor.checklist_nome} — versão{" "}
                                     {setor.checklist_versao_numero}
                                 </p>
+                                <ResponsaveisSetor setor={setor} auditoria={auditoria} />
                             </div>
 
                             <span className="rounded-full bg-muted-surface px-3 py-1 text-sm font-semibold text-foreground">

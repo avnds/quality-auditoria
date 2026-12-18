@@ -79,6 +79,8 @@ export async function GET(
                     s.nome,
                     s.descricao,
                     s.ativo,
+                    ls.gerente_setor_nome,
+                    ls.encarregado_nome,
                     CASE
                         WHEN ls.loja_id IS NOT NULL
                          AND ls.ativo = 1
@@ -104,6 +106,8 @@ export async function GET(
                     : null,
             ativo: Number(setor.ativo) === 1,
             associado: Number(setor.associado) === 1,
+            gerente_setor_nome: setor.gerente_setor_nome == null ? null : String(setor.gerente_setor_nome),
+            encarregado_nome: setor.encarregado_nome == null ? null : String(setor.encarregado_nome),
         }));
 
         return NextResponse.json({
@@ -198,6 +202,25 @@ export async function PUT(
             ),
         ];
 
+        const responsaveis = new Map<string, { gerenteSetorNome: string | null; encarregadoNome: string | null }>();
+        if (body.responsaveis !== undefined) {
+            if (!Array.isArray(body.responsaveis)) {
+                return NextResponse.json({ success: false, message: "Responsáveis inválidos." }, { status: 400 });
+            }
+            for (const item of body.responsaveis) {
+                if (!item || typeof item.setorId !== "string" || !setorIds.includes(item.setorId) ||
+                    responsaveis.has(item.setorId) ||
+                    typeof item.gerente_setor_nome !== "string" || typeof item.encarregado_nome !== "string" ||
+                    item.gerente_setor_nome.trim().length > 200 || item.encarregado_nome.trim().length > 200) {
+                    return NextResponse.json({ success: false, message: "Responsáveis inválidos. Informe nomes de até 200 caracteres para os setores selecionados." }, { status: 400 });
+                }
+                responsaveis.set(item.setorId, {
+                    gerenteSetorNome: item.gerente_setor_nome.trim() || null,
+                    encarregadoNome: item.encarregado_nome.trim() || null,
+                });
+            }
+        }
+
         if (setorIds.length > 0) {
             const placeholders = setorIds
                 .map(() => "?")
@@ -235,30 +258,28 @@ export async function PUT(
             }
         }
 
-        await db.execute({
-            sql: `
-                UPDATE loja_setores
-                SET ativo = 0
-                WHERE loja_id = ?
-            `,
-            args: [lojaId],
-        });
-
-        for (const setorId of setorIds) {
-            await db.execute({
-                sql: `
-                    INSERT INTO loja_setores (
-                        loja_id,
-                        setor_id,
-                        ativo
-                    )
-                    VALUES (?, ?, 1)
-                    ON CONFLICT (loja_id, setor_id)
-                    DO UPDATE SET ativo = 1
-                `,
-                args: [lojaId, setorId],
-            });
-        }
+        // Atualiza os vínculos e os responsáveis atomicamente. Clientes antigos
+        // que enviam somente setorIds não apagam os nomes existentes.
+        await db.batch([
+            {
+                sql: "UPDATE loja_setores SET ativo = 0 WHERE loja_id = ?",
+                args: [lojaId],
+            },
+            ...setorIds.map(setorId => {
+                const nomes = responsaveis.get(setorId);
+                return {
+                    sql: `
+                        INSERT INTO loja_setores (loja_id, setor_id, ativo, gerente_setor_nome, encarregado_nome)
+                        VALUES (?, ?, 1, ?, ?)
+                        ON CONFLICT (loja_id, setor_id) DO UPDATE SET
+                            ativo = 1,
+                            gerente_setor_nome = CASE WHEN ? THEN excluded.gerente_setor_nome ELSE loja_setores.gerente_setor_nome END,
+                            encarregado_nome = CASE WHEN ? THEN excluded.encarregado_nome ELSE loja_setores.encarregado_nome END
+                    `,
+                    args: [lojaId, setorId, nomes?.gerenteSetorNome ?? null, nomes?.encarregadoNome ?? null, nomes ? 1 : 0, nomes ? 1 : 0],
+                };
+            }),
+        ], "write");
 
         return NextResponse.json({
             success: true,
