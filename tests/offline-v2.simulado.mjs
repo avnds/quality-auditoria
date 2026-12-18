@@ -1,0 +1,294 @@
+// Exercita o código real com uma implementação simulada do IndexedDB.
+// Não substitui testes de durabilidade/fechamento em Safari e Chrome.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { build } from "esbuild";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const bancos = new Map();
+const chave = key => JSON.stringify(key);
+let corromperProximaGravacao = false;
+function storeNova() { return new Map(); }
+class Transacao {
+    constructor(db, nomes, escrita) {
+        this.db = db; this.escrita = escrita;
+        this.stores = new Map(nomes.map(n => [n, new Map(db.stores.get(n))]));
+        this.pendentes = 0; this.terminou = false;
+        setImmediate(() => this.concluir());
+    }
+    concluir() {
+        if (this.pendentes || this.terminou) return;
+        this.terminou = true;
+        if (this.escrita) for (const [n,s] of this.stores) this.db.stores.set(n,s);
+        this.oncomplete?.();
+    }
+    abort() {
+        if (this.terminou) return;
+        this.terminou = true;
+        setImmediate(() => this.onabort?.());
+    }
+    requisicao(fn) {
+        const req = {};
+        this.pendentes++;
+        setImmediate(() => {
+            if (this.terminou) return;
+            try { req.result = fn(); req.onsuccess?.(); }
+            catch (e) { this.error=e; this.abort(); }
+            this.pendentes--; this.concluir();
+        });
+        return req;
+    }
+    objectStore(n) {
+        const dados = this.stores.get(n);
+        assert(dados);
+        const escrever = (val,k) => {
+            assert(this.escrita);
+            const salvo = structuredClone(val);
+            if (n==="fotografias" && corromperProximaGravacao) {
+                corromperProximaGravacao=false;
+                new Uint8Array(salvo.bytes)[0] ^= 255;
+            }
+            dados.set(chave(k),salvo);
+        };
+        return {
+            get: k => this.requisicao(() => structuredClone(dados.get(chave(k)))),
+            add: (v,k) => this.requisicao(() => { if(dados.has(chave(k))) throw Error("duplicado"); escrever(v,k); }),
+            put: (v,k) => this.requisicao(() => escrever(v,k)),
+            delete: k => this.requisicao(() => { assert(this.escrita); dados.delete(chave(k)); }),
+            openCursor: () => {
+                const req={}; const entries=[...dados]; let i=0;
+                const proximo=()=>{
+                    this.pendentes++;
+                    setImmediate(()=>{
+                        if(this.terminou)return;
+                        const entrada=entries[i++];
+                        req.result=entrada?{value:structuredClone(entrada[1]),continue:proximo,delete:()=>{assert(this.escrita);dados.delete(entrada[0]);}}:null;
+                        req.onsuccess?.(); this.pendentes--; this.concluir();
+                    });
+                };
+                proximo();return req;
+            }
+        };
+    }
+}
+globalThis.indexedDB = {
+    open(nome,versao) {
+        const req={};
+        setImmediate(()=>{
+            const anterior=bancos.get(nome);
+            const db=anterior ?? {versao:0,stores:new Map()};
+            let abortado=false;
+            req.result={
+                objectStoreNames:{contains:n=>db.stores.has(n)},
+                createObjectStore:n=>db.stores.set(n,storeNova()),
+                transaction:(n,modo)=>new Transacao(db,typeof n==="string"?[n]:n,modo==="readwrite"),
+                close:()=>{},
+            };
+            const v=versao??(anterior?.versao||1);
+            if(db.versao<v){
+                req.transaction={abort:()=>{abortado=true;}};
+                req.onupgradeneeded?.({oldVersion:db.versao});
+                if(abortado){req.error=Error("AbortError");req.onerror?.();return;}
+                db.versao=v;bancos.set(nome,db);
+            }
+            req.onsuccess?.();
+        });
+        return req;
+    }
+};
+const ls=new Map();
+globalThis.localStorage={getItem:k=>ls.get(k)??null,setItem:(k,v)=>ls.set(k,String(v)),removeItem:k=>ls.delete(k)};
+globalThis.window=new EventTarget();
+Object.defineProperty(globalThis,"navigator",{configurable:true,value:{onLine:true,storage:{persisted:async()=>false,persist:async()=>false}}});
+const locks=new Set();
+navigator.locks={request:async(k,_op,fn)=>{
+    if(locks.has(k))return fn(null);
+    locks.add(k);try{return await fn({name:k});}finally{locks.delete(k);}
+}};
+async function carregar(){
+    const r=await build({stdin:{contents:`
+        export * from './src/lib/offline-v2/registro-auditoria';
+        export * from './src/lib/offline-v2/evidencias-pendentes';
+        export * from './src/lib/offline-v2/respostas-pendentes';
+        export * from './src/lib/offline-v2/persistencia';
+        export * from './src/lib/offline-v2/politica-fila';
+        export * from './src/lib/offline-v2/sincronizar-respostas';
+        export * from './src/lib/auditorias-v2/protecao-motores';`,
+        resolveDir:process.cwd(),sourcefile:"test-v2.ts"},tsconfig:"tsconfig.json",
+        bundle:true,platform:"node",format:"cjs",write:false});
+    const mod={exports:{}};new Function("module","exports","require",r.outputFiles[0].text)(mod,mod.exports,require);
+    return mod.exports;
+}
+let lib=await carregar();
+const escopo={usuarioId:"u",auditoriaId:"a",versaoId:"v"};
+ls.set("quality:offline:usuario","u");
+const snapshot={setores:[{auditoria_setor_id:"s",secoes:[{itens:Array.from({length:26},(_,i)=>({id:"i"+i,resposta:{id:"r"+i,resultado:"NAO_CONFORME",evidencias:[]}}))}]}]};
+await lib.guardarSnapshotOffline(escopo,snapshot);
+const fotos=[];
+for(let i=0;i<50;i++){
+    const bytes=new Uint8Array(8192).fill(i+1);
+    fotos.push(await lib.registrarEvidenciaPendente(escopo,{itemId:"i"+Math.floor(i/2),tipo:"adicionar",arquivo:new Blob([bytes],{type:"image/jpeg"}),nomeArquivo:i+".jpg"}));
+}
+const v2=bancos.get(lib.BANCO_V2);
+const ler=()=>lib.lerRegistroOffline(escopo);
+const record=await ler();
+assert.equal(record.evidencias.length,50);
+assert.equal(v2.stores.get("fotografias").size,50);
+assert(record.evidencias.every(e=>!e.arquivo&&e.arquivoLocal.sha256.length===64));
+await assert.rejects(lib.registrarEvidenciaPendente(escopo,{itemId:"i0",tipo:"adicionar",arquivo:new Blob(["a"],{type:"image/jpeg"})}),/Limite/);
+console.log("PASS: 50 fotografias individuais em ArrayBuffer; metadados separados; terceira fotografia recusada.");
+// Novo contexto de módulos, mantendo a simulação do armazenamento.
+lib=await carregar();
+for(let i=0;i<50;i++){
+    const e=(await ler()).evidencias[i];
+    const blob=await lib.lerArquivoEvidencia(escopo,e);
+    assert.deepEqual(new Uint8Array(await blob.arrayBuffer()),new Uint8Array(8192).fill(i+1));
+}
+console.log("PASS: recuperação e integridade dos 50 registros após reinicialização dos módulos (simulada).");
+corromperProximaGravacao=true;
+await assert.rejects(lib.registrarEvidenciaPendente(escopo,{itemId:"i25",tipo:"adicionar",arquivo:new Blob(["nova"],{type:"image/jpeg"})}),/verificação/);
+assert.equal((await ler()).evidencias.length,50);
+assert.equal(v2.stores.get("fotografias").size,50);
+console.log("PASS: bytes divergentes na gravação anulam a transação inteira.");
+const primeira=record.evidencias[0];
+await assert.rejects(lib.atualizarRegistroOffline(escopo,r=>({...r,evidencias:r.evidencias.slice(1)})),/não autorizado/);
+assert.throws(()=>lib.validarConfirmacaoEvidencia({success:true,evidencia:{id:"outra",respostaId:"r0",ordem:1}},primeira,"r0"),/preservada/);
+const conf=lib.validarConfirmacaoEvidencia({success:true,evidencia:{id:primeira.operacaoId,respostaId:"r0",ordem:1}},primeira,"r0");
+await assert.rejects(lib.confirmarEvidenciaSincronizada(escopo,primeira.operacaoId,{...conf,respostaId:"outra"}),/registro local/);
+assert.equal((await ler()).evidencias.length,50);
+await lib.confirmarEvidenciaSincronizada(escopo,primeira.operacaoId,conf);
+assert.equal((await ler()).evidencias.length,49);
+assert.equal(v2.stores.get("fotografias").size,49);
+assert.equal((await ler()).snapshot.setores[0].secoes[0].itens[0].resposta.evidencias[0].id,primeira.operacaoId);
+await assert.rejects(lib.registrarEvidenciaPendente(escopo,{itemId:"i0",tipo:"adicionar",arquivo:new Blob(["a"],{type:"image/jpeg"})}),/Limite/);
+console.log("PASS: confirmação incompatível preserva foto; confirmação válida atualiza snapshot e remove bytes atomicamente.");
+const segunda=record.evidencias[1];
+await assert.rejects(lib.registrarRespostaPendente(escopo,{itemId:"i0",auditoriaSetorId:"s",resultado:"CONFORME",observacao:""}),/não autorizadas/);
+assert.equal((await ler()).evidencias.length,49);
+await lib.registrarRespostaPendente(escopo,{itemId:"i0",auditoriaSetorId:"s",resultado:"CONFORME",observacao:""},new Set([segunda.operacaoId]));
+assert.equal((await ler()).evidencias.length,48);
+const reenviar=(await ler()).evidencias[0];
+assert.equal(await lib.reenfileirarEvidenciaPendente(escopo,reenviar.operacaoId),true);
+assert.equal((await ler()).evidencias.at(-1).operacaoId,reenviar.operacaoId);
+const corruptaKey=chave(["u","a","v",reenviar.operacaoId]);
+new Uint8Array(v2.stores.get("fotografias").get(corruptaKey).bytes)[0]^=255;
+await assert.rejects(lib.lerArquivoEvidencia(escopo,reenviar),/Integridade/);
+assert.equal((await ler()).evidencias.length,48);
+console.log("PASS: descarte exige autorização; reenvio preserva ID; corrupção posterior não descarta a pendência.");
+// Formato antigo com Blob: conversão individual, sem alterar os demais registros.
+const legado={operacaoId:crypto.randomUUID(),itemId:"i25",tipo:"adicionar",arquivo:new Blob(["legado"],{type:"image/jpeg"})};
+await lib.atualizarRegistroOffline(escopo,r=>({...r,evidencias:[...r.evidencias,legado]}));
+assert.equal(await (await lib.lerArquivoEvidencia(escopo,legado)).text(),"legado");
+assert((await ler()).evidencias.find(e=>e.operacaoId===legado.operacaoId).arquivoLocal);
+assert.equal((await ler()).evidencias.find(e=>e.operacaoId===legado.operacaoId).arquivo,undefined);
+console.log("PASS: conversão verificada do formato anterior sem apagar a pendência.");
+assert.equal(await lib.solicitarPersistenciaOffline(),"nao-concedida");
+assert.equal((await lib.consultarPendenciasMotor("v1","u","a")).evidencias,0);
+assert(!bancos.has("quality-auditorias-offline"));
+await assert.rejects(lib.reservarExecucao("v1","u","a"),/dados não sincronizados/);
+const reserva=await lib.reservarExecucao("v2","u","a");
+await assert.rejects(lib.reservarExecucao("v2","u","a"),/outra aba/);
+reserva.liberar();
+await new Promise(r=>setImmediate(r));
+console.log("PASS: guarda simulada de troca de motor; bloqueio entre abas participantes; consulta não cria banco V1.");
+const outro={usuarioId:"outro",auditoriaId:"o",versaoId:"v"};
+ls.set("quality:offline:usuario","outro");
+await lib.guardarSnapshotOffline(outro,snapshot);
+await lib.registrarEvidenciaPendente(outro,{itemId:"i0",tipo:"adicionar",arquivo:new Blob(["outra foto"],{type:"image/jpeg"})});
+ls.set("quality:offline:usuario","u");
+await lib.registrosDoUsuarioOffline("u",true);
+assert.equal(await ler(),null);
+assert.equal(v2.stores.get("fotografias").size,1);
+assert.equal((await lib.lerRegistroOffline(outro)).evidencias.length,1);
+console.log("PASS: descarte explícito no logout preserva registros de outro usuário.");
+
+
+// Testes de fila V2: código real, IndexedDB/Web Locks/fetch simulados.
+assert.deepEqual([1,2,3,4,50].map(lib.timeoutFotografia),[40000,50000,90000,90000,90000]);
+assert.deepEqual([1,2,3,4,5,20].map(lib.esperaProgressiva),[1000,2000,4000,8000,10000,10000]);
+const fila={usuarioId:"u",auditoriaId:"fila",versaoId:"v"};
+const server={...structuredClone(snapshot),id:"fila",usuario_id:"u",versao:{id:"v",status:"ABERTA"},pode_responder:true};
+await lib.guardarSnapshotOffline(fila,server);
+const f1=await lib.registrarEvidenciaPendente(fila,{itemId:"i0",tipo:"adicionar",arquivo:new Blob(["1"],{type:"image/jpeg"})});
+const f2=await lib.registrarEvidenciaPendente(fila,{itemId:"i1",tipo:"adicionar",arquivo:new Blob(["2"],{type:"image/jpeg"})});
+const f3=await lib.registrarEvidenciaPendente(fila,{itemId:"i2",tipo:"adicionar",arquivo:new Blob(["3"],{type:"image/jpeg"})});
+const registroFila=()=>lib.lerRegistroOffline(fila);
+assert.equal(lib.fotoPronta(await registroFila(),Date.now()).operacaoId,f1.operacaoId);
+const tentativa1=await lib.iniciarEnvioFoto(fila,f1.operacaoId);
+assert.equal(tentativa1.timeout,40000);
+await lib.adiarFotoComFalha(fila,f1.operacaoId,"timeout");
+let reg=await registroFila();
+assert.equal(reg.evidencias.at(-1).operacaoId,f1.operacaoId);
+assert.equal(reg.evidencias.at(-1).tentativas,1);
+assert.equal(reg.evidencias.at(-1).falhas,1);
+assert(reg.evidencias.at(-1).proximaTentativaEm>Date.now());
+assert.equal(lib.fotoPronta(reg,Date.now()).operacaoId,f2.operacaoId);
+await lib.reenfileirarEvidenciaPendente(fila,f1.operacaoId);
+assert.equal((await lib.iniciarEnvioFoto(fila,f1.operacaoId)).timeout,50000);
+await lib.adiarFotoComFalha(fila,f1.operacaoId,"timeout");
+await lib.reenfileirarEvidenciaPendente(fila,f1.operacaoId);
+assert.equal((await lib.iniciarEnvioFoto(fila,f1.operacaoId)).timeout,90000);
+await lib.adiarFotoComFalha(fila,f1.operacaoId,"timeout");
+lib=await carregar();
+reg=await registroFila();
+assert.equal(reg.evidencias.at(-1).tentativas,3);
+assert.equal(reg.evidencias.at(-1).falhas,3);
+assert.equal(await(await lib.lerArquivoEvidencia(fila,reg.evidencias.at(-1))).text(),"1");
+console.log("PASS: 40/50/90 s; backoff individual até 10 s; timeout vai ao fim, preserva ID, bytes e contadores após reinicialização simulada.");
+// Uma resposta bloqueia somente fotografias do próprio item.
+await lib.registrarRespostaPendente(fila,{itemId:"i1",auditoriaSetorId:"s",resultado:"NAO_CONFORME",observacao:"nova"});
+reg=await registroFila();
+assert.equal(lib.fotoPronta(reg,Date.now()).operacaoId,f3.operacaoId);
+await lib.registrarRespostaPendente(fila,{itemId:"i4",auditoriaSetorId:"s",resultado:"NAO_CONFORME",observacao:"atual"});
+globalThis.document={hidden:false};
+let ordem=[];
+globalThis.fetch=async(url,op={})=>{
+    if(!op.method || op.method==="GET") return Response.json({success:true,auditoria:structuredClone(server)});
+    if(url.endsWith("/respostas")){
+        const r=JSON.parse(op.body);
+        ordem.push("resposta:"+r.checklistItemId);
+        // Uma falha de resposta não deve travar outra resposta ou foto.
+        if(r.checklistItemId==="i1")return Response.json({success:false,message:"simulação"}, {status:500});
+        const item=server.setores[0].secoes[0].itens.find(i=>i.id===r.checklistItemId);
+        item.resposta={...item.resposta,resultado:r.resultado,observacao:r.observacao};
+        return Response.json({success:true,resposta:{id:item.resposta.id,...r}});
+    }
+    if(url.endsWith("/evidencias")){
+        const id=op.body.get("operacaoId");
+        ordem.push("foto:"+id);
+        const item=server.setores[0].secoes[0].itens.find(i=>i.resposta.id===op.body.get("respostaId"));
+        // Servidor confirmou, mas a primeira resposta da rede foi perdida.
+        const existente=item.resposta.evidencias.find(e=>e.id===id);
+        if(!existente) item.resposta.evidencias.push({id,ordem:1});
+        if(id===f3.operacaoId && !existente) throw new TypeError("Load failed");
+        return Response.json({success:true,evidencia:{id,respostaId:item.resposta.id,ordem:1}});
+    }
+    throw Error("Requisição não prevista");
+};
+await lib.sincronizarRespostas(fila,()=>{});
+assert.deepEqual(ordem,["resposta:i1","resposta:i4","foto:"+f3.operacaoId]);
+reg=await registroFila();
+assert(Object.values(reg.respostas).some(r=>r.itemId==="i1"));
+assert(!Object.values(reg.respostas).some(r=>r.itemId==="i4"));
+assert(reg.evidencias.some(e=>e.operacaoId===f3.operacaoId&&e.falhas===1&&e.tentativas===1));
+assert.equal(server.setores[0].secoes[0].itens[2].resposta.evidencias.length,1);
+await lib.reenfileirarEvidenciaPendente(fila,f3.operacaoId);
+ordem=[];
+await lib.sincronizarRespostas(fila,()=>{});
+assert.deepEqual(ordem,["foto:"+f3.operacaoId]);
+reg=await registroFila();
+assert(!reg.evidencias.some(e=>e.operacaoId===f3.operacaoId));
+assert.equal(reg.snapshot.setores[0].secoes[0].itens[2].resposta.evidencias.length,1);
+assert.equal(server.setores[0].secoes[0].itens[2].resposta.evidencias.length,1);
+console.log("PASS: resposta com falha bloqueia somente seu item; outra resposta e foto avançam; confirmação perdida reenvia o mesmo ID sem duplicar.");
+// Relógio curto real para testar abort durante cabeçalhos e corpo.
+globalThis.fetch=async(_url,op)=>new Promise((_resolve,reject)=>{
+    op.signal.addEventListener("abort",()=>reject(new DOMException("aborted","AbortError")),{once:true});
+});
+await assert.rejects(lib.fetchOffline("/teste",{},12),err=>err instanceof lib.TimeoutEnvioV2&&err.limiteMs===12);
+globalThis.fetch=async(_url,op)=>new Response(new ReadableStream({start(c){
+    c.enqueue(new Uint8Array([1]));
+    op.signal.addEventListener("abort",()=>c.error(new DOMException("aborted","AbortError")),{once:true});
+}}));
+await assert.rejects(lib.fetchOffline("/teste",{},12),err=>err instanceof lib.TimeoutEnvioV2);
+console.log("PASS: prazo de requisição inclui cabeçalhos e leitura do corpo; AbortController cancela nos dois casos (fetch simulado).");

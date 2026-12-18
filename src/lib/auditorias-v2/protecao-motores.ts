@@ -1,0 +1,66 @@
+// Preparação do bloqueio compartilhado. Não altera nem instala código na V1.
+// O bloqueio só é efetivo para duas páginas depois de ambos os wrappers adotá-lo.
+import { BANCO_V2 } from "@/lib/offline-v2/registro-auditoria";
+
+export type MotorAuditoria = "v1" | "v2";
+const BANCOS: Record<MotorAuditoria, string> = { v1: "quality-auditorias-offline", v2: BANCO_V2 };
+export type PendenciasMotor = { respostas: number; evidencias: number };
+
+export async function consultarPendenciasMotor(motor: MotorAuditoria, usuarioId: string, auditoriaId: string): Promise<PendenciasMotor> {
+    if (!usuarioId || !auditoriaId) throw new Error("Escopo de execução incompleto.");
+    // Abrir sem especificar versão. Se não existe, abortar criação, sem escrever nada.
+    return new Promise((resolve, reject) => {
+        const pedido = indexedDB.open(BANCOS[motor]);
+        let ausente = false, encerrado = false;
+        const vazio = () => ({ respostas: 0, evidencias: 0 });
+        pedido.onupgradeneeded = evento => {
+            if (evento.oldVersion === 0) ausente = true;
+            pedido.transaction?.abort();
+        };
+        pedido.onerror = () => {
+            if (ausente) resolve(vazio());
+            else reject(pedido.error ?? new Error("Não foi possível verificar o outro motor."));
+        };
+        pedido.onblocked = () => { encerrado = true; reject(new Error("Armazenamento do outro motor bloqueado.")); };
+        pedido.onsuccess = () => {
+            const db = pedido.result;
+            if (encerrado) { db.close(); return; }
+            try {
+                const tx = db.transaction("execucoes", "readonly");
+                const cursor = tx.objectStore("execucoes").openCursor();
+                const totais = vazio();
+                cursor.onsuccess = () => {
+                    const linha = cursor.result;
+                    if (!linha) return;
+                    const r = linha.value;
+                    if (r.escopo?.usuarioId === usuarioId && r.escopo?.auditoriaId === auditoriaId) {
+                        totais.respostas += Object.keys(r.respostas ?? {}).length;
+                        totais.evidencias += r.evidencias?.length ?? 0;
+                    }
+                    linha.continue();
+                };
+                tx.oncomplete = () => { db.close(); resolve(totais); };
+                tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Verificação interrompida.")); };
+                tx.onerror = () => { db.close(); reject(tx.error ?? new Error("Verificação indisponível.")); };
+            } catch (erro) { db.close(); reject(erro); }
+        };
+    });
+}
+export type BloqueioExecucao = { liberar: () => void };
+// Um único lock por auditoria, inclusive entre versões e usuários do mesmo
+// navegador. Não é um lock entre dispositivos/origens.
+export async function reservarExecucao(motor: MotorAuditoria, usuarioId: string, auditoriaId: string): Promise<BloqueioExecucao> {
+    if (!usuarioId || !auditoriaId) throw new Error("Escopo de execução incompleto.");
+    if (!navigator.locks) throw new Error("Este navegador não oferece o bloqueio seguro entre os motores. Use a execução original.");
+    return new Promise((resolve, reject) => {
+        void navigator.locks.request("quality:auditoria:execucao:" + auditoriaId, { mode: "exclusive", ifAvailable: true }, async lock => {
+            if (!lock) throw new Error("Esta auditoria já está em execução em outra aba.");
+            const outro = motor === "v1" ? "v2" : "v1";
+            const pendencias = await consultarPendenciasMotor(outro, usuarioId, auditoriaId);
+            if (pendencias.respostas || pendencias.evidencias) {
+                throw new Error("Existem dados não sincronizados no outro motor. Termine a sincronização por ele antes de trocar.");
+            }
+            await new Promise<void>(liberar => resolve({ liberar }));
+        }).catch(reject);
+    });
+}

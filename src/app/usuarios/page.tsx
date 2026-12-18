@@ -4,6 +4,7 @@ import { getSessionByToken } from "@/lib/auth/session";
 import db from "@/lib/db";
 import UsuariosTable from "./components/UsuariosTable";
 import NovoUsuarioButton from "./components/NovoUsuarioButton";
+import AcessoMotorV2 from "./components/AcessoMotorV2";
 
 type Usuario = {
     id: string;
@@ -115,6 +116,7 @@ export default async function UsuariosPage() {
                         <UsuariosTable usuarios={usuarios} />
                     </div>
                 </div>
+                {perfil === "MASTER" && <AcessoMotorV2 />}
             </div>
         </main>
     );
