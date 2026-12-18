@@ -111,6 +111,7 @@ async function carregar(){
         export * from './src/lib/offline-v2/evidencias-pendentes';
         export * from './src/lib/offline-v2/respostas-pendentes';
         export * from './src/lib/offline-v2/persistencia';
+        export * from './src/lib/offline-v2/leitura-visual';
         export * from './src/lib/offline-v2/politica-fila';
         export * from './src/lib/offline-v2/sincronizar-respostas';
         export * from './src/lib/auditorias-v2/protecao-motores';`,
@@ -137,6 +138,40 @@ assert.equal(v2.stores.get("fotografias").size,50);
 assert(record.evidencias.every(e=>!e.arquivo&&e.arquivoLocal.sha256.length===64));
 await assert.rejects(lib.registrarEvidenciaPendente(escopo,{itemId:"i0",tipo:"adicionar",arquivo:new Blob(["a"],{type:"image/jpeg"})}),/Limite/);
 console.log("PASS: 50 fotografias individuais em ArrayBuffer; metadados separados; terceira fotografia recusada.");
+// Simula uma leitura visual lenta com 50 fotos persistidas. Metadados e
+// confirmação não podem esperar a liberação da fila de miniaturas.
+const leituraVisual = lib.criarFilaVisual(2);
+let lendoVisual = 0, picoVisual = 0;
+let liberarVisual;
+const bloqueioVisual = new Promise(resolve => { liberarVisual = resolve; });
+const visuais = fotos.map((foto, i) => leituraVisual(async () => {
+    lendoVisual++;
+    picoVisual = Math.max(picoVisual, lendoVisual);
+    try {
+        await bloqueioVisual;
+        return await lib.lerArquivoEvidencia(escopo, foto);
+    } finally { lendoVisual--; }
+}, () => i < 3));
+await new Promise(r => setImmediate(r));
+assert.equal(lendoVisual, 2);
+assert.equal((await ler()).evidencias.length, 50);
+assert.equal(lendoVisual, 2, "Leitura dos metadados não depende da fila visual");
+const outraVisual = { ...escopo, auditoriaId: "visual" };
+await lib.guardarSnapshotOffline(outraVisual, snapshot);
+const fotoVisual = await lib.registrarEvidenciaPendente(outraVisual, {itemId:"i0",tipo:"adicionar",arquivo:new Blob(["visual"],{type:"image/jpeg"})});
+await lib.confirmarEvidenciaSincronizada(outraVisual, fotoVisual.operacaoId, {id:fotoVisual.operacaoId,respostaId:"r0",ordem:1});
+const confirmadoVisual = await lib.lerRegistroOffline(outraVisual);
+assert.equal(confirmadoVisual.evidencias.length,0);
+assert.equal(lib.itemSnapshot(confirmadoVisual,"i0").resposta.evidencias[0].id,fotoVisual.operacaoId);
+assert.equal(lendoVisual,2, "Confirmação e atualização do snapshot independem de miniaturas");
+liberarVisual();
+const carregadas = await Promise.all(visuais);
+assert.equal(picoVisual, 2);
+assert.equal(carregadas.filter(v => v !== undefined).length, 3);
+const filaFalha = lib.criarFilaVisual(1);
+await assert.rejects(filaFalha(async () => { throw new Error("falha visual"); }, () => true), /falha visual/);
+assert.equal(await filaFalha(async () => "recuperou", () => true), "recuperou");
+console.log("PASS: leitura de 50 metadados e confirmação independente enquanto a fila visual está ocupada; limite de 2, cancelamento fora da tela e recuperação após erro.");
 // Novo contexto de módulos, mantendo a simulação do armazenamento.
 lib=await carregar();
 for(let i=0;i<50;i++){
