@@ -1,5 +1,5 @@
-// Preparação do bloqueio compartilhado. Não altera nem instala código na V1.
-// O bloqueio só é efetivo para duas páginas depois de ambos os wrappers adotá-lo.
+// Bloqueio entre abas V2 e consulta não destrutiva às pendências V1.
+// A V1 não adota o lock de execução: não prometer exclusão mútua total.
 import { BANCO_V2 } from "@/lib/offline-v2/registro-auditoria";
 
 export type MotorAuditoria = "v1" | "v2";
@@ -63,4 +63,12 @@ export async function reservarExecucao(motor: MotorAuditoria, usuarioId: string,
             await new Promise<void>(liberar => resolve({ liberar }));
         }).catch(reject);
     });
+}
+
+
+export async function verificarPendenciasV1(usuarioId: string, auditoriaId: string): Promise<void> {
+    const pendencias = await consultarPendenciasMotor("v1", usuarioId, auditoriaId);
+    if (pendencias.respostas || pendencias.evidencias) {
+        throw new Error("Existem dados pendentes na execução original. Sincronize-os por ela antes de continuar na alternativa.");
+    }
 }

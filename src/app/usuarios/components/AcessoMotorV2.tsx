@@ -66,12 +66,13 @@ export default function AcessoMotorV2() {
         <details onToggle={evento => { if (evento.currentTarget.open) void carregar(); }}
             className="mt-6 rounded-2xl border border-ui-border bg-surface p-5 shadow-sm">
             <summary className="cursor-pointer text-lg font-semibold text-heading">
-                Acesso à execução alternativa
+                Acesso a Auditar
             </summary>
             <div className="mt-4 space-y-3">
                 <p className="text-sm text-muted-text">
                     Selecione as consultoras autorizadas. MASTER e SUPERVISORA terão acesso pelo perfil.
-                    A execução alternativa ainda não está disponível nesta etapa.
+                    Após liberar o acesso, a consultora deve atualizar a página para ver Auditar no menu.
+                    Retirar o acesso não apaga as pendências já armazenadas no dispositivo.
                 </p>
                 {carregando && <p role="status" className="text-sm text-muted-text">Consultando autorizações...</p>}
                 {erro && <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">{erro}</p>}
@@ -90,7 +91,7 @@ export default function AcessoMotorV2() {
                             disabled={carregando || salvandoId !== null}
                             onChange={e => void alterar(c, e.currentTarget.checked)}
                             className="h-5 w-5 shrink-0 accent-[#22365b] disabled:opacity-50"
-                            aria-label={`Autorizar execução alternativa para ${c.nome}`} />
+                            aria-label={`Autorizar Auditar para ${c.nome}`} />
                     </label>
                 ))}
                 <button type="button" onClick={() => void carregar()} disabled={carregando || salvandoId !== null}

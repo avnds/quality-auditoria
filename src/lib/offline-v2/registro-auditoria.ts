@@ -1,3 +1,4 @@
+import { limparDiagnosticoFoto } from "./diagnostico-fotos";
 // Banco exclusivo da V2. Nenhum acesso de escrita ao banco da V1.
 export type EscopoOffline = { usuarioId: string; auditoriaId: string; versaoId: string };
 export type RespostaOffline = {
@@ -209,6 +210,7 @@ export async function registrosDoUsuarioOffline(usuarioId: string, excluir = fal
             const tx = excluir ? transacaoEscrita(db, [STORE, FOTOS]) : db.transaction(STORE, "readonly");
             const pedido = tx.objectStore(STORE).openCursor();
             const totais = { respostas: 0, evidencias: 0 };
+            const diagnosticos: string[] = [];
             pedido.onsuccess = () => {
                 const cursor = pedido.result;
                 if (!cursor) return;
@@ -217,13 +219,19 @@ export async function registrosDoUsuarioOffline(usuarioId: string, excluir = fal
                     totais.respostas += Object.keys(registro.respostas).length;
                     totais.evidencias += registro.evidencias.length;
                     if (excluir) {
-                        for (const e of registro.evidencias) tx.objectStore(FOTOS).delete(chaveFoto(registro.escopo, e.operacaoId));
+                        for (const e of registro.evidencias) {
+                            tx.objectStore(FOTOS).delete(chaveFoto(registro.escopo, e.operacaoId));
+                            diagnosticos.push(e.operacaoId);
+                        }
                         cursor.delete();
                     }
                 }
                 cursor.continue();
             };
-            tx.oncomplete = () => resolve(totais);
+            tx.oncomplete = () => {
+                for (const id of diagnosticos) limparDiagnosticoFoto(id);
+                resolve(totais);
+            };
             tx.onabort = () => reject(tx.error ?? new Error("Operação offline interrompida."));
             tx.onerror = () => reject(tx.error ?? new Error("Falha ao consultar dados offline."));
         });

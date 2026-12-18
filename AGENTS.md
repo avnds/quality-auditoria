@@ -49,3 +49,4 @@
 - Qualquer função, componente, API, serviço, worker ou outro código compartilhado que precise ser adaptado para a V2 deve ser duplicado em um módulo/rota exclusivos da V2. Nunca alterar o original para atender a V2.
 - Os dois motores devem continuar lendo as mesmas auditorias no Turso e as mesmas evidências confirmadas no Blob. Filas, armazenamento local e alterações experimentais permanecem separados.
 - Verificar a ausência de alterações no código da V1 em cada etapa. Não anunciar proteção entre motores como completa se a V1 não participar do bloqueio.
+- Integração de menu autorizada: somente o seletor de menu no layout raiz, mantendo o GlobalMenu V1 e seus componentes originais intactos. A opção experimental se chama Auditar e aparece apenas para pessoas autorizadas.

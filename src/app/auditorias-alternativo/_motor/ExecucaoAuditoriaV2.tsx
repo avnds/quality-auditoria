@@ -3,16 +3,17 @@
 
 import ResponsaveisSetor from "@/app/components/ResponsaveisSetor";
 import { confirmarExclusaoEvidencias } from "@/lib/auditorias-v2/confirmar-exclusao-evidencias";
-import EditarEstruturaAuditoria from "@/app/components/EditarEstruturaAuditoria";
+import EditarEstruturaAuditoria from "./EditarEstruturaAuditoriaV2";
 
 import Link from "next/link";
 import { lerPreferenciaCopiaFoto, guardarPreferenciaCopiaFoto, solicitarCopiaFoto } from "@/lib/auditorias-v2/copia-foto-camera";
-import { sincronizarRespostas, comFilaDeEnvio, fetchOffline, emitirDiagnosticoOffline, SessaoBloqueadaV2 } from "@/lib/offline-v2/sincronizar-respostas";
+import { sincronizarRespostas, comFilaDeEnvio, aguardarFilaDeEnvio, fetchOffline, emitirDiagnosticoOffline, SessaoBloqueadaV2 } from "@/lib/offline-v2/sincronizar-respostas";
 import { EVENTO_DIAGNOSTICO_FOTO, PREFIXO_DIAGNOSTICO_FOTO, lerDiagnosticoFoto, fotoEmEnvio, refletirContadoresFoto } from "@/lib/offline-v2/diagnostico-fotos";
 import { listarRespostasPendentes } from "@/lib/offline-v2/respostas-pendentes";
 import { registrarRespostaPendente } from "@/lib/offline-v2/respostas-pendentes";
 import { registrarEvidenciaPendente, descartarEvidenciaPendente, reenfileirarEvidenciaPendente } from "@/lib/offline-v2/evidencias-pendentes";
-import { guardarSnapshotOffline, lerRegistroOffline, lerArquivoEvidencia } from "@/lib/offline-v2/registro-auditoria";
+import { guardarSnapshotOffline, lerRegistroOffline, lerArquivoEvidencia, type EscopoOffline } from "@/lib/offline-v2/registro-auditoria";
+import { reservarExecucao, verificarPendenciasV1, type BloqueioExecucao } from "@/lib/auditorias-v2/protecao-motores";
 import { esperaProgressiva, proximaAcaoEm } from "@/lib/offline-v2/politica-fila";
 import { solicitarPersistenciaOffline } from "@/lib/offline-v2/persistencia";
 import { useParams } from "next/navigation";
@@ -449,17 +450,23 @@ export default function ExecucaoAuditoriaV2() {
 
 
     useEffect(() => {
+        let ativo = true;
+        let reserva: BloqueioExecucao | undefined;
+        let escopoReserva: EscopoOffline | undefined;
+        const controlador = new AbortController();
         async function carregarAuditoria() {
             try {
                 setCarregando(true);
+                setAuditoria(null);
                 setErro("");
 
                 let auditoriaCarregada: Auditoria | undefined;
                 let recuperadaLocalmente = false;
                 let response: Response | undefined;
                 try {
-                    response = await fetchOffline(`/api/auditorias/${id}`, { cache: "no-store" });
+                    response = await fetchOffline(`/api/auditorias-alternativo/${id}`, { cache: "no-store", signal: controlador.signal });
                 } catch (erroRede) {
+                    if (!ativo || controlador.signal.aborted) return;
                     // Somente a mesma aba previamente autorizada pode recuperar o snapshot.
                     const chave = sessionStorage.getItem(`quality:offline:v2:${id}`);
                     if (!chave) throw erroRede;
@@ -482,8 +489,15 @@ export default function ExecucaoAuditoriaV2() {
                     }
                     auditoriaCarregada = data.auditoria;
                 }
-                if (!auditoriaCarregada) throw new Error("Auditoria indisponível.");
-                setAuditoria(auditoriaCarregada);
+                if (!ativo) return;
+                if (!auditoriaCarregada || auditoriaCarregada.id !== id) throw new Error("Auditoria indisponível.");
+                const aberta = ["ABERTA", "EM_CORRECAO"].includes(auditoriaCarregada.versao.status);
+                if (aberta && (auditoriaCarregada.pode_responder || auditoriaCarregada.pode_editar_estrutura)) {
+                    escopoReserva = { usuarioId: auditoriaCarregada.usuario_id, auditoriaId: id, versaoId: auditoriaCarregada.versao.id };
+                    const bloqueio = await reservarExecucao("v2", escopoReserva.usuarioId, id);
+                    if (!ativo) { bloqueio.liberar(); return; }
+                    reserva = bloqueio;
+                }
 
                 const respostasSalvas: Record<
                     string,
@@ -554,13 +568,19 @@ export default function ExecucaoAuditoriaV2() {
                         }
                     } catch (erroLocal) {
                         console.warn("Não foi possível recuperar respostas locais:", erroLocal);
+                        throw new Error("Não foi possível preparar o armazenamento seguro. A execução foi bloqueada para preservar os dados.");
                     }
                 }
+                if (!ativo) return;
+                setAuditoria(auditoriaCarregada);
                 setRespostas(respostasSalvas);
                 setObservacoes(
                     observacoesSalvas
                 );
             } catch (error) {
+                if (!ativo) return;
+                reserva?.liberar();
+                reserva = undefined;
                 console.error(error);
 
                 setErro(
@@ -569,13 +589,19 @@ export default function ExecucaoAuditoriaV2() {
                         : "Não foi possível carregar a auditoria."
                 );
             } finally {
-                setCarregando(false);
+                if (ativo) setCarregando(false);
             }
         }
 
-        if (id) {
-            carregarAuditoria();
-        }
+        if (id) void carregarAuditoria();
+        return () => {
+            ativo = false;
+            controlador.abort();
+            const bloqueio = reserva;
+            if (bloqueio && escopoReserva) {
+                void aguardarFilaDeEnvio(escopoReserva).finally(() => bloqueio.liberar());
+            } else bloqueio?.liberar();
+        };
     }, [id]);
 
     useEffect(() => {
@@ -1313,6 +1339,7 @@ export default function ExecucaoAuditoriaV2() {
             Object.keys(timersObservacao.current).length || Object.values(acoesFotoPendente).some(Boolean)) {
             throw new Error("Aguarde a conclusão dos salvamentos antes de editar a estrutura.");
         }
+        await verificarPendenciasV1(auditoria.usuario_id,id);
         // MASTER/SUPERVISORA que apenas visualizam a auditoria não mantêm
         // uma fila local para o auditor responsável.
         if (auditoria.pode_responder) {
@@ -1374,7 +1401,7 @@ export default function ExecucaoAuditoriaV2() {
                     Object.keys(registro?.respostas ?? {}).length || registro?.evidencias.length) {
                     throw new Error("Ainda existem salvamentos pendentes. Aguarde a sincronização.");
                 }
-                return fetchOffline(`/api/auditorias/${id}/enviar-validacao`, { method: "POST" });
+                return fetchOffline(`/api/auditorias-alternativo/${id}/enviar-validacao`, { method: "POST" });
             });
 
             const data = await response.json();
@@ -1430,7 +1457,7 @@ export default function ExecucaoAuditoriaV2() {
             setErro("");
 
             const response = await fetch(
-                `/api/auditorias/${id}/finalizar`,
+                `/api/auditorias-alternativo/${id}/finalizar`,
                 {
                     method: "POST",
                 }
@@ -1511,7 +1538,7 @@ export default function ExecucaoAuditoriaV2() {
             setErro("");
 
             const response = await fetch(
-                `/api/auditorias/${id}/devolver`,
+                `/api/auditorias-alternativo/${id}/devolver`,
                 {
                     method: "POST",
                     headers: {
@@ -2533,7 +2560,7 @@ export default function ExecucaoAuditoriaV2() {
                                                                                                                                     aria-label={`Abrir Foto ${evidencia.ordem}`}
                                                                                                                                 >
                                                                                                                                     <img
-                                                                                                                                        src={`/api/auditorias/${id}/evidencias?evidenciaId=${encodeURIComponent(
+                                                                                                                                        src={`/api/auditorias-alternativo/${id}/evidencias?evidenciaId=${encodeURIComponent(
                                                                                                                                             evidencia.id
                                                                                                                                         )}&v=${evidencia.versao ?? 0}&retry=${tentativaMiniatura[evidencia.id] ?? 0}`}
                                                                                                                                         onError={() => miniaturasComFalha.current.add(evidencia.id)}
@@ -2787,7 +2814,7 @@ export default function ExecucaoAuditoriaV2() {
                         </div>
 
                         <img
-                            src={`/api/auditorias/${id}/evidencias?evidenciaId=${encodeURIComponent(
+                            src={`/api/auditorias-alternativo/${id}/evidencias?evidenciaId=${encodeURIComponent(
                                 evidenciaAberta.id
                             )}&v=${evidenciaAberta.versao ?? 0}`}
                             alt={`Evidência ${evidenciaAberta.ordem}`}

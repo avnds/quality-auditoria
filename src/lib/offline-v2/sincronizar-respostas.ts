@@ -110,6 +110,10 @@ export async function comFilaDeEnvio<T>(escopo: EscopoOffline, tarefa: () => Pro
     finally { if (emExecucao.get(chave) === barreira) emExecucao.delete(chave); }
 }
 
+export async function aguardarFilaDeEnvio(escopo: EscopoOffline): Promise<void> {
+    await emExecucao.get(chaveEscopo(escopo));
+}
+
 // Cada ciclo libera a fila após até três respostas e UMA fotografia.
 // Novas capturas gravam localmente, mas nunca fazem upload fora desta fila.
 export function sincronizarRespostas(
@@ -122,7 +126,7 @@ async function executar(escopo: EscopoOffline, aoConfirmar: (itemId: string, res
     const podeEnviar = () => !sinal?.aborted && navigator.onLine && !document.hidden &&
         !logoutOfflineEmCurso(escopo.usuarioId) && localStorage.getItem("quality:offline:usuario") === escopo.usuarioId;
     if (!podeEnviar()) return;
-    const url = "/api/auditorias/" + encodeURIComponent(escopo.auditoriaId);
+    const url = "/api/auditorias-alternativo/" + encodeURIComponent(escopo.auditoriaId);
     const antes = await lerRegistroOffline(escopo);
     if (!antes || (!Object.keys(antes.respostas).length && !antes.evidencias.length)) return;
     const verificacao = await medirOffline("consulta auditoria", () => fetchOffline(url, { cache: "no-store", signal: sinal }));
