@@ -6,6 +6,7 @@ type Loja = {
     id: string;
     cliente_id: string;
     nome: string;
+    gerente_loja_nome: string | null;
     cnpj: string | null;
     endereco: string;
     numero: string | null;
@@ -30,6 +31,7 @@ export default function EditarLojaForm({
     const [loja, setLoja] = useState<Loja | null>(null);
 
     const [nome, setNome] = useState("");
+    const [gerenteLojaNome, setGerenteLojaNome] = useState("");
     const [cnpj, setCnpj] = useState("");
     const [endereco, setEndereco] = useState("");
     const [numero, setNumero] = useState("");
@@ -61,6 +63,7 @@ export default function EditarLojaForm({
 
                 setLoja(dadosLoja);
                 setNome(dadosLoja.nome ?? "");
+                setGerenteLojaNome(dadosLoja.gerente_loja_nome ?? "");
                 setCnpj(dadosLoja.cnpj ?? "");
                 setEndereco(dadosLoja.endereco ?? "");
                 setNumero(dadosLoja.numero ?? "");
@@ -112,6 +115,7 @@ export default function EditarLojaForm({
                 },
                 body: JSON.stringify({
                     nome,
+                    gerente_loja_nome: gerenteLojaNome,
                     cnpj,
                     endereco,
                     numero,
@@ -183,6 +187,22 @@ export default function EditarLojaForm({
                                 onChange={(e) => setNome(e.target.value)}
                                 disabled={salvando}
                                 className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
+                            />
+                        </div>
+
+                        <div>
+                            <label htmlFor="gerente-loja-cadastro" className="mb-1 block text-sm font-semibold text-foreground">
+                                Gerente da loja
+                            </label>
+                            <input
+                                id="gerente-loja-cadastro"
+                                type="text"
+                                value={gerenteLojaNome}
+                                onChange={(e) => setGerenteLojaNome(e.target.value)}
+                                disabled={salvando}
+                                maxLength={200}
+                                placeholder="Nome do gerente da loja"
+                                className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                             />
                         </div>
 

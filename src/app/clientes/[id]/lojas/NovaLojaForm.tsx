@@ -14,6 +14,7 @@ export default function NovaLojaForm({
     onCreated,
 }: NovaLojaFormProps) {
     const [nome, setNome] = useState("");
+    const [gerenteLojaNome, setGerenteLojaNome] = useState("");
     const [cnpj, setCnpj] = useState("");
     const [endereco, setEndereco] = useState("");
     const [numero, setNumero] = useState("");
@@ -57,6 +58,7 @@ export default function NovaLojaForm({
                 body: JSON.stringify({
                     cliente_id: clienteId,
                     nome,
+                    gerente_loja_nome: gerenteLojaNome,
                     cnpj,
                     endereco,
                     numero,
@@ -127,6 +129,22 @@ export default function NovaLojaForm({
                             disabled={salvando}
                             placeholder="Ex.: Loja Centro"
                             className="w-full rounded-lg border border-ui-border px-4 py-3 outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
+                        />
+                    </div>
+
+                    <div>
+                        <label htmlFor="gerente-loja-cadastro" className="mb-1 block text-sm font-semibold text-foreground">
+                            Gerente da loja
+                        </label>
+                        <input
+                            id="gerente-loja-cadastro"
+                            type="text"
+                            value={gerenteLojaNome}
+                            onChange={(e) => setGerenteLojaNome(e.target.value)}
+                            disabled={salvando}
+                            maxLength={200}
+                            placeholder="Nome do gerente da loja"
+                            className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none transition focus:border-[#12223f] focus:ring-2 focus:ring-[#12223f]/10 disabled:bg-muted-surface"
                         />
                     </div>
 

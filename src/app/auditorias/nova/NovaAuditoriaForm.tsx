@@ -23,6 +23,7 @@ type Loja = {
     nome: string;
     cliente_id: string;
     ativo: number;
+    gerente_loja_nome: string | null;
 };
 
 type Setor = {
@@ -31,6 +32,8 @@ type Setor = {
     descricao: string | null;
     ativo: number;
     associado: boolean;
+    gerente_setor_nome: string | null;
+    encarregado_nome: string | null;
 };
 
 type Checklist = {
@@ -58,14 +61,13 @@ type RevisaoAuditoria = {
     payload: {
         lojaId: string;
         auditorId: string;
-        encarregadoNome: string;
-        gerenteSetorNome: string;
         gerenteLojaNome: string;
-        setores: { setorId: string; checklistVersaoId: string }[];
+        setores: { setorId: string; checklistVersaoId: string; gerenteSetorNome: string; encarregadoNome: string }[];
     };
     lojaNome: string;
+    gerenteLojaNome: string | null;
     auditorNome: string;
-    incluidos: { id: string; nome: string; versao?: number }[];
+    incluidos: { id: string; nome: string; versao?: number; gerenteSetorNome: string | null; encarregadoNome: string | null }[];
     excluidos: { id: string; nome: string }[];
 };
 
@@ -102,9 +104,8 @@ export default function NovaAuditoriaForm({
     >([]);
     const [auditorId, setAuditorId] = useState("");
     const [carregandoAuditores, setCarregandoAuditores] = useState(false);
-    const [responsavelLojaNome, setResponsavelLojaNome] = useState("");
-    const [encarregadoNome, setEncarregadoNome] = useState("");
-    const [gerenteSetorNome, setGerenteSetorNome] = useState("");
+    const [gerenteLojaNome, setGerenteLojaNome] = useState("");
+    const lojaSelecionadaRef = useRef("");
 
     const [erro, setErro] = useState("");
     const dialogRevisaoRef = useRef<HTMLDialogElement>(null);
@@ -210,12 +211,15 @@ export default function NovaAuditoriaForm({
         const novoClienteId = event.target.value;
 
         setClienteId(novoClienteId);
+        lojaSelecionadaRef.current = "";
         setLojaId("");
+        setGerenteLojaNome("");
         setLojas([]);
         setSetores([]);
         setSetoresSelecionados([]);
         setChecklistsPorSetor({});
         setCarregandoChecklists({});
+        setCarregandoSetores(false);
 
         if (!novoClienteId) {
             return;
@@ -258,13 +262,16 @@ export default function NovaAuditoriaForm({
     ) {
         const novaLojaId = event.target.value;
 
+        lojaSelecionadaRef.current = novaLojaId;
         setLojaId(novaLojaId);
+        setGerenteLojaNome(lojas.find(loja => loja.id === novaLojaId)?.gerente_loja_nome ?? "");
         setSetores([]);
         setSetoresSelecionados([]);
         setAuditores([]);
         setAuditorId("");
 
         if (!novaLojaId) {
+            setCarregandoSetores(false);
             return;
         }
 
@@ -291,8 +298,10 @@ export default function NovaAuditoriaForm({
                     (setor.associado === true || Number(setor.associado) === 1)
             );
 
+            if (lojaSelecionadaRef.current !== novaLojaId) return;
             setSetores(setoresDisponiveis);
         } catch (error) {
+            if (lojaSelecionadaRef.current !== novaLojaId) return;
             console.error(error);
 
             setErro(
@@ -301,8 +310,13 @@ export default function NovaAuditoriaForm({
                     : "Erro ao carregar setores."
             );
         } finally {
-            setCarregandoSetores(false);
+            if (lojaSelecionadaRef.current === novaLojaId) setCarregandoSetores(false);
         }
+    }
+
+    function alterarResponsavelSetor(setorId: string, campo: "gerente_setor_nome" | "encarregado_nome", valor: string) {
+        setSetores(atual => atual.map(setor => setor.id === setorId ? { ...setor, [campo]: valor } : setor));
+        setErro("");
     }
 
     async function alternarSetor(setorId: string) {
@@ -440,21 +454,6 @@ export default function NovaAuditoriaForm({
                 return;
             }
 
-            if (!responsavelLojaNome.trim()) {
-                setErro("Informe o responsável / gerente da loja.");
-                return;
-            }
-
-            if (!encarregadoNome.trim()) {
-                setErro("Informe o encarregado do setor.");
-                return;
-            }
-
-            if (!gerenteSetorNome.trim()) {
-                setErro("Informe o gerente do setor.");
-                return;
-            }
-
             if (setoresSelecionados.length === 0) {
                 setErro("Selecione pelo menos um setor.");
                 return;
@@ -490,15 +489,25 @@ export default function NovaAuditoriaForm({
                     return;
                 }
 
+                const setor = setores.find(item => item.id === setorId);
+                if (!setor) {
+                    setErro("Selecione novamente os setores desta loja.");
+                    return;
+                }
+
                 setoresPayload.push({
                     setorId,
                     checklistVersaoId,
+                    gerenteSetorNome: setor.gerente_setor_nome?.trim() ?? "",
+                    encarregadoNome: setor.encarregado_nome?.trim() ?? "",
                 });
             }
 
-            const incluidos = setoresPayload.map(({ setorId, checklistVersaoId }) => ({
+            const incluidos = setoresPayload.map(({ setorId, checklistVersaoId, gerenteSetorNome, encarregadoNome }) => ({
                 id: setorId,
                 nome: setores.find((setor) => setor.id === setorId)?.nome ?? setorId,
+                gerenteSetorNome: gerenteSetorNome || null,
+                encarregadoNome: encarregadoNome || null,
                 versao: checklistsPorSetor[setorId]?.versoes.find(
                     (versao) => versao.id === checklistVersaoId
                 )?.numero,
@@ -508,12 +517,11 @@ export default function NovaAuditoriaForm({
                 payload: {
                     lojaId,
                     auditorId,
-                    encarregadoNome: encarregadoNome.trim(),
-                    gerenteSetorNome: gerenteSetorNome.trim(),
-                    gerenteLojaNome: responsavelLojaNome.trim(),
+                    gerenteLojaNome: gerenteLojaNome.trim(),
                     setores: setoresPayload,
                 },
                 lojaNome: lojas.find((loja) => loja.id === lojaId)?.nome ?? lojaId,
+                gerenteLojaNome: gerenteLojaNome.trim() || null,
                 auditorNome: usuario.perfil === "CONSULTOR"
                     ? usuario.nome
                     : auditores.find((auditor) => auditor.id === auditorId)?.nome ?? auditorId,
@@ -699,7 +707,7 @@ export default function NovaAuditoriaForm({
                             </h2>
 
                             <p className="mt-1 text-sm text-muted-text">
-                                Informe os responsáveis pela auditoria.
+                                Os responsáveis são preenchidos pelo cadastro. Você pode corrigir os nomes nesta auditoria.
                             </p>
                         </div>
 
@@ -745,62 +753,16 @@ export default function NovaAuditoriaForm({
                             </div>
 
                             <div>
-                                <label
-                                    htmlFor="responsavel-loja"
-                                    className="mb-2 block text-sm font-medium text-foreground"
-                                >
-                                    Gerente da Loja
-                                </label>
-
+                                <label htmlFor="gerente-loja-auditoria" className="mb-2 block text-sm font-medium text-foreground">Gerente da Loja</label>
                                 <input
-                                    id="responsavel-loja"
+                                    id="gerente-loja-auditoria"
                                     type="text"
-                                    value={responsavelLojaNome}
-                                    onChange={(event) =>
-                                        setResponsavelLojaNome(event.target.value)
-                                    }
-                                    placeholder="Nome do gerente da loja"
-                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e]"
-                                />
-                            </div>
-
-                            <div>
-                                <label
-                                    htmlFor="encarregado"
-                                    className="mb-2 block text-sm font-medium text-foreground"
-                                >
-                                    Encarregado do Setor
-                                </label>
-
-                                <input
-                                    id="encarregado"
-                                    type="text"
-                                    value={encarregadoNome}
-                                    onChange={(event) =>
-                                        setEncarregadoNome(event.target.value)
-                                    }
-                                    placeholder="Nome do encarregado do setor"
-                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e]"
-                                />
-                            </div>
-
-                            <div>
-                                <label
-                                    htmlFor="gerente-setor"
-                                    className="mb-2 block text-sm font-medium text-foreground"
-                                >
-                                    Gerente do Setor
-                                </label>
-
-                                <input
-                                    id="gerente-setor"
-                                    type="text"
-                                    value={gerenteSetorNome}
-                                    onChange={(event) =>
-                                        setGerenteSetorNome(event.target.value)
-                                    }
-                                    placeholder="Nome do gerente do setor"
-                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none focus:border-[#c22a2e] focus:ring-1 focus:ring-[#c22a2e]"
+                                    value={gerenteLojaNome}
+                                    onChange={event => setGerenteLojaNome(event.target.value)}
+                                    maxLength={200}
+                                    disabled={!lojaId}
+                                    placeholder={lojaId ? "Nome do gerente da loja" : "Selecione uma loja"}
+                                    className="w-full rounded-lg border border-ui-border bg-surface px-4 py-3 text-foreground outline-none focus:ring-2 focus:ring-[#22365b]/30 disabled:opacity-60"
                                 />
                             </div>
                         </div>
@@ -892,12 +854,37 @@ export default function NovaAuditoriaForm({
                                                                     {setor.descricao}
                                                                 </div>
                                                             )}
+                                                            {!selecionado && (
+                                                                <div className="mt-2 space-y-1 text-xs text-muted-text break-words">
+                                                                    <p>Gerente: {setor.gerente_setor_nome || "Não informado"}</p>
+                                                                    <p>Encarregado: {setor.encarregado_nome || "Não informado"}</p>
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 </button>
 
                                                 {selecionado && (
                                                     <div className="mt-2 rounded-lg border border-ui-border bg-muted-surface p-4">
+                                                        <div className="mb-4 grid gap-3 border-b border-ui-border pb-4">
+                                                            {([
+                                                                ["gerente_setor_nome", "Gerente do setor"],
+                                                                ["encarregado_nome", "Encarregado do setor"],
+                                                            ] as const).map(([campo, titulo]) => (
+                                                                <div key={campo}>
+                                                                    <label htmlFor={`auditoria-${setor.id}-${campo}`} className="mb-1 block text-sm font-medium text-foreground">{titulo}</label>
+                                                                    <input
+                                                                        id={`auditoria-${setor.id}-${campo}`}
+                                                                        type="text"
+                                                                        value={setor[campo] ?? ""}
+                                                                        onChange={event => alterarResponsavelSetor(setor.id, campo, event.target.value)}
+                                                                        maxLength={200}
+                                                                        placeholder="Nome do responsável"
+                                                                        className="w-full rounded-lg border border-ui-border bg-surface px-3 py-2.5 text-foreground outline-none focus:ring-2 focus:ring-[#22365b]/30"
+                                                                    />
+                                                                </div>
+                                                            ))}
+                                                        </div>
                                                         {carregandoChecklists[setor.id] && (
                                                             <p className="text-sm text-muted-text">
                                                                 Carregando checklist...
@@ -1022,6 +1009,7 @@ export default function NovaAuditoriaForm({
                         <div className="mt-4 rounded-lg border border-ui-border bg-muted-surface p-3 text-sm">
                             <p><strong>Loja:</strong> {revisao.lojaNome}</p>
                             <p className="mt-1"><strong>Auditor:</strong> {revisao.auditorNome}</p>
+                            <p className="mt-1"><strong>Gerente da loja:</strong> {revisao.gerenteLojaNome || "Não informado"}</p>
                         </div>
 
                         {etapaConfirmacao === 1 ? (
@@ -1034,6 +1022,10 @@ export default function NovaAuditoriaForm({
                                         {revisao.incluidos.map((setor) => (
                                             <li key={setor.id}>
                                                 ✓ {setor.nome}{setor.versao !== undefined ? ` — V${setor.versao}` : ""}
+                                                <div className="ml-4 text-xs">
+                                                    <p>Gerente: {setor.gerenteSetorNome || "Não informado"}</p>
+                                                    <p>Encarregado: {setor.encarregadoNome || "Não informado"}</p>
+                                                </div>
                                             </li>
                                         ))}
                                     </ul>

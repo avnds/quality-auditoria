@@ -8,6 +8,8 @@ type Setor = {
     descricao: string | null;
     ativo: boolean;
     associado: boolean;
+    gerente_setor_nome: string | null;
+    encarregado_nome: string | null;
 };
 
 type SetoresLojaProps = {
@@ -74,6 +76,12 @@ export default function SetoresLoja({
         setErro("");
     }
 
+    function alterarResponsavel(setorId: string, campo: "gerente_setor_nome" | "encarregado_nome", valor: string) {
+        setSetores(atual => atual.map(setor => setor.id === setorId ? { ...setor, [campo]: valor } : setor));
+        setMensagem("");
+        setErro("");
+    }
+
     async function salvarSetores() {
         setErro("");
         setMensagem("");
@@ -93,6 +101,11 @@ export default function SetoresLoja({
                     },
                     body: JSON.stringify({
                         setorIds,
+                        responsaveis: setores.filter(setor => setor.associado).map(setor => ({
+                            setorId: setor.id,
+                            gerente_setor_nome: setor.gerente_setor_nome ?? "",
+                            encarregado_nome: setor.encarregado_nome ?? "",
+                        })),
                     }),
                 }
             );
@@ -137,7 +150,7 @@ export default function SetoresLoja({
 
                 <p className="mt-1 text-sm text-muted-text">
                     {podeGerenciar
-                        ? "Selecione os setores que fazem parte desta loja."
+                        ? "Selecione os setores da loja e cadastre seus responsáveis."
                         : "Setores configurados para esta loja."}
                 </p>
             </div>
@@ -161,18 +174,17 @@ export default function SetoresLoja({
             ) : (
                 <div className="space-y-3">
                     {setores.map((setor) => (
-                        <label
+                        <div
                             key={setor.id}
-                            className={`flex items-center gap-3 rounded-xl border px-4 py-3 transition ${
-                                podeGerenciar
-                                    ? "cursor-pointer hover:bg-muted-surface"
-                                    : "cursor-default"
+                            className={`rounded-xl border px-4 py-3 transition ${
+                                podeGerenciar ? "hover:bg-muted-surface" : ""
                             } ${
                                 setor.associado
                                     ? "border-[#12223f]/20 bg-muted-surface"
                                     : "border-ui-border"
                             }`}
                         >
+                            <label className={`flex items-center gap-3 ${podeGerenciar ? "cursor-pointer" : "cursor-default"}`}>
                             <input
                                 type="checkbox"
                                 checked={setor.associado}
@@ -196,7 +208,34 @@ export default function SetoresLoja({
                                     </p>
                                 )}
                             </div>
-                        </label>
+                            </label>
+                            {setor.associado && (
+                                <div className="mt-3 grid gap-3 border-t border-ui-border pt-3 sm:grid-cols-2">
+                                    {([
+                                        ["gerente_setor_nome", "Gerente do setor"],
+                                        ["encarregado_nome", "Encarregado do setor"],
+                                    ] as const).map(([campo, titulo]) => (
+                                        <div key={campo}>
+                                            <label htmlFor={`${setor.id}-${campo}`} className="mb-1 block text-xs font-semibold text-muted-text">{titulo}</label>
+                                            {podeGerenciar ? (
+                                                <input
+                                                    id={`${setor.id}-${campo}`}
+                                                    type="text"
+                                                    value={setor[campo] ?? ""}
+                                                    onChange={event => alterarResponsavel(setor.id, campo, event.target.value)}
+                                                    maxLength={200}
+                                                    disabled={salvando}
+                                                    placeholder="Nome do responsável"
+                                                    className="w-full rounded-lg border border-ui-border bg-surface px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-[#22365b]/30"
+                                                />
+                                            ) : (
+                                                <p className="text-sm text-foreground break-words">{setor[campo] || "Não informado"}</p>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     ))}
                 </div>
             )}

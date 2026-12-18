@@ -1,6 +1,7 @@
 import { abrirArquivoDesktop } from "@/lib/desktop/abrir-arquivo-local";
 import { NextResponse } from "next/server";
 import { get } from "@vercel/blob";
+import { RELATORIO_ATUAL_SQL } from "@/lib/auditorias/reabertura";
 
 import db from "@/lib/db";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -83,6 +84,7 @@ export async function GET(
                   )
                   AND av.status = 'FINALIZADA'
                   AND r.arquivo_uri IS NOT NULL
+                  AND ${RELATORIO_ATUAL_SQL}
                   ${filtroLoja}
                 LIMIT 1
             `,

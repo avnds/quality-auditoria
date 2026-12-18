@@ -14,6 +14,7 @@ import SetoresLojaButton from "./SetoresLojaButton";
 type Loja = {
     id: string;
     nome: string;
+    gerente_loja_nome: string | null;
     cnpj: string | null;
     cidade: string;
     estado: string;
@@ -135,6 +136,7 @@ export default async function LojasPage({
                 SELECT
                     l.id,
                     l.nome,
+                    l.gerente_loja_nome,
                     l.cnpj,
                     l.endereco,
                     l.numero,
@@ -161,6 +163,7 @@ export default async function LojasPage({
                 SELECT
                     l.id,
                     l.nome,
+                    l.gerente_loja_nome,
                     l.cnpj,
                     l.endereco,
                     l.numero,
@@ -189,6 +192,7 @@ export default async function LojasPage({
     const lojas: Loja[] = lojasResult.rows.map((loja) => ({
         id: String(loja.id),
         nome: String(loja.nome),
+        gerente_loja_nome: loja.gerente_loja_nome == null ? null : String(loja.gerente_loja_nome),
         cnpj:
             loja.cnpj === null
                 ? null
@@ -326,6 +330,9 @@ export default async function LojasPage({
                                                 >
                                                     <td className="px-5 py-4 text-sm font-medium text-foreground">
                                                         {loja.nome}
+                                                        <p className="mt-1 text-xs font-normal text-muted-text break-words">
+                                                            Gerente: {loja.gerente_loja_nome || "Não informado"}
+                                                        </p>
                                                     </td>
 
                                                     <td className="px-5 py-4 text-sm text-muted-text">
@@ -438,6 +445,9 @@ export default async function LojasPage({
                                             </p>
 
                                             <p className="mt-2 text-sm text-muted-text">
+                                                Gerente: {loja.gerente_loja_nome || "Não informado"}
+                                            </p>
+                                            <p className="mt-1 text-sm text-muted-text">
                                                 CNPJ: {loja.cnpj || "Não informado"}
                                             </p>
 

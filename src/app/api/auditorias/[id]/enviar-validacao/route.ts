@@ -354,9 +354,17 @@ export async function POST(
                 enviada_em = CURRENT_TIMESTAMP
             WHERE id = ?
               AND status IN ('ABERTA', 'EM_CORRECAO')
+              AND (
+                  SELECT COUNT(*)
+                  FROM auditoria_setores aus
+                  JOIN checklist_secoes cs ON cs.checklist_versao_id = aus.checklist_versao_id
+                  JOIN checklist_itens ci ON ci.checklist_secao_id = cs.id AND ci.ativo = 1
+                  WHERE aus.auditoria_versao_id = auditoria_versoes.id
+              ) = ?
         `,
                 args: [
                     String(auditoria.auditoria_versao_id),
+                    itensResult.rows.length,
                 ],
             });
 

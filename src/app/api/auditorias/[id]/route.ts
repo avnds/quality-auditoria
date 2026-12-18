@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
+import { responsaveisHistoricosDoSetor } from "@/lib/auditorias/responsaveis";
 import { requirePermission } from "@/lib/auth/require-permission";
 import {
     calcularResultados,
@@ -168,6 +169,8 @@ export async function GET(
                     aus.id AS auditoria_setor_id,
                     aus.setor_id,
                     s.nome AS setor_nome,
+                    aus.gerente_setor_nome,
+                    aus.encarregado_nome,
                     aus.checklist_versao_id,
                     cv.numero AS checklist_versao_numero,
                     c.id AS checklist_id,
@@ -365,6 +368,10 @@ export async function GET(
                 ),
                 setor_id: String(setor.setor_id),
                 setor_nome: String(setor.setor_nome),
+                ...responsaveisHistoricosDoSetor(
+                    { gerente_setor_nome: setor.gerente_setor_nome, encarregado_nome: setor.encarregado_nome },
+                    { gerente_setor_nome: auditoria.gerente_setor_nome, encarregado_nome: auditoria.encarregado_nome }
+                ),
                 checklist_versao_id: String(
                     setor.checklist_versao_id
                 ),
@@ -433,12 +440,20 @@ export async function GET(
                 resultadosGerais.percentual < 60;
         }
 
+        const [permissaoResponder, permissaoEstrutura] = await Promise.all([
+            requirePermission("auditorias.responder"),
+            requirePermission("auditorias.iniciar"),
+        ]);
+
         return NextResponse.json({
             success: true,
             auditoria: {
                 usuario_perfil: usuario.perfil,
                 usuario_id: String(usuario.id),
-                pode_responder: (await requirePermission("auditorias.responder")).autorizado && String(auditoria.auditor_id) === String(usuario.id),
+                pode_editar_estrutura: permissaoEstrutura.autorizado &&
+                    (usuario.perfil === "MASTER" || usuario.perfil === "SUPERVISORA" ||
+                        (usuario.perfil === "CONSULTOR" && String(auditoria.auditor_id) === String(usuario.id))),
+                pode_responder: permissaoResponder.autorizado && String(auditoria.auditor_id) === String(usuario.id),
                 id: String(auditoria.id),
                 loja_id: String(auditoria.loja_id),
                 loja_nome: String(auditoria.loja_nome),
