@@ -19,7 +19,10 @@ export function responsaveisHistoricosDoSetor(setor: NomesResponsaveis, auditori
     }
     const gerenteLegado = nome(auditoria.gerente_setor_nome);
     const encarregadoLegado = nome(auditoria.encarregado_nome);
-    const legado = !gerente && !encarregado && Boolean(gerenteLegado || encarregadoLegado);
+    // Ambos NULL significam ausência de individualização antiga. Uma string
+    // vazia gravada numa edição explícita significa "Não informado".
+    const legado = setor.gerente_setor_nome == null && setor.encarregado_nome == null &&
+        Boolean(gerenteLegado || encarregadoLegado);
     return {
         gerente_setor_nome: legado ? gerenteLegado : gerente,
         encarregado_nome: legado ? encarregadoLegado : encarregado,

@@ -440,12 +440,20 @@ export async function GET(
                 resultadosGerais.percentual < 60;
         }
 
+        const [permissaoResponder, permissaoEstrutura] = await Promise.all([
+            requirePermission("auditorias.responder"),
+            requirePermission("auditorias.iniciar"),
+        ]);
+
         return NextResponse.json({
             success: true,
             auditoria: {
                 usuario_perfil: usuario.perfil,
                 usuario_id: String(usuario.id),
-                pode_responder: (await requirePermission("auditorias.responder")).autorizado && String(auditoria.auditor_id) === String(usuario.id),
+                pode_editar_estrutura: permissaoEstrutura.autorizado &&
+                    (usuario.perfil === "MASTER" || usuario.perfil === "SUPERVISORA" ||
+                        (usuario.perfil === "CONSULTOR" && String(auditoria.auditor_id) === String(usuario.id))),
+                pode_responder: permissaoResponder.autorizado && String(auditoria.auditor_id) === String(usuario.id),
                 id: String(auditoria.id),
                 loja_id: String(auditoria.loja_id),
                 loja_nome: String(auditoria.loja_nome),

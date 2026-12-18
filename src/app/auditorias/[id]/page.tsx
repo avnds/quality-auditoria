@@ -2,6 +2,7 @@
 "use client";
 
 import ResponsaveisSetor from "@/app/components/ResponsaveisSetor";
+import EditarEstruturaAuditoria from "@/app/components/EditarEstruturaAuditoria";
 
 import Link from "next/link";
 import { lerPreferenciaCopiaFoto, guardarPreferenciaCopiaFoto, solicitarCopiaFoto } from "@/lib/auditorias/copia-foto-camera";
@@ -303,6 +304,7 @@ type Auditoria = {
     usuario_perfil: string;
     usuario_id: string;
     pode_responder: boolean;
+    pode_editar_estrutura?: boolean;
     encarregado_nome: string | null;
     gerente_setor_nome: string | null;
     gerente_loja_nome: string | null;
@@ -1601,6 +1603,29 @@ export default function ExecucaoAuditoriaPage() {
 
         abrirSeletorFoto(input);
     };
+    // Alterações estruturais são exclusivamente online e nunca descartam a fila.
+    async function verificarPendenciasEstrutura() {
+        if (!auditoria || !navigator.onLine ||
+            !["ABERTA", "EM_CORRECAO"].includes(auditoria.versao.status) ||
+            !auditoria.pode_editar_estrutura) {
+            throw new Error("Conecte-se à internet e atualize a auditoria aberta para editar sua estrutura.");
+        }
+        if (fotosEmGravacao.current > 0 || Object.values(salvando).some(Boolean) ||
+            Object.keys(timersObservacao.current).length || Object.values(acoesFotoPendente).some(Boolean)) {
+            throw new Error("Aguarde a conclusão dos salvamentos antes de editar a estrutura.");
+        }
+        // MASTER/SUPERVISORA que apenas visualizam a auditoria não mantêm
+        // uma fila local para o auditor responsável.
+        if (auditoria.pode_responder) {
+            const registro = await lerRegistroOffline({
+                usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id,
+            });
+            if (Object.keys(registro?.respostas ?? {}).length || registro?.evidencias.length) {
+                throw new Error("Aguarde a sincronização das respostas e fotos pendentes antes de editar.");
+            }
+        }
+    }
+
     async function enviarParaValidacao() {
         if (!auditoria || !podeEditarAuditoria()) {
             return;
@@ -2282,6 +2307,15 @@ export default function ExecucaoAuditoriaPage() {
                             </span>
                         </div>
                     </div>
+                    {auditoria.pode_editar_estrutura &&
+                        ["ABERTA", "EM_CORRECAO"].includes(auditoria.versao.status) && (
+                        <EditarEstruturaAuditoria
+                            key={auditoria.versao.id}
+                            auditoriaId={id}
+                            versaoId={auditoria.versao.id}
+                            verificarPendencias={verificarPendenciasEstrutura}
+                        />
+                    )}
                 </section>
 
                 {/* RESULTADO GERAL DA AUDITORIA */}
