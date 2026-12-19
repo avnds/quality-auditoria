@@ -18,6 +18,7 @@ import { descartarEvidenciaPendente, reenfileirarEvidenciaPendente } from "@/lib
 import { guardarSnapshotOffline, lerRegistroOffline, type EvidenciaOffline, type EscopoOffline } from "@/lib/offline-v2/registro-auditoria";
 import { reservarExecucao, verificarPendenciasV1, type BloqueioExecucao } from "@/lib/auditorias-v2/protecao-motores";
 import { esperaProgressiva, proximaAcaoEm } from "@/lib/offline-v2/politica-fila";
+import { observarRetomadaV2, paginaVisivelV2 } from "@/lib/offline-v2/retomada";
 import { solicitarPersistenciaOffline } from "@/lib/offline-v2/persistencia";
 import { useParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -659,6 +660,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
     const [fotosLocais, setFotosLocais] = useState<FotoLocal[]>([]);
     const [cacheOffline, setCacheOffline] = useState<"preparando" | "confirmado" | "indisponivel">("preparando");
     const [estadoOffline, setEstadoOffline] = useState({ online: true, respostas: 0, fotos: 0, disponivel: false, lidoEm: 0, alteradoEm: 0 });
+    const [verificandoPendencias, setVerificandoPendencias] = useState(true);
     const [respostasLocais, setRespostasLocais] = useState<Set<string>>(new Set());
     const [persistencia, setPersistencia] = useState<Awaited<ReturnType<typeof solicitarPersistenciaOffline>> | null>(null);
     const [erroSincronizacao, setErroSincronizacao] = useState("");
@@ -816,8 +818,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
         let esperaGeralAte = 0;
         let tentativa: number | undefined;
         let notificacoes = 0;
-        const paginaVisivel = () => document.visibilityState !== "hidden";
-        const podeTrabalhar = () => ativo && navigator.onLine && paginaVisivel() && !bloqueado;
+        const podeTrabalhar = () => ativo && navigator.onLine && paginaVisivelV2() && !bloqueado;
         const agendar = (atraso: number) => {
             if (!podeTrabalhar()) return;
             if (tentativa !== undefined) window.clearTimeout(tentativa);
@@ -832,7 +833,8 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
             try {
                 const registro = await lerRegistroOffline(escopo);
                 if (!podeTrabalhar()) return;
-                if (!registro || (!Object.keys(registro.respostas).length && !registro.evidencias.length)) return;
+                if (!registro) throw new Error("Registro local não encontrado.");
+                if (!Object.keys(registro.respostas).length && !registro.evidencias.length) return;
                 emitirDiagnosticoOffline("Sincronização iniciada");
                 await sincronizarRespostas(escopo, () => {}, controlador.signal);
                 if (ativo) {
@@ -857,12 +859,14 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                         const antesDaLeitura = notificacoes;
                         const restante = await lerRegistroOffline(escopo);
                         if (podeTrabalhar()) {
+                            if (!restante) throw new Error("Registro local não encontrado.");
                             const agora = Date.now();
                             const proxima = proximaAcaoEm(restante, agora);
                             if (esperaGeralAte > agora) agendar(esperaGeralAte - agora);
                             else if (proxima !== null) agendar(Math.max(0, proxima - agora));
                             else if (notificacoes !== antesDaLeitura) agendar(0);
                             if (!Object.keys(restante?.respostas ?? {}).length && !restante?.evidencias.length) {
+                                setErroSincronizacao("");
                                 emitirDiagnosticoOffline("Sincronização concluída");
                             } else if (proxima === null) {
                                 emitirDiagnosticoOffline("Aguardando intervenção ou resposta compatível", "Sem repetição automática de fotos bloqueadas.");
@@ -871,7 +875,10 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                     }
                 } catch (erro) {
                     console.warn("Não foi possível consultar pendências:", erro);
-                    if (podeTrabalhar()) agendar(10000);
+                    if (podeTrabalhar()) {
+                        setErroSincronizacao("Não foi possível conferir a fila local. Nova verificação em até 10 segundos com a página ativa.");
+                        agendar(10000);
+                    }
                 } finally { sincronizando = false; }
             }
         };
@@ -891,20 +898,22 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
             if (sincronizando) return;
             agendar(0);
         };
-        const aoRetornar = () => { if (paginaVisivel()) tentarNovamente(); };
+        const removerRetomada = observarRetomadaV2(() => {
+            emitirDiagnosticoOffline("Retomada da auditoria", sincronizando ? "Ciclo anterior ainda ativo; aguardando conclusão." : "Reavaliando fila local.");
+            // Não interromper à força um commit local nem criar outro ciclo.
+            notificacoes++;
+            if (!sincronizando && !bloqueado) agendar(Math.max(0, esperaGeralAte - Date.now()));
+        });
         window.addEventListener("quality:offline:v2:registro-alterado", registroAlterado);
         window.addEventListener("quality:offline:v2:tentar-novamente", tentarNovamente);
         window.addEventListener("online", tentarNovamente);
-        window.addEventListener("pageshow", aoRetornar);
-        document.addEventListener("visibilitychange", aoRetornar);
         void sincronizar();
         return () => {
             ativo = false;
             controlador.abort();
             window.removeEventListener("quality:offline:v2:tentar-novamente", tentarNovamente);
             window.removeEventListener("online", tentarNovamente);
-            window.removeEventListener("pageshow", aoRetornar);
-            document.removeEventListener("visibilitychange", aoRetornar);
+            removerRetomada();
             window.removeEventListener("quality:offline:v2:registro-alterado", registroAlterado);
             if (tentativa !== undefined) window.clearTimeout(tentativa);
         };
@@ -915,14 +924,23 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
         let ativo = true;
         let lendo = false;
         let atualizarNovamente = false;
+        let timerLeitura: number | undefined;
+        const cancelarLeituraAgendada = () => {
+            if (timerLeitura !== undefined) window.clearTimeout(timerLeitura);
+            timerLeitura = undefined;
+        };
         const atualizar = async () => {
             if (!ativo) return;
             if (lendo) { atualizarNovamente = true; return; }
             lendo = true;
+            cancelarLeituraAgendada();
             try {
                 const registro = await lerRegistroOffline({ usuarioId: usuarioOffline, auditoriaId: id, versaoId: versaoOffline });
                 if (!ativo) return;
-                if (!registro) throw new Error("Registro local não encontrado.");
+                if (!registro || registro.escopo.usuarioId !== usuarioOffline ||
+                    registro.escopo.auditoriaId !== id || registro.escopo.versaoId !== versaoOffline) {
+                    throw new Error("Registro local não identificado.");
+                }
                 // Metadados primeiro: não decodifica imagens nem espera hashes das miniaturas.
                 const fotos = (registro?.evidencias ?? []).filter(e => e.tipo !== "remover");
                 for (const e of fotos) refletirContadoresFoto(e);
@@ -937,7 +955,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                     setEvidenciaAberta(aberta => {
                         if (!aberta) return aberta;
                         const nova = Array.from(itensConfirmados.values()).flatMap(i => i.resposta?.evidencias ?? []).find(e => e.id === aberta.id);
-                        return nova ? { ...nova, versao: nova.versao ?? aberta.versao } : aberta;
+                        return nova ? { ...nova, versao: nova.versao ?? aberta.versao } : null;
                     });
                     setAuditoria(atual => {
                         if (!atual || atual.versao.id !== versaoOffline) return atual;
@@ -971,10 +989,17 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                     lidoEm: Date.now(),
                     alteradoEm: registro?.atualizadoEm ?? 0,
                 });
-            } catch {
-                if (ativo) setEstadoOffline(atual => ({ ...atual, online: navigator.onLine, disponivel: false }));
+            } catch (erro) {
+                if (ativo) {
+                    setEstadoOffline(atual => ({ ...atual, online: navigator.onLine, disponivel: false }));
+                    emitirDiagnosticoOffline("Leitura da interface indisponível", erro instanceof Error ? erro.message : String(erro));
+                    // Só após falha e enquanto a página estiver visível.
+                    // Não há consulta periódica quando o armazenamento funciona.
+                    if (paginaVisivelV2()) timerLeitura = window.setTimeout(() => { if (paginaVisivelV2()) void atualizar(); }, 10000);
+                }
             } finally {
                 lendo = false;
+                if (ativo && !atualizarNovamente) setVerificandoPendencias(false);
                 if (ativo && atualizarNovamente) {
                     atualizarNovamente = false;
                     void atualizar();
@@ -986,22 +1011,26 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
             if (escopo?.usuarioId === usuarioOffline && escopo?.auditoriaId === id &&
                 escopo?.versaoId === versaoOffline) void atualizar();
         };
-        const aoVoltar = () => {
-            if (document.visibilityState === "visible") void atualizar();
+        const conferir = () => {
+            setEstadoOffline(atual => ({ ...atual, online: navigator.onLine, disponivel: false }));
+            setVerificandoPendencias(true);
+            void atualizar();
         };
+        const removerRetomada = observarRetomadaV2(conferir);
+        const aoTentar = () => conferir();
         window.addEventListener("quality:offline:v2:registro-alterado", registroAlterado);
-        window.addEventListener("online", atualizar);
-        window.addEventListener("offline", atualizar);
-        window.addEventListener("pageshow", aoVoltar);
-        document.addEventListener("visibilitychange", aoVoltar);
-        void atualizar();
+        window.addEventListener("online", conferir);
+        window.addEventListener("offline", conferir);
+        window.addEventListener("quality:offline:v2:tentar-novamente", aoTentar);
+        conferir();
         return () => {
             ativo = false;
             window.removeEventListener("quality:offline:v2:registro-alterado", registroAlterado);
-            window.removeEventListener("online", atualizar);
-            window.removeEventListener("offline", atualizar);
-            window.removeEventListener("pageshow", aoVoltar);
-            document.removeEventListener("visibilitychange", aoVoltar);
+            window.removeEventListener("online", conferir);
+            window.removeEventListener("offline", conferir);
+            window.removeEventListener("quality:offline:v2:tentar-novamente", aoTentar);
+            removerRetomada();
+            cancelarLeituraAgendada();
         };
     }, [id, usuarioOffline, versaoOffline, permiteOffline]);
 
@@ -1938,17 +1967,23 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                         {persistencia === "persistente" && <p className="text-xs text-muted-text">Armazenamento persistente concedido.</p>}
                         {(persistencia === "nao-concedida" || persistencia === "indisponivel") && <p className="text-xs text-amber-700 dark:text-amber-300">O navegador não garantiu armazenamento persistente. Não limpe os dados do site antes de sincronizar.</p>}
                         <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
-                            <p>Respostas pendentes: <strong>{estadoOffline.disponivel || estadoOffline.lidoEm ? estadoOffline.respostas : "—"}</strong></p>
-                            <p>Fotos pendentes: <strong>{estadoOffline.disponivel || estadoOffline.lidoEm ? estadoOffline.fotos : "—"}</strong></p>
+                            <p>Respostas pendentes: <strong>{estadoOffline.disponivel ? estadoOffline.respostas : "—"}</strong></p>
+                            <p>Fotos pendentes: <strong>{estadoOffline.disponivel ? estadoOffline.fotos : "—"}</strong></p>
                         </div>
                         {capturasDaAuditoria.length > 0 && <p role="alert" className="mt-2 text-sm font-semibold text-red-700 dark:text-red-300">{capturasDaAuditoria.length} captura(s) ainda não gravada(s). Não feche a página. Se a gravação falhar, abra o aviso do setor para gravar novamente ou baixar a cópia.</p>}
                         {fotosLocais.some(f => f.bloqueioEnvio) && <p role="alert" className="mt-2 text-sm font-medium text-red-700 dark:text-red-300">{fotosLocais.filter(f => f.bloqueioEnvio).length} foto(s) requerem atenção. Abra os avisos dos setores; as demais fotos continuam na fila.</p>}
                         <p className="mt-2 text-sm text-muted-text">
-                            {!estadoOffline.disponivel ? "Não foi possível confirmar as pendências locais. Não considere os contadores atualizados." :
+                            {!estadoOffline.disponivel ? (verificandoPendencias ? "Conferindo pendências no dispositivo…" : "Não foi possível confirmar as pendências locais. As cópias conhecidas continuam visíveis.") :
                                 capturasDaAuditoria.length > 0 ? "Capturas ainda não gravadas não estão incluídas nos contadores de sincronização." :
                                 estadoOffline.respostas + estadoOffline.fotos > 0 ? "Pendências locais aguardando sincronização." :
                                 "Nenhuma pendência registrada."}
                         </p>
+                        {(!estadoOffline.disponivel || estadoOffline.respostas + estadoOffline.fotos > 0 || erroSincronizacao) && (
+                            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("quality:offline:v2:tentar-novamente"))}
+                                className="mt-2 min-h-10 rounded-md border border-ui-border px-3 text-sm font-semibold touch-manipulation transition active:scale-95">
+                                Atualizar pendências
+                            </button>
+                        )}
                     </section>
                 )}
                 {(auditoria.usuario_perfil === "MASTER" || auditoria.usuario_perfil === "SUPERVISORA") && (

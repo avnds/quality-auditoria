@@ -1,5 +1,6 @@
 // Bloqueio entre abas V2 e consulta não destrutiva às pendências V1.
 // A V1 não adota o lock de execução: não prometer exclusão mútua total.
+import { LIMITE_ARMAZENAMENTO_V2, lerTransacaoV2, vigiarPrazoV2 } from "@/lib/offline-v2/retomada";
 import { BANCO_V2 } from "@/lib/offline-v2/registro-auditoria";
 
 export type MotorAuditoria = "v1" | "v2";
@@ -13,16 +14,22 @@ export async function consultarPendenciasMotor(motor: MotorAuditoria, usuarioId:
         const pedido = indexedDB.open(BANCOS[motor]);
         let ausente = false, encerrado = false;
         const vazio = () => ({ respostas: 0, evidencias: 0 });
+        const prazo = vigiarPrazoV2(LIMITE_ARMAZENAMENTO_V2, () => {
+            encerrado = true;
+            reject(new Error("Tempo limite ao verificar o armazenamento do outro motor."));
+        });
         pedido.onupgradeneeded = evento => {
             if (evento.oldVersion === 0) ausente = true;
             pedido.transaction?.abort();
         };
         pedido.onerror = () => {
+            prazo.cancelar();
             if (ausente) resolve(vazio());
             else reject(pedido.error ?? new Error("Não foi possível verificar o outro motor."));
         };
-        pedido.onblocked = () => { encerrado = true; reject(new Error("Armazenamento do outro motor bloqueado.")); };
+        pedido.onblocked = () => { prazo.cancelar(); encerrado = true; reject(new Error("Armazenamento do outro motor bloqueado.")); };
         pedido.onsuccess = () => {
+            prazo.cancelar();
             const db = pedido.result;
             if (encerrado) { db.close(); return; }
             try {
@@ -39,9 +46,8 @@ export async function consultarPendenciasMotor(motor: MotorAuditoria, usuarioId:
                     }
                     linha.continue();
                 };
-                tx.oncomplete = () => { db.close(); resolve(totais); };
-                tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Verificação interrompida.")); };
-                tx.onerror = () => { db.close(); reject(tx.error ?? new Error("Verificação indisponível.")); };
+                void lerTransacaoV2(tx, cursor, () => totais, "Verificação do outro motor interrompida.")
+                    .then(resolve, reject).finally(() => db.close());
             } catch (erro) { db.close(); reject(erro); }
         };
     });

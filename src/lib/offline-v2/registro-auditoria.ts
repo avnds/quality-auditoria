@@ -1,3 +1,4 @@
+import { LIMITE_ARMAZENAMENTO_V2, lerTransacaoV2, vigiarPrazoV2 } from "./retomada";
 import { limparDiagnosticoFoto } from "./diagnostico-fotos";
 // Banco exclusivo da V2. Nenhum acesso de escrita ao banco da V1.
 export type EscopoOffline = { usuarioId: string; auditoriaId: string; versaoId: string };
@@ -51,15 +52,20 @@ function abrirBanco(): Promise<IDBDatabase> {
         if (typeof indexedDB === "undefined") return reject(new Error("Armazenamento offline indisponível neste navegador."));
         const pedido = indexedDB.open(BANCO_V2, VERSAO);
         let bloqueado = false;
+        const prazo = vigiarPrazoV2(LIMITE_ARMAZENAMENTO_V2, () => {
+            bloqueado = true;
+            reject(new Error("Tempo limite ao abrir o armazenamento offline."));
+        });
         pedido.onupgradeneeded = () => {
             if (bloqueado) { pedido.transaction?.abort(); return; }
             if (!pedido.result.objectStoreNames.contains(STORE)) pedido.result.createObjectStore(STORE);
             if (!pedido.result.objectStoreNames.contains(FOTOS)) pedido.result.createObjectStore(FOTOS);
             // Os registros antigos ficam intactos até a migração individual verificada.
         };
-        pedido.onerror = () => reject(pedido.error ?? new Error("Falha ao abrir banco offline."));
-        pedido.onblocked = () => { bloqueado = true; reject(new Error("Banco offline bloqueado por outra aba.")); };
+        pedido.onerror = () => { prazo.cancelar(); reject(pedido.error ?? new Error("Falha ao abrir banco offline.")); };
+        pedido.onblocked = () => { prazo.cancelar(); bloqueado = true; reject(new Error("Banco offline bloqueado por outra aba.")); };
         pedido.onsuccess = () => {
+            prazo.cancelar();
             const db = pedido.result;
             if (bloqueado) { db.close(); return; }
             db.onversionchange = () => db.close();
@@ -97,13 +103,9 @@ export async function lerRegistroOffline(escopo: EscopoOffline): Promise<Registr
     const id = chave(escopo);
     const db = await abrirBanco();
     try {
-        return await new Promise<RegistroOffline | null>((resolve, reject) => {
-            const tx = db.transaction(STORE, "readonly");
-            const pedido = tx.objectStore(STORE).get(id);
-            tx.oncomplete = () => resolve((pedido.result as RegistroOffline | undefined) ?? null);
-            tx.onabort = () => reject(tx.error ?? new Error("Leitura offline interrompida."));
-            tx.onerror = () => reject(tx.error ?? pedido.error ?? new Error("Falha na leitura offline."));
-        });
+        const tx = db.transaction(STORE, "readonly");
+        const pedido = tx.objectStore(STORE).get(id);
+        return await lerTransacaoV2(tx, pedido, () => (pedido.result as RegistroOffline | undefined) ?? null, "Falha na leitura offline.");
     } finally { db.close(); }
 }
 
@@ -124,6 +126,12 @@ export async function atualizarRegistroOffline(
             let novo: RegistroOffline;
             let erro: unknown;
             const abortar = (e: unknown) => { erro = e; tx.abort(); };
+            const prazo = vigiarPrazoV2(LIMITE_ARMAZENAMENTO_V2, () => {
+                // Se o commit já ocorreu, abort() lança InvalidStateError.
+                // Nesse caso espere oncomplete: não invente uma falha de gravação.
+                try { abortar(new Error("Gravação local demorada demais. Tente novamente.")); }
+                catch { /* Confirmação real ainda necessária. */ }
+            });
             pedido.onsuccess = () => {
                 try {
                     verificarUsuario(escopo);
@@ -169,13 +177,16 @@ export async function atualizarRegistroOffline(
                 } catch (e) { abortar(e); }
             };
             tx.oncomplete = () => {
+                prazo.cancelar();
                 resolve(novo);
                 // Uma falha de notificação nunca transforma commit em erro de gravação.
                 try { window.dispatchEvent(new CustomEvent("quality:offline:v2:registro-alterado", { detail: escopo })); }
                 catch { /* Atualização visual é recuperada na próxima leitura. */ }
             };
-            tx.onabort = () => reject(erro ?? tx.error ?? new Error("Gravação offline interrompida."));
-            tx.onerror = () => reject(erro ?? tx.error ?? new Error("Falha na gravação offline."));
+            tx.onabort = () => { prazo.cancelar(); reject(erro ?? tx.error ?? new Error("Gravação offline interrompida.")); };
+            // Erro de request normalmente causa abort da transação. Espere o
+            // resultado terminal, em vez de declarar falha antes do rollback.
+            tx.onerror = () => { erro ??= tx.error ?? new Error("Falha na gravação offline."); };
         });
     } finally { db.close(); }
 }
@@ -194,13 +205,9 @@ export async function lerArquivoEvidencia(escopo: EscopoOffline, evidencia: Evid
     const db = await abrirBanco();
     let salvo: BytesFotografia | undefined;
     try {
-        salvo = await new Promise<BytesFotografia | undefined>((resolve, reject) => {
-            const tx = db.transaction(FOTOS, "readonly");
-            const pedido = tx.objectStore(FOTOS).get(chaveFoto(escopo, evidencia.operacaoId));
-            tx.oncomplete = () => resolve(pedido.result as BytesFotografia | undefined);
-            tx.onabort = () => reject(tx.error ?? new Error("Leitura da fotografia interrompida."));
-            tx.onerror = () => reject(tx.error ?? new Error("Falha ao ler fotografia."));
-        });
+        const tx = db.transaction(FOTOS, "readonly");
+        const pedido = tx.objectStore(FOTOS).get(chaveFoto(escopo, evidencia.operacaoId));
+        salvo = await lerTransacaoV2(tx, pedido, () => pedido.result as BytesFotografia | undefined, "Falha ao ler fotografia.");
     } finally { db.close(); }
     if (!salvo || !(salvo.bytes instanceof ArrayBuffer) || salvo.tamanho !== esperado.tamanho ||
         salvo.tipo !== esperado.tipo || salvo.sha256 !== esperado.sha256 ||

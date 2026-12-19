@@ -3,6 +3,7 @@ import { confirmarEvidenciaSincronizada, validarConfirmacaoEvidencia, iniciarEnv
 import { confirmarRespostaSincronizada, adiarRespostaComFalha } from "./respostas-pendentes";
 import { marcarFotoEmEnvio, registrarAdiamentoFotos } from "./diagnostico-fotos";
 import { fotoPronta, respostaDaFoto, respostasProntas, TIMEOUT_REQUISICAO } from "./politica-fila";
+import { vigiarPrazoV2 } from "./retomada";
 import { consultarPendenciasMotor } from "@/lib/auditorias-v2/protecao-motores";
 
 export class TimeoutEnvioV2 extends Error {
@@ -51,12 +52,29 @@ export async function fetchOffline(url: string, opcoes: RequestInit = {}, limite
     window.addEventListener("quality:offline:logout", interromper);
     opcoes.signal?.addEventListener("abort", interromper, { once: true });
     if (opcoes.signal?.aborted) interromper();
-    const timer = setTimeout(() => { expirou = true; controlador.abort(); }, limite);
-    try {
-        if (controlador.signal.aborted) throw new DOMException("Envio interrompido", "AbortError");
-        const resposta = await medirOffline("HTTP cabeçalhos", () => fetch(url, { ...opcoes, signal: controlador.signal }));
-        const corpo = await medirOffline("HTTP corpo", () => resposta.arrayBuffer());
+    const prazo = vigiarPrazoV2(limite, () => { expirou = true; controlador.abort(); });
+    // Alguns navegadores demoram a rejeitar fetch/body após abort(). A fila
+    // não pode ficar esperando indefinidamente por esse callback. O servidor
+    // ainda pode concluir uma foto; a próxima tentativa usa o mesmo ID.
+    let rejeitarAbort: (() => void) | undefined;
+    const interrompida = new Promise<never>((_, reject) => {
+        rejeitarAbort = () => reject(expirou ? new TimeoutEnvioV2(limite) : new DOMException("Envio interrompido", "AbortError"));
+        controlador.signal.addEventListener("abort", rejeitarAbort, { once: true });
+    });
+    const checarPrazo = () => {
+        prazo.verificar();
         if (expirou) throw new TimeoutEnvioV2(limite);
+        if (controlador.signal.aborted) throw new DOMException("Envio interrompido", "AbortError");
+    };
+    try {
+        // Instala o consumidor da rejeição antes de iniciar a requisição.
+        const resposta = await medirOffline("HTTP cabeçalhos", () => Promise.race([
+            interrompida,
+            Promise.resolve().then(() => { checarPrazo(); return fetch(url, { ...opcoes, signal: controlador.signal }); }),
+        ]));
+        checarPrazo();
+        const corpo = await medirOffline("HTTP corpo", () => Promise.race([interrompida, resposta.arrayBuffer()]));
+        checarPrazo();
         return new Response(corpo.byteLength ? corpo : null, {
             status: resposta.status, statusText: resposta.statusText, headers: resposta.headers,
         });
@@ -64,7 +82,8 @@ export async function fetchOffline(url: string, opcoes: RequestInit = {}, limite
         if (expirou) throw new TimeoutEnvioV2(limite);
         throw erro;
     } finally {
-        clearTimeout(timer);
+        prazo.cancelar();
+        if (rejeitarAbort) controlador.signal.removeEventListener("abort", rejeitarAbort);
         window.removeEventListener("quality:offline:v2:cancelar-foto", cancelarFoto);
         window.removeEventListener("storage", verificarBloqueio);
         window.removeEventListener("quality:offline:logout", interromper);
@@ -102,7 +121,7 @@ function verificarAutorizacao(escopo: EscopoOffline) {
         throw new SessaoBloqueadaV2("Autorização offline encerrada.");
     }
 }
-export async function comFilaDeEnvio<T>(escopo: EscopoOffline, tarefa: () => Promise<T>): Promise<T> {
+export async function comFilaDeEnvio<T>(escopo: EscopoOffline, tarefa: () => Promise<T>, automatico = false): Promise<T> {
     const chave = chaveEscopo(escopo);
     const anterior = emExecucao.get(chave) ?? Promise.resolve();
     const atual = anterior.catch(() => {}).then(async () => {
@@ -118,7 +137,10 @@ export async function comFilaDeEnvio<T>(escopo: EscopoOffline, tarefa: () => Pro
         };
         if (navigator.locks) {
             // Mantém o protocolo de lock já utilizado pela V1 sem alterá-lo.
-            return navigator.locks.request("quality:envio:" + chave, { mode: "exclusive" }, executar);
+            return navigator.locks.request("quality:envio:" + chave, { mode: "exclusive", ...(automatico ? { ifAvailable: true } : {}) }, lock => {
+                if (!lock) throw new Error("Fila de envio ocupada em outra aba. Aguardando liberação.");
+                return executar();
+            });
         }
         return executar();
     });
@@ -138,7 +160,7 @@ export function sincronizarRespostas(
     escopo: EscopoOffline, aoConfirmar: (itemId: string, respostaId: string) => void,
     sinal?: AbortSignal,
 ): Promise<void> {
-    return comFilaDeEnvio(escopo, () => executar(escopo, aoConfirmar, sinal));
+    return comFilaDeEnvio(escopo, () => executar(escopo, aoConfirmar, sinal), true);
 }
 async function executar(escopo: EscopoOffline, aoConfirmar: (itemId: string, respostaId: string) => void, sinal?: AbortSignal): Promise<void> {
     const podeEnviar = () => !sinal?.aborted && navigator.onLine && !document.hidden &&
@@ -146,7 +168,7 @@ async function executar(escopo: EscopoOffline, aoConfirmar: (itemId: string, res
     if (!podeEnviar()) return;
     const url = "/api/auditorias-alternativo/" + encodeURIComponent(escopo.auditoriaId);
     const antes = await lerRegistroOffline(escopo);
-    if (!antes || (!Object.keys(antes.respostas).length && !antes.evidencias.length)) return;
+    if (!podeEnviar() || !antes || (!Object.keys(antes.respostas).length && !antes.evidencias.length)) return;
     const verificacao = await medirOffline("consulta auditoria", () => fetchOffline(url, { cache: "no-store", signal: sinal }));
     if (verificacao.status === 401 || verificacao.status === 403) throw new SessaoBloqueadaV2("Sessão não autorizada. Pendências preservadas.");
     if (!verificacao.ok) throw new Error("Não foi possível validar a sessão.");

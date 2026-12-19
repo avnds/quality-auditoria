@@ -8,6 +8,10 @@ const require = createRequire(import.meta.url);
 const bancos = new Map();
 const chave = key => JSON.stringify(key);
 let corromperProximaGravacao = false;
+let segurarProximaRequisicao = false;
+let segurarProximaNotificacao = false;
+let liberarNotificacao;
+let requisicaoSuspensa = false;
 function storeNova() { return new Map(); }
 class Transacao {
     constructor(db, nomes, escrita) {
@@ -20,16 +24,24 @@ class Transacao {
         if (this.pendentes || this.terminou) return;
         this.terminou = true;
         if (this.escrita) for (const [n,s] of this.stores) this.db.stores.set(n,s);
-        this.oncomplete?.();
+        if (segurarProximaNotificacao) {
+            segurarProximaNotificacao=false;
+            liberarNotificacao=()=>this.oncomplete?.();
+        } else this.oncomplete?.();
     }
     abort() {
-        if (this.terminou) return;
+        if (this.terminou) throw new DOMException("Transação concluída","InvalidStateError");
         this.terminou = true;
         setImmediate(() => this.onabort?.());
     }
     requisicao(fn) {
         const req = {};
         this.pendentes++;
+        if (segurarProximaRequisicao) {
+            segurarProximaRequisicao=false;
+            requisicaoSuspensa=true;
+            return req;
+        }
         setImmediate(() => {
             if (this.terminou) return;
             try { req.result = fn(); req.onsuccess?.(); }
@@ -108,6 +120,7 @@ navigator.locks={request:async(k,_op,fn)=>{
 async function carregar(){
     const r=await build({stdin:{contents:`
         export * from './src/lib/offline-v2/registro-auditoria';
+        export * from './src/lib/offline-v2/retomada';
         export * from './src/lib/offline-v2/evidencias-pendentes';
         export * from './src/lib/offline-v2/capturas-temporarias';
         export * from './src/lib/offline-v2/respostas-pendentes';
@@ -435,3 +448,97 @@ const saidaDepois=new Event("beforeunload",{cancelable:true});
 window.dispatchEvent(saidaDepois);
 assert(!saidaDepois.defaultPrevented);
 console.log("PASS: falha do seletor e gravação corrompida preservam captura em memória; repetição usa o mesmo ID; descarte explícito e proteção de saída.");
+
+// Simula o relógio avançando enquanto timers e callbacks estão suspensos.
+const doc=new EventTarget();
+doc.hidden=false; doc.visibilityState="visible";
+globalThis.document=doc;
+const agoraReal=Date.now;
+let salto=0;
+Date.now=()=>agoraReal()+salto;
+const esperarAte=async teste=>{
+    for(let t=0;t<100&&!teste();t++)await new Promise(resolve=>setImmediate(resolve));
+    assert(teste(),"O evento simulado não foi alcançado");
+};
+try {
+    let retomadas=0;
+    const remover=lib.observarRetomadaV2(()=>retomadas++);
+    doc.hidden=true;doc.visibilityState="hidden";
+    window.dispatchEvent(new Event("focus"));
+    doc.dispatchEvent(new Event("visibilitychange"));
+    assert.equal(retomadas,0);
+    doc.hidden=false;doc.visibilityState="visible";
+    window.dispatchEvent(new Event("pageshow"));
+    window.dispatchEvent(new Event("focus"));
+    doc.dispatchEvent(new Event("visibilitychange"));
+    assert.equal(retomadas,3);
+    remover();
+    window.dispatchEvent(new Event("focus"));
+    assert.equal(retomadas,3);
+
+    // Fetch que não respeita abort: a espera local deve terminar de qualquer forma.
+    let sinal, resolverFetch, chamadas=0;
+    globalThis.fetch=(_url,op)=>{sinal=op.signal;chamadas++;return new Promise(resolve=>resolverFetch=resolve);};
+    const envio=lib.fetchOffline("/teste-retorno",{},40000);
+    const verificacaoEnvio=assert.rejects(envio,e=>e instanceof lib.TimeoutEnvioV2&&e.limiteMs===40000);
+    await esperarAte(()=>!!sinal);
+    salto+=20000;
+    window.dispatchEvent(new Event("focus"));
+    assert(!sinal.aborted);
+    doc.hidden=true;doc.visibilityState="hidden";
+    salto+=22000;
+    window.dispatchEvent(new Event("focus"));
+    assert(!sinal.aborted);
+    doc.hidden=false;doc.visibilityState="visible";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await verificacaoEnvio;
+    assert(sinal.aborted);
+    resolverFetch(Response.json({success:true}));
+    assert.equal(chamadas,1);
+
+    // Leitura interrompida não perde dados; permite nova leitura válida.
+    segurarProximaRequisicao=true;requisicaoSuspensa=false;
+    const leitura=lib.lerRegistroOffline(escopoCaptura);
+    const verificarLeitura=assert.rejects(leitura,/Tempo limite de leitura/);
+    await esperarAte(()=>requisicaoSuspensa);
+    salto+=16000;
+    window.dispatchEvent(new Event("pageshow"));
+    await verificarLeitura;
+    assert.equal((await lib.lerRegistroOffline(escopoCaptura)).evidencias[0].operacaoId,idCaptura);
+
+    // Uma transação de escrita sem término é abortada de verdade,
+    // e a falha é devolvida somente depois do evento de rollback.
+    segurarProximaRequisicao=true;requisicaoSuspensa=false;
+    const gravacao=lib.atualizarRegistroOffline(escopoCaptura,r=>({...r,snapshot:{teste:"não deve gravar"}}));
+    const verificarGravacao=assert.rejects(gravacao,/Gravação local demorada/);
+    await esperarAte(()=>requisicaoSuspensa);
+    salto+=16000;
+    window.dispatchEvent(new Event("focus"));
+    await verificarGravacao;
+    assert.equal((await lib.lerRegistroOffline(escopoCaptura)).evidencias[0].operacaoId,idCaptura);
+
+    // O commit já ocorreu, mas o callback oncomplete ficou suspenso.
+    // Nem timeout nem retorno à página podem declarar falha ou duplicar.
+    liberarNotificacao=undefined;segurarProximaNotificacao=true;
+    let terminou=false;
+    const confirmacao=lib.atualizarRegistroOffline(escopoCaptura,r=>({...r,snapshot})).then(r=>{terminou=true;return r;});
+    await esperarAte(()=>!!liberarNotificacao);
+    salto+=16000;
+    window.dispatchEvent(new Event("focus"));
+    await Promise.resolve();
+    assert(!terminou);
+    liberarNotificacao();
+    await confirmacao;
+    assert(terminou);
+    assert.equal((await lib.lerRegistroOffline(escopoCaptura)).evidencias[0].operacaoId,idCaptura);
+
+    // Se outra aba segura o lock V1/V2, um ciclo automático não fica
+    // aguardando indefinidamente nem entra no bloco protegido.
+    const lock="quality:envio:"+JSON.stringify([escopoCaptura.usuarioId,escopoCaptura.auditoriaId,escopoCaptura.versaoId]);
+    locks.add(lock);
+    await assert.rejects(lib.sincronizarRespostas(escopoCaptura,()=>{}),/Fila de envio ocupada/);
+    assert(locks.has(lock));
+    assert.equal(chamadas,1);
+    locks.delete(lock);
+} finally { Date.now=agoraReal; }
+console.log("PASS: retomada após suspensão; prazo original sem reinício; fetch que ignora abort; leitura recuperada; rollback real e confirmação tardia; lock de outra aba respeitado.");
