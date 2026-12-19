@@ -5,6 +5,7 @@ import ResponsaveisSetor from "@/app/components/ResponsaveisSetor";
 import { confirmarExclusaoEvidencias } from "@/lib/auditorias-v2/confirmar-exclusao-evidencias";
 import EditarEstruturaAuditoria from "./EditarEstruturaAuditoriaV2";
 import FotoLocalV2 from "./FotoLocalV2";
+import CartaoCapturaTemporaria from "./CapturaTemporariaV2";
 import MiniaturaConfirmadaV2 from "./MiniaturaConfirmadaV2";
 
 import Link from "next/link";
@@ -13,13 +14,17 @@ import { sincronizarRespostas, comFilaDeEnvio, aguardarFilaDeEnvio, fetchOffline
 import { EVENTO_DIAGNOSTICO_FOTO, PREFIXO_DIAGNOSTICO_FOTO, lerDiagnosticoFoto, fotoEmEnvio, refletirContadoresFoto } from "@/lib/offline-v2/diagnostico-fotos";
 import { listarRespostasPendentes } from "@/lib/offline-v2/respostas-pendentes";
 import { registrarRespostaPendente } from "@/lib/offline-v2/respostas-pendentes";
-import { registrarEvidenciaPendente, descartarEvidenciaPendente, reenfileirarEvidenciaPendente } from "@/lib/offline-v2/evidencias-pendentes";
+import { descartarEvidenciaPendente, reenfileirarEvidenciaPendente } from "@/lib/offline-v2/evidencias-pendentes";
 import { guardarSnapshotOffline, lerRegistroOffline, type EvidenciaOffline, type EscopoOffline } from "@/lib/offline-v2/registro-auditoria";
 import { reservarExecucao, verificarPendenciasV1, type BloqueioExecucao } from "@/lib/auditorias-v2/protecao-motores";
 import { esperaProgressiva, proximaAcaoEm } from "@/lib/offline-v2/politica-fila";
 import { solicitarPersistenciaOffline } from "@/lib/offline-v2/persistencia";
 import { useParams } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import {
+    capturasDoEscopo, observarCapturasTemporarias, lerCapturasTemporarias, lerCapturasTemporariasServidor,
+    reservarCapturaTemporaria, gravarCapturaTemporaria,
+} from "@/lib/offline-v2/capturas-temporarias";
 import {
     calcularResultados,
     type RespostaParaCalculo,
@@ -116,7 +121,7 @@ function CartaoFotoPendente({ foto, escopo, web, podeEditar, cancelando, abrir, 
     );
 }
 
-type PendenciaEvidencia = { id: string; ordem: number; texto: string; secao: string; semFoto: boolean; fotosPendentes: number };
+type PendenciaEvidencia = { id: string; ordem: number; texto: string; secao: string; semFoto: boolean; fotosPendentes: number; capturasTemporarias: number };
 
 function MenuPendenciasEvidencias({ pendencias, aoSelecionar }: {
     pendencias: PendenciaEvidencia[];
@@ -128,6 +133,7 @@ function MenuPendenciasEvidencias({ pendencias, aoSelecionar }: {
     const listaId = useId();
     const faltantes = pendencias.filter(item => item.semFoto).length;
     const fotosPendentes = pendencias.reduce((total, item) => total + item.fotosPendentes, 0);
+    const capturasTemporarias = pendencias.reduce((total, item) => total + item.capturasTemporarias, 0);
 
     useEffect(() => {
         if (!pendencias.length) setAberto(false);
@@ -157,11 +163,12 @@ function MenuPendenciasEvidencias({ pendencias, aoSelecionar }: {
             {pendencias.length > 0 && (
                 <>
                     <button ref={botao} type="button" aria-expanded={aberto} aria-controls={listaId}
-                        className={`flex h-10 w-full touch-manipulation items-center justify-between gap-2 rounded-md border px-3 text-left text-xs font-semibold transition active:scale-[0.98] sm:text-sm ${faltantes ? "border-red-200 bg-red-50 text-[#c22a2e] dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"}`}
+                        className={`flex h-10 w-full touch-manipulation items-center justify-between gap-2 rounded-md border px-3 text-left text-xs font-semibold transition active:scale-[0.98] sm:text-sm ${faltantes || capturasTemporarias ? "border-red-200 bg-red-50 text-[#c22a2e] dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"}`}
                         onClick={() => setAberto(atual => !atual)}>
                         <span className="min-w-0 leading-4" aria-live="polite">
-                            {faltantes > 0 && <span className="block">⚠ {faltantes} {faltantes === 1 ? "evidência faltando" : "evidências faltando"}</span>}
+                            {faltantes > 0 && capturasTemporarias === 0 && <span className="block">⚠ {faltantes} {faltantes === 1 ? "evidência faltando" : "evidências faltando"}</span>}
                             {fotosPendentes > 0 && <span className="block text-amber-800 dark:text-amber-300">⏳ {fotosPendentes} {fotosPendentes === 1 ? "foto pendente" : "fotos pendentes"}</span>}
+                            {capturasTemporarias > 0 && <span className="block text-red-700 dark:text-red-300">⚠ {capturasTemporarias} sem gravação</span>}
                         </span>
                         <span aria-hidden="true">{aberto ? "▲" : "▼"}</span>
                     </button>
@@ -181,6 +188,7 @@ function MenuPendenciasEvidencias({ pendencias, aoSelecionar }: {
                                             <span className="block">{item.texto}</span>
                                             {item.semFoto && <span className="mt-1 block text-xs font-semibold text-[#c22a2e] dark:text-red-300">Sem evidência</span>}
                                             {item.fotosPendentes > 0 && <span className="mt-1 block text-xs font-semibold text-amber-800 dark:text-amber-300">{item.fotosPendentes} {item.fotosPendentes === 1 ? "foto apenas no dispositivo" : "fotos apenas no dispositivo"}</span>}
+                                            {item.capturasTemporarias > 0 && <span className="mt-1 block text-xs font-semibold text-red-700 dark:text-red-300">{item.capturasTemporarias} captura(s) ainda não gravada(s)</span>}
                                         </button>
                                     </li>
                                 ))}
@@ -654,6 +662,14 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
     const [respostasLocais, setRespostasLocais] = useState<Set<string>>(new Set());
     const [persistencia, setPersistencia] = useState<Awaited<ReturnType<typeof solicitarPersistenciaOffline>> | null>(null);
     const [erroSincronizacao, setErroSincronizacao] = useState("");
+    const capturasMemoria = useSyncExternalStore(observarCapturasTemporarias, lerCapturasTemporarias, lerCapturasTemporariasServidor);
+    const capturasDaAuditoria = capturasMemoria.filter(c => c.escopo.usuarioId === auditoria?.usuario_id &&
+        c.escopo.auditoriaId === id && c.escopo.versaoId === auditoria?.versao.id);
+    const capturasOutrasAuditorias = capturasMemoria.filter(c => c.escopo.usuarioId === auditoria?.usuario_id &&
+        (c.escopo.auditoriaId !== id || c.escopo.versaoId !== auditoria?.versao.id));
+    function existemCapturasNaoGravadas(itemId?: string) {
+        return !!auditoria && capturasDoEscopo({ usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id }, itemId).length > 0;
+    }
     const usuarioOffline = auditoria?.usuario_id;
     const versaoOffline = auditoria?.versao.id;
     const permiteOffline = auditoria?.pode_responder === true &&
@@ -725,6 +741,22 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
     }, [permiteOffline, carregando]);
 
     useEffect(() => {
+        if (!capturasDaAuditoria.length) return;
+        const bloquearNavegacao = (evento: MouseEvent) => {
+            const link = evento.target instanceof Element ? evento.target.closest("a[href]") : null;
+            if (!link || link.hasAttribute("download") || link.getAttribute("target") === "_blank") return;
+            if (!existemCapturasNaoGravadas()) return;
+            const destino = new URL((link as HTMLAnchorElement).href, location.href);
+            if (destino.pathname === location.pathname && destino.search === location.search && destino.origin === location.origin) return;
+            evento.preventDefault();
+            evento.stopImmediatePropagation();
+            window.alert("Há fotografias ainda não gravadas. Grave ou descarte essas capturas antes de sair desta auditoria.");
+        };
+        document.addEventListener("click", bloquearNavegacao, true);
+        return () => document.removeEventListener("click", bloquearNavegacao, true);
+    }, [capturasDaAuditoria.length, id, auditoria?.usuario_id, auditoria?.versao.id]);
+
+    useEffect(() => {
         if (!permiteOffline || carregando) return;
         const chave = "qualityOfflineNavigationGuardV2";
         const endereco = window.location.href;
@@ -742,12 +774,12 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
             if (!preparado || window.location.href !== endereco) return;
             if (evento.state?.[chave] === endereco) {
                 restaurando = false;
-                if (!navigator.onLine) evento.stopImmediatePropagation();
+                if (!navigator.onLine || existemCapturasNaoGravadas()) evento.stopImmediatePropagation();
                 return;
             }
             if (restaurando) return;
             evento.stopImmediatePropagation();
-            if (navigator.onLine) {
+            if (navigator.onLine && !existemCapturasNaoGravadas()) {
                 // Ignora a entrada auxiliar ao voltar com conexão.
                 preparado = false;
                 window.history.back();
@@ -1118,16 +1150,16 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
         }
     }
 
-    const fotosEmGravacao = useRef(0);
     const seletorFotoRef = useRef<HTMLInputElement | null>(null);
-    const [fotosProcessando, setFotosProcessando] = useState<Record<string, number>>({});
 
     useEffect(() => () => {
+        // Só remove seletor ainda aguardando seleção. Capturas já recebidas
+        // possuem sua própria rotina de liberação mesmo após navegar.
         seletorFotoRef.current?.remove();
         seletorFotoRef.current = null;
     }, []);
 
-    function abrirSeletorFoto(input: HTMLInputElement) {
+    function abrirSeletorFoto(input: HTMLInputElement, itemId: string) {
         seletorFotoRef.current?.remove();
         seletorFotoRef.current = input;
         input.style.position = "fixed";
@@ -1141,22 +1173,63 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
             if (seletorFotoRef.current === input) seletorFotoRef.current = null;
         }, { once: true });
         document.body.appendChild(input);
-        input.click();
+        try { input.click(); }
+        catch {
+            input.remove();
+            if (seletorFotoRef.current === input) seletorFotoRef.current = null;
+            setErroResposta(atual => ({ ...atual, [itemId]: "Não foi possível abrir o seletor. Toque novamente." }));
+        }
     }
 
-    async function adicionarEvidencia(
-        itemId: string,
-        origem?: "camera" | "arquivo"
-    ) {
+    function limiteFotoConhecido(itemId: string) {
+        const item = auditoria?.setores.flatMap(s => s.secoes.flatMap(secao => secao.itens)).find(i => i.id === itemId);
+        const ids = new Set(item?.resposta?.evidencias.map(e => e.id) ?? []);
+        for (const e of fotosLocais) if (e.itemId === itemId && e.tipo === "adicionar") ids.add(e.operacaoId);
+        if (auditoria) for (const c of capturasDoEscopo({ usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id }, itemId)) if (c.tipo === "adicionar") ids.add(c.operacaoId);
+        return ids.size >= 2;
+    }
+
+    function abrirCaptura(itemId: string, tipo: "adicionar" | "substituir", origem?: "camera" | "arquivo", evidenciaId?: string) {
         if (!podeEditarAuditoria() || !auditoria || confirmandoExclusao.current.has(itemId)) return;
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
+        if (capturasDoEscopo(escopo, itemId).some(c => c.estado === "falha")) {
+            setErroResposta(atual => ({ ...atual, [itemId]: "Grave ou descarte a captura que falhou antes de selecionar outra foto deste item." }));
+            return;
+        }
+        const input = document.createElement("input");
+        input.type = "file";
+        input.style.fontSize = "16px";
+        input.accept = "image/jpeg,image/png,image/webp";
+        if (origem === "camera") input.setAttribute("capture", "environment");
+        input.onchange = () => {
+            const arquivo = input.files?.[0];
+            // Não remover o elemento antes de materializar os bytes.
+            // O próximo seletor não deve remover este, que já devolveu um File.
+            if (seletorFotoRef.current === input) seletorFotoRef.current = null;
+            if (!arquivo) { input.remove(); return; }
+            input.onchange = null;
+            const solicitarCopia = prepararCopiaFoto(origem, escopo.usuarioId, itemId, arquivo);
+            const idsConfirmados = auditoria.setores.flatMap(s => s.secoes.flatMap(secao => secao.itens))
+                .find(i => i.id === itemId)?.resposta?.evidencias.map(e => e.id) ?? [];
+            const operacaoId = reservarCapturaTemporaria(escopo, {
+                itemId, tipo, evidenciaId, arquivo, nomeArquivo: arquivo.name,
+            }, {
+                idsConfirmados,
+                liberarSeletor: () => input.remove(),
+                solicitarCopia,
+            });
+            setErroResposta(atual => ({ ...atual, [itemId]: "" }));
+            void solicitarPersistenciaOffline().then(estado => emitirDiagnosticoOffline("Armazenamento persistente", estado));
+            void gravarCapturaTemporaria(operacaoId);
+        };
+        abrirSeletorFoto(input, itemId);
+    }
 
-        const resultado = respostas[itemId];
-
-        if (
-            resultado !== "NAO_CONFORME" &&
-            resultado !== "PARCIALMENTE_CONFORME"
-        ) {
+    async function adicionarEvidencia(itemId: string, origem?: "camera" | "arquivo") {
+        if (!podeEditarAuditoria() || !auditoria || confirmandoExclusao.current.has(itemId)) return;
+        if (!["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(respostas[itemId])) return;
+        if (limiteFotoConhecido(itemId)) {
+            setErroResposta(atual => ({ ...atual, [itemId]: "Limite de duas fotografias por item atingido." }));
             return;
         }
         if (!origem && dispositivoMovel()) {
@@ -1164,150 +1237,17 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
             setEscolhaEvidencia({ tipo: "adicionar", itemId });
             return;
         }
-        const input = document.createElement("input");
-
-        input.type = "file";
-        input.style.fontSize = "16px";
-        input.accept =
-            "image/jpeg,image/png,image/webp";
-        if (origem === "camera") {
-            input.setAttribute("capture", "environment");
-        }
-        input.onchange = async () => {
-            const arquivo = input.files?.[0];
-            input.remove();
-            if (seletorFotoRef.current === input) seletorFotoRef.current = null;
-
-            if (!arquivo) {
-                return;
-            }
-
-            // Não disputar a ativação do toque que abre o seletor de arquivos.
-            void solicitarPersistenciaOffline().then(estado => emitirDiagnosticoOffline("Armazenamento persistente", estado));
-            const solicitarCopia = prepararCopiaFoto(origem, escopo.usuarioId, itemId, arquivo);
-            if (arquivo.size > 10 * 1024 * 1024) {
-                solicitarCopia();
-                setErroResposta((estadoAtual) => ({
-                    ...estadoAtual,
-                    [itemId]:
-                        "A imagem deve ter no máximo 10 MB.",
-                }));
-                return;
-            }
-
-            setErroResposta(atual => ({ ...atual, [itemId]: "" }));
-            fotosEmGravacao.current++;
-            setFotosProcessando(atual => ({ ...atual, [itemId]: (atual[itemId] ?? 0) + 1 }));
-            let indicadorLocalAtivo = true;
-            const concluirIndicadorLocal = () => {
-                if (!indicadorLocalAtivo) return;
-                indicadorLocalAtivo = false;
-                setFotosProcessando(atual => ({ ...atual, [itemId]: Math.max(0, (atual[itemId] ?? 1) - 1) }));
-            };
-            try {
-                const pendente = await registrarEvidenciaPendente(escopo, {
-                    itemId, tipo: "adicionar", arquivo, nomeArquivo: arquivo.name,
-                }, auditoria.setores.flatMap(s => s.secoes.flatMap(secao => secao.itens)).find(i => i.id === itemId)?.resposta?.evidencias.map(e => e.id) ?? []);
-                concluirIndicadorLocal();
-                solicitarCopia(pendente.arquivo);
-
-            } catch (error) {
-                solicitarCopia();
-                console.error(
-                    "Erro ao enviar evidência:",
-                    error
-                );
-
-                setErroResposta((estadoAtual) => ({
-                    ...estadoAtual,
-                    [itemId]:
-                        error instanceof Error
-                            ? error.message
-                            : "Não foi possível enviar a foto.",
-                }));
-            } finally {
-                fotosEmGravacao.current--;
-                concluirIndicadorLocal();
-            }
-        };
-
-        abrirSeletorFoto(input);
+        abrirCaptura(itemId, "adicionar", origem);
     }
 
-    const substituirEvidencia = async (
-        evidencia: Evidencia,
-        itemId: string,
-        origem?: "camera" | "arquivo"
-    ) => {
+    const substituirEvidencia = async (evidencia: Evidencia, itemId: string, origem?: "camera" | "arquivo") => {
         if (!podeEditarAuditoria() || !auditoria || confirmandoExclusao.current.has(itemId)) return;
-        const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         if (!origem && dispositivoMovel()) {
             setPerguntarCopiaFoto(false);
             setEscolhaEvidencia({ tipo: "substituir", itemId, evidencia });
             return;
         }
-        const input =
-            document.createElement("input");
-
-        input.type = "file";
-        input.style.fontSize = "16px";
-        input.accept =
-            "image/jpeg,image/png,image/webp";
-        if (origem === "camera") {
-            input.setAttribute("capture", "environment");
-        }
-
-        input.onchange = async () => {
-            const arquivo = input.files?.[0];
-            input.remove();
-            if (seletorFotoRef.current === input) seletorFotoRef.current = null;
-
-            if (!arquivo) {
-                return;
-            }
-
-            // Não disputar a ativação do toque que abre o seletor de arquivos.
-            void solicitarPersistenciaOffline().then(estado => emitirDiagnosticoOffline("Armazenamento persistente", estado));
-            const solicitarCopia = prepararCopiaFoto(origem, escopo.usuarioId, itemId, arquivo);
-            if (arquivo.size > 10 * 1024 * 1024) {
-                solicitarCopia();
-                alert(
-                    "A imagem deve ter no máximo 10 MB."
-                );
-                return;
-            }
-
-            setErroResposta(atual => ({ ...atual, [itemId]: "" }));
-            fotosEmGravacao.current++;
-            setFotosProcessando(atual => ({ ...atual, [itemId]: (atual[itemId] ?? 0) + 1 }));
-            let indicadorLocalAtivo = true;
-            const concluirIndicadorLocal = () => {
-                if (!indicadorLocalAtivo) return;
-                indicadorLocalAtivo = false;
-                setFotosProcessando(atual => ({ ...atual, [itemId]: Math.max(0, (atual[itemId] ?? 1) - 1) }));
-            };
-            try {
-                const pendente = await registrarEvidenciaPendente(escopo, {
-                    itemId, tipo: "substituir", evidenciaId: evidencia.id, arquivo, nomeArquivo: arquivo.name,
-                });
-                concluirIndicadorLocal();
-                solicitarCopia(pendente.arquivo);
-
-            } catch (error) {
-                solicitarCopia();
-                console.error(
-                    "Erro ao substituir evidência:",
-                    error
-                );
-
-                setErroResposta(atual => ({ ...atual, [itemId]: error instanceof Error ? error.message : "Não foi possível substituir a foto." }));
-            } finally {
-                fotosEmGravacao.current--;
-                concluirIndicadorLocal();
-            }
-        };
-
-        abrirSeletorFoto(input);
+        abrirCaptura(itemId, "substituir", origem, evidencia.id);
     };
     // Alterações estruturais são exclusivamente online e nunca descartam a fila.
     async function verificarPendenciasEstrutura() {
@@ -1316,7 +1256,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
             !auditoria.pode_editar_estrutura) {
             throw new Error("Conecte-se à internet e atualize a auditoria aberta para editar sua estrutura.");
         }
-        if (fotosEmGravacao.current > 0 || Object.values(salvando).some(Boolean) ||
+        if (existemCapturasNaoGravadas() || Object.values(salvando).some(Boolean) ||
             Object.keys(timersObservacao.current).length || Object.values(acoesFotoPendente).some(Boolean)) {
             throw new Error("Aguarde a conclusão dos salvamentos antes de editar a estrutura.");
         }
@@ -1345,7 +1285,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
             return;
         }
 
-        if (fotosEmGravacao.current > 0 || !navigator.onLine || Object.values(salvando).some(Boolean) || Object.keys(timersObservacao.current).length) {
+        if (existemCapturasNaoGravadas() || !navigator.onLine || Object.values(salvando).some(Boolean) || Object.keys(timersObservacao.current).length) {
             alert("Aguarde a conclusão dos salvamentos antes de enviar a auditoria.");
             return;
         }
@@ -1378,7 +1318,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
             const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
             const response = await comFilaDeEnvio(escopo, async () => {
                 const registro = await lerRegistroOffline(escopo);
-                if (fotosEmGravacao.current > 0 || !navigator.onLine || Object.keys(timersObservacao.current).length ||
+                if (existemCapturasNaoGravadas() || !navigator.onLine || Object.keys(timersObservacao.current).length ||
                     Object.keys(registro?.respostas ?? {}).length || registro?.evidencias.length) {
                     throw new Error("Ainda existem salvamentos pendentes. Aguarde a sincronização.");
                 }
@@ -1420,6 +1360,10 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
 
     async function finalizarAuditoria() {
         if (!auditoria) return;
+        if (existemCapturasNaoGravadas()) {
+            window.alert("Resolva as capturas não gravadas antes de finalizar.");
+            return;
+        }
 
         if (
             auditoria.usuario_perfil !== "SUPERVISORA" ||
@@ -1586,8 +1530,8 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
         const descartesConfirmados = new Set<string>();
         if (resultado === "CONFORME" || resultado === "NAO_APLICAVEL") {
             // Uma foto ainda em preparação pode não ter chegado ao IndexedDB.
-            if ((fotosProcessando[itemId] ?? 0) > 0) {
-                window.alert("Aguarde a gravação da fotografia deste item antes de alterar a resposta.");
+            if (existemCapturasNaoGravadas(itemId)) {
+                window.alert("Grave ou descarte a captura deste item antes de alterar a resposta.");
                 return;
             }
             confirmandoExclusao.current.add(itemId);
@@ -1616,6 +1560,11 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                 }
                 if (possuiEvidencias &&
                     !confirmarExclusaoEvidencias(resultado, mensagem => window.confirm(mensagem))) {
+                    return;
+                }
+
+                if (existemCapturasNaoGravadas(itemId)) {
+                    window.alert("Uma nova captura ainda não foi gravada. Resolva-a antes de alterar a resposta.");
                     return;
                 }
 
@@ -1960,6 +1909,21 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                     </p>
                 </div>
 
+                {(capturasOutrasAuditorias.length > 0 || capturasDaAuditoria.some(c => !permiteOffline ||
+                    !auditoria.setores.some(s => s.secoes.some(secao => secao.itens.some(item => item.id === c.itemId))))) && (
+                    <section className="mb-4 rounded-xl border border-red-400 bg-surface p-4 text-sm text-red-700 dark:text-red-300">
+                        <p role="alert" className="font-semibold">Há capturas não gravadas fora dos itens editáveis desta auditoria. Não feche a página.</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                            {[...capturasOutrasAuditorias, ...capturasDaAuditoria.filter(c => !permiteOffline ||
+                                !auditoria.setores.some(s => s.secoes.some(secao => secao.itens.some(item => item.id === c.itemId))))].map(c => (
+                                <div key={c.operacaoId}>
+                                    {c.escopo.auditoriaId !== id && <Link className="block max-w-32 underline" href={`/auditorias-alternativo/${c.escopo.auditoriaId}`}>Abrir auditoria da captura</Link>}
+                                    <CartaoCapturaTemporaria captura={c} podeGravar={false} />
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                )}
                 {permiteOffline && (
                     <section className="mb-4 rounded-xl border border-ui-border bg-surface p-4 text-foreground shadow-sm" aria-live="polite">
                         <h2 className="font-semibold text-heading">Sincronização da auditoria</h2>
@@ -1977,9 +1941,11 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                             <p>Respostas pendentes: <strong>{estadoOffline.disponivel || estadoOffline.lidoEm ? estadoOffline.respostas : "—"}</strong></p>
                             <p>Fotos pendentes: <strong>{estadoOffline.disponivel || estadoOffline.lidoEm ? estadoOffline.fotos : "—"}</strong></p>
                         </div>
+                        {capturasDaAuditoria.length > 0 && <p role="alert" className="mt-2 text-sm font-semibold text-red-700 dark:text-red-300">{capturasDaAuditoria.length} captura(s) ainda não gravada(s). Não feche a página. Se a gravação falhar, abra o aviso do setor para gravar novamente ou baixar a cópia.</p>}
                         {fotosLocais.some(f => f.bloqueioEnvio) && <p role="alert" className="mt-2 text-sm font-medium text-red-700 dark:text-red-300">{fotosLocais.filter(f => f.bloqueioEnvio).length} foto(s) requerem atenção. Abra os avisos dos setores; as demais fotos continuam na fila.</p>}
                         <p className="mt-2 text-sm text-muted-text">
                             {!estadoOffline.disponivel ? "Não foi possível confirmar as pendências locais. Não considere os contadores atualizados." :
+                                capturasDaAuditoria.length > 0 ? "Capturas ainda não gravadas não estão incluídas nos contadores de sincronização." :
                                 estadoOffline.respostas + estadoOffline.fotos > 0 ? "Pendências locais aguardando sincronização." :
                                 "Nenhuma pendência registrada."}
                         </p>
@@ -2319,8 +2285,9 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                                             const fotosPendentes = fotosLocais.filter(f => f.itemId === item.id).length;
                                             const semFoto = ["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(respostas[item.id]) &&
                                                 !item.resposta?.evidencias.length && fotosPendentes === 0;
-                                            return semFoto || fotosPendentes > 0
-                                                ? [{ id: item.id, ordem: item.ordem, texto: item.texto, secao: secao.nome, semFoto, fotosPendentes }]
+                                            const capturasTemporarias = capturasDaAuditoria.filter(c => c.itemId === item.id).length;
+                                            return semFoto || fotosPendentes > 0 || capturasTemporarias > 0
+                                                ? [{ id: item.id, ordem: item.ordem, texto: item.texto, secao: secao.nome, semFoto, fotosPendentes, capturasTemporarias }]
                                                 : [];
                                         }))}
                                         aoSelecionar={itemId => {
@@ -2611,8 +2578,13 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                                                                                             </div>
                                                                                         )}
 
-                                                                                        {(fotosProcessando[item.id] ?? 0) > 0 && (
-                                                                                            <p role="status" className="mt-2 text-sm text-slate-600 dark:text-slate-300">Processando fotografia…</p>
+                                                                                        {capturasDaAuditoria.some(c => c.itemId === item.id) && (
+                                                                                            <div className="mt-3">
+                                                                                                <p className="mb-2 text-sm font-semibold text-red-700 dark:text-red-300">Capturas ainda não gravadas</p>
+                                                                                                <div className="flex flex-wrap gap-3">{capturasDaAuditoria.filter(c => c.itemId === item.id).map(c =>
+                                                                                                    <CartaoCapturaTemporaria key={c.operacaoId} captura={c} podeGravar={podeEditarAuditoria()} />
+                                                                                                )}</div>
+                                                                                            </div>
                                                                                         )}
                                                                                         {exigeObservacao && ultimaCopiaFoto?.auditoriaId === id && ultimaCopiaFoto.usuarioId === auditoria.usuario_id && ultimaCopiaFoto.itemId === item.id && podeEditarAuditoria() && (
                                                                                             <button

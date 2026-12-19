@@ -118,6 +118,7 @@ const logoutStubs={
     "next/navigation":"export const useRouter=()=>({push:p=>globalThis.logoutEventos.push('push:'+p),refresh:()=>globalThis.logoutEventos.push('refresh')});",
     "@/lib/offline/registro-auditoria":"export async function registrosDoUsuarioOffline(id,excluir=false){return globalThis.logoutRegistros('v1',id,excluir)}",
     "@/lib/offline-v2/registro-auditoria":"export async function registrosDoUsuarioOffline(id,excluir=false){return globalThis.logoutRegistros('v2',id,excluir)}",
+    "@/lib/offline-v2/capturas-temporarias":"export const possuiCapturaTemporaria=id=>globalThis.logoutTemCapturas(id);",
     "@/lib/offline-v2/bloquear-acesso":"export async function bloquearAcessoOfflineV2(){globalThis.logoutEventos.push('bloquear')}",
 };
 const logoutPlugin={name:"logout",setup(b){
@@ -129,9 +130,10 @@ const logoutMod={exports:{}};
 new Function("module","exports","require",logoutBundle.outputFiles[0].text)(logoutMod,logoutMod.exports,require);
 const storage=new Map();
 globalThis.localStorage={setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
-async function logoutTeste({decisoes=[],httpOk=true,pendencias=true,erroLeitura=false}={}) {
+async function logoutTeste({decisoes=[],httpOk=true,pendencias=true,erroLeitura=false,captura=false,capturaDurante=false}={}) {
     globalThis.logoutEventos=[];
     const e=globalThis.logoutEventos;
+    globalThis.logoutTemCapturas=id=>{assert.equal(id,"u");return captura||(capturaDurante&&e.includes("contar:v2"));};
     globalThis.logoutRegistros=async (motor,id,excluir)=>{
         assert.equal(id,"u");
         e.push((excluir?"excluir:":"contar:")+motor);
@@ -163,3 +165,10 @@ assert(e.includes("push:/login")&&e.includes("evento:quality:offline:v2:tentar-n
 e=await logoutTeste({pendencias:false});
 assert(!e.includes("confirmar")&&e.includes("excluir:v1")&&e.includes("excluir:v2"));
 console.log("PASS: logout alternativo conta ambos os motores, respeita cancelamento nas duas confirmações, preserva pendências em falhas e só exclui após sucesso do servidor.");
+
+for (const opcoes of [{captura:true},{capturaDurante:true,decisoes:[true,true]}]){
+    const e=await logoutTeste(opcoes);
+    assert(e.includes("alerta"));
+    assert(!e.includes("logout-servidor")&&!e.some(x=>x.startsWith("excluir")));
+}
+console.log("PASS: logout V2 recusa saída enquanto existir uma captura não gravada, inclusive se chegar durante a verificação.");

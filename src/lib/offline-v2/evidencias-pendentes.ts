@@ -7,7 +7,8 @@ import { itemSnapshot, esperaProgressiva, timeoutFotografia } from "./politica-f
 export async function registrarEvidenciaPendente(
     escopo: EscopoOffline,
     alteracao: Pick<EvidenciaOffline, "itemId" | "evidenciaId" | "tipo" | "arquivo" | "nomeArquivo">,
-    idsConfirmados: string[] = []
+    idsConfirmados: string[] = [],
+    idCaptura?: string
 ): Promise<EvidenciaOffline> {
     if (alteracao.tipo === "remover" || !alteracao.arquivo) throw new Error("Selecione uma fotografia.");
     const arquivo = alteracao.arquivo;
@@ -17,8 +18,17 @@ export async function registrarEvidenciaPendente(
     void solicitarPersistenciaOffline();
     const bytes = await prepararBytesFotografia(arquivo);
     const { arquivo: _arquivo, ...dados } = alteracao;
-    const operacao: EvidenciaOffline = { ...dados, operacaoId: crypto.randomUUID(), criadaEm: Date.now(), tentativas: 0, falhas: 0, proximaTentativaEm: 0 };
+    const operacao: EvidenciaOffline = { ...dados, operacaoId: idCaptura ?? crypto.randomUUID(), criadaEm: Date.now(), tentativas: 0, falhas: 0, proximaTentativaEm: 0 };
     const registro = await atualizarRegistroOffline(escopo, atual => {
+        const existente = atual.evidencias.find(e => e.operacaoId === operacao.operacaoId);
+        if (existente) {
+            if (!idCaptura || existente.itemId !== operacao.itemId || existente.tipo !== operacao.tipo ||
+                existente.evidenciaId !== operacao.evidenciaId || existente.arquivoLocal?.sha256 !== bytes.sha256) {
+                throw new Error("Identificador da captura em conflito.");
+            }
+            // Repetir uma mesma reserva não cria uma segunda operação.
+            return atual;
+        }
         const item = itemSnapshot(atual, alteracao.itemId);
         const respostaPendente = Object.values(atual.respostas).find(r => r.itemId === alteracao.itemId);
         if (respostaPendente && ["CONFORME", "NAO_APLICAVEL"].includes(respostaPendente.resultado)) {
@@ -35,9 +45,10 @@ export async function registrarEvidenciaPendente(
             if (ids.size >= 2) throw new Error("Limite de duas fotografias por item atingido.");
         }
         return { ...atual, evidencias: [...atual.evidencias, operacao] };
-    }, { gravar: { operacaoId: operacao.operacaoId, arquivo: bytes } });
+    }, { gravar: { operacaoId: operacao.operacaoId, arquivo: bytes, permitirRepeticao: !!idCaptura } });
     const salvo = registro.evidencias.find(e => e.operacaoId === operacao.operacaoId)!;
-    return { ...salvo, arquivo: new Blob([bytes.bytes], { type: bytes.tipo }) };
+    // Não crie outro Blob após o commit: uma falha nessa etapa não deve parecer falha de gravação.
+    return { ...salvo, arquivo };
 }
 export async function listarEvidenciasPendentes(escopo: EscopoOffline): Promise<EvidenciaOffline[]> {
     return (await lerRegistroOffline(escopo))?.evidencias ?? [];

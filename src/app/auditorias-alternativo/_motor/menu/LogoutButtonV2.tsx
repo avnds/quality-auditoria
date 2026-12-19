@@ -4,6 +4,7 @@ import { registrosDoUsuarioOffline as registrosV1 } from "@/lib/offline/registro
 import { registrosDoUsuarioOffline as registrosV2 } from "@/lib/offline-v2/registro-auditoria";
 import { bloquearAcessoOfflineV2 } from "@/lib/offline-v2/bloquear-acesso";
 import { useRef, useState } from "react";
+import { possuiCapturaTemporaria } from "@/lib/offline-v2/capturas-temporarias";
 import { useRouter } from "next/navigation";
 
 export default function LogoutButtonV2({ usuarioId }: { usuarioId: string }) {
@@ -13,6 +14,10 @@ export default function LogoutButtonV2({ usuarioId }: { usuarioId: string }) {
 
     async function handleLogout() {
         if (ocupado.current) return;
+        if (possuiCapturaTemporaria(usuarioId)) {
+            window.alert("Existem capturas ainda não gravadas. Volte à auditoria e grave ou descarte cada captura antes de sair.");
+            return;
+        }
         ocupado.current = true;
         setLoading(true);
         const chaveLogout = "quality:logout:" + usuarioId;
@@ -27,6 +32,10 @@ export default function LogoutButtonV2({ usuarioId }: { usuarioId: string }) {
                 ].filter(Boolean).join("\n");
                 if (!window.confirm("Existem dados não sincronizados:\n\n" + linhas + "\n\nDeseja sair e descartar essas pendências?") ||
                     !window.confirm("Confirma definitivamente o descarte dos dados que ainda estão neste dispositivo?")) return;
+            }
+            if (possuiCapturaTemporaria(usuarioId)) {
+                window.alert("Uma captura ainda não foi gravada. Saída cancelada para preservá-la.");
+                return;
             }
             localStorage.setItem(chaveLogout, String(Date.now() + 120000));
             const response = await fetch("/api/auth/logout", { method: "POST" });

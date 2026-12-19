@@ -109,6 +109,7 @@ async function carregar(){
     const r=await build({stdin:{contents:`
         export * from './src/lib/offline-v2/registro-auditoria';
         export * from './src/lib/offline-v2/evidencias-pendentes';
+        export * from './src/lib/offline-v2/capturas-temporarias';
         export * from './src/lib/offline-v2/respostas-pendentes';
         export * from './src/lib/offline-v2/persistencia';
         export * from './src/lib/offline-v2/leitura-visual';
@@ -382,3 +383,55 @@ for(let i=0;i<4;i++){
     await lib.atualizarRegistroOffline(grandeEscopo,r=>({...r,evidencias:r.evidencias.map(f=>({...f,proximaTentativaEm:0}))}));
 }
 console.log("PASS: 409 repetido três vezes exige ação; HTTP 500 continua tentativas progressivas sem perder o arquivo.");
+
+// Antes de confirmar a transação, a captura não entra nos contadores da fila.
+const escopoCaptura={usuarioId:"u",auditoriaId:"captura",versaoId:"v"};
+await lib.guardarSnapshotOffline(escopoCaptura,snapshot);
+const original=new Blob(["foto original"],{type:"image/jpeg"});
+const bytesOriginais=await original.arrayBuffer();
+let leituraFalha=true, liberarSeletor=0, copias=0;
+original.arrayBuffer=async()=>{if(leituraFalha)throw Error("Simulação: seletor indisponível");return bytesOriginais.slice(0);};
+const idCaptura=lib.reservarCapturaTemporaria(escopoCaptura,{itemId:"i0",tipo:"adicionar",arquivo:original,nomeArquivo:"foto.jpg"},{liberarSeletor:()=>liberarSeletor++,solicitarCopia:()=>{copias++;throw Error("Download simulado indisponível");}});
+assert.equal(lib.capturasDoEscopo(escopoCaptura).length,1);
+assert(lib.possuiCapturaTemporaria("u"));
+assert(!lib.possuiCapturaTemporaria("outro"));
+assert.equal((await lib.lerRegistroOffline(escopoCaptura)).evidencias.length,0);
+const saida=new Event("beforeunload",{cancelable:true});
+window.dispatchEvent(saida);
+assert(saida.defaultPrevented);
+const tentativa=lib.gravarCapturaTemporaria(idCaptura);
+assert.equal(lib.descartarCapturaTemporaria(idCaptura),false);
+assert.equal(await lib.gravarCapturaTemporaria(idCaptura),false);
+assert.equal(await tentativa,false);
+assert.equal(liberarSeletor,0);
+assert.equal(lib.capturasDoEscopo(escopoCaptura)[0].arquivo,original);
+assert.equal(lib.capturasDoEscopo(escopoCaptura)[0].estado,"falha");
+leituraFalha=false;
+corromperProximaGravacao=true;
+assert.equal(await lib.gravarCapturaTemporaria(idCaptura),false);
+const recuperavel=lib.capturasDoEscopo(escopoCaptura)[0];
+assert(recuperavel.copiaIndependente);
+assert.notEqual(recuperavel.arquivo,original);
+assert.deepEqual(await recuperavel.arquivo.arrayBuffer(),bytesOriginais);
+assert.equal(liberarSeletor,1);
+assert.equal((await lib.lerRegistroOffline(escopoCaptura)).evidencias.length,0);
+assert.equal(await lib.gravarCapturaTemporaria(idCaptura),true);
+assert.equal(lib.capturasDoEscopo(escopoCaptura).length,0);
+assert.equal(liberarSeletor,1);
+assert.equal(copias,2);
+const persisted=(await lib.lerRegistroOffline(escopoCaptura)).evidencias[0];
+assert.equal(persisted.operacaoId,idCaptura);
+assert.equal(persisted.tentativas??0,0);
+assert.deepEqual(await (await lib.lerArquivoEvidencia(escopoCaptura,persisted)).arrayBuffer(),bytesOriginais);
+await lib.registrarEvidenciaPendente(escopoCaptura,{itemId:"i0",tipo:"adicionar",arquivo:recuperavel.arquivo,nomeArquivo:"foto.jpg"},[],idCaptura);
+assert.equal((await lib.lerRegistroOffline(escopoCaptura)).evidencias.length,1);
+await assert.rejects(lib.registrarEvidenciaPendente(escopoCaptura,{itemId:"i0",tipo:"adicionar",arquivo:new Blob(["diferente"],{type:"image/jpeg"}),nomeArquivo:"foto.jpg"},[],idCaptura));
+const invalida=lib.reservarCapturaTemporaria(escopoCaptura,{itemId:"i0",tipo:"adicionar",arquivo:new Blob(["x"],{type:"text/plain"}),nomeArquivo:"x.txt"},{liberarSeletor:()=>liberarSeletor++});
+assert.equal(await lib.gravarCapturaTemporaria(invalida),false);
+assert.equal(lib.capturasDoEscopo(escopoCaptura).length,1);
+assert.equal(lib.descartarCapturaTemporaria(invalida),true);
+assert.equal(liberarSeletor,2);
+const saidaDepois=new Event("beforeunload",{cancelable:true});
+window.dispatchEvent(saidaDepois);
+assert(!saidaDepois.defaultPrevented);
+console.log("PASS: falha do seletor e gravação corrompida preservam captura em memória; repetição usa o mesmo ID; descarte explícito e proteção de saída.");

@@ -112,7 +112,7 @@ export async function lerRegistroOffline(escopo: EscopoOffline): Promise<Registr
 export async function atualizarRegistroOffline(
     escopo: EscopoOffline,
     atualizar: (atual: RegistroOffline) => RegistroOffline,
-    opcoes: { gravar?: { operacaoId: string; arquivo: BytesFotografia }; excluir?: ReadonlySet<string> } = {}
+    opcoes: { gravar?: { operacaoId: string; arquivo: BytesFotografia; permitirRepeticao?: boolean }; excluir?: ReadonlySet<string> } = {}
 ): Promise<RegistroOffline> {
     const id = chave(escopo);
     const db = await abrirBanco();
@@ -144,11 +144,18 @@ export async function atualizarRegistroOffline(
                         const evidencia = novo.evidencias.find(e => e.operacaoId === operacaoId);
                         if (!evidencia) throw new Error("Registro da fotografia ausente.");
                         const anterior = atual.evidencias.find(e => e.operacaoId === operacaoId);
-                        if (anterior?.arquivoLocal) throw new Error("A fotografia já foi gravada.");
-                        delete evidencia.arquivo;
-                        evidencia.arquivoLocal = metadados(arquivo);
                         const k = chaveFoto(escopo, operacaoId);
-                        fotos.add(arquivo, k);
+                        if (anterior?.arquivoLocal) {
+                            if (!opcoes.gravar.permitirRepeticao || anterior.arquivoLocal.sha256 !== arquivo.sha256 ||
+                                anterior.arquivoLocal.tamanho !== arquivo.tamanho || anterior.arquivoLocal.tipo !== arquivo.tipo) {
+                                throw new Error("A fotografia já foi gravada.");
+                            }
+                            // Não sobrescrever: verifique os bytes já existentes.
+                        } else {
+                            delete evidencia.arquivo;
+                            evidencia.arquivoLocal = metadados(arquivo);
+                            fotos.add(arquivo, k);
+                        }
                         const verificar = fotos.get(k);
                         verificar.onsuccess = () => {
                             const salvo = verificar.result as BytesFotografia | undefined;
@@ -162,8 +169,10 @@ export async function atualizarRegistroOffline(
                 } catch (e) { abortar(e); }
             };
             tx.oncomplete = () => {
-                window.dispatchEvent(new CustomEvent("quality:offline:v2:registro-alterado", { detail: escopo }));
                 resolve(novo);
+                // Uma falha de notificação nunca transforma commit em erro de gravação.
+                try { window.dispatchEvent(new CustomEvent("quality:offline:v2:registro-alterado", { detail: escopo })); }
+                catch { /* Atualização visual é recuperada na próxima leitura. */ }
             };
             tx.onabort = () => reject(erro ?? tx.error ?? new Error("Gravação offline interrompida."));
             tx.onerror = () => reject(erro ?? tx.error ?? new Error("Falha na gravação offline."));
