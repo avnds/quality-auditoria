@@ -7,6 +7,7 @@ export type RespostaOffline = {
     resultado: "CONFORME" | "PARCIALMENTE_CONFORME" | "NAO_CONFORME" | "NAO_APLICAVEL";
     observacao: string; revisao: string;
     falhasEnvio?: number; proximaTentativaEm?: number;
+    evidenciasAutorizadas?: string[]; bloqueioEnvio?: string;
 };
 export type MetadadosArquivo = { tamanho: number; tipo: string; sha256: string };
 export type EvidenciaOffline = {

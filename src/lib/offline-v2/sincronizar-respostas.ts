@@ -2,7 +2,7 @@ import { lerRegistroOffline, lerArquivoEvidencia, guardarSnapshotOffline, logout
 import { confirmarEvidenciaSincronizada, validarConfirmacaoEvidencia, iniciarEnvioFoto, adiarFotoComFalha, type FalhaHttpFoto } from "./evidencias-pendentes";
 import { confirmarRespostaSincronizada, adiarRespostaComFalha } from "./respostas-pendentes";
 import { marcarFotoEmEnvio, registrarAdiamentoFotos } from "./diagnostico-fotos";
-import { fotoPronta, respostaDaFoto, respostasProntas, TIMEOUT_REQUISICAO } from "./politica-fila";
+import { fotoPronta, respostaDaFoto, respostaCompleta, respostasProntas, TIMEOUT_REQUISICAO } from "./politica-fila";
 import { vigiarPrazoV2 } from "./retomada";
 import { consultarPendenciasMotor } from "@/lib/auditorias-v2/protecao-motores";
 
@@ -182,6 +182,7 @@ async function executar(escopo: EscopoOffline, aoConfirmar: (itemId: string, res
     await guardarSnapshotOffline(escopo, auditoria);
     const registro = await lerRegistroOffline(escopo);
     if (!registro || !podeEnviar()) return;
+    let houveConflitoDeDescarte = false;
     for (const resposta of respostasProntas(registro, Date.now())) {
         if (!podeEnviar()) return;
         const atual = await lerRegistroOffline(escopo);
@@ -192,10 +193,17 @@ async function executar(escopo: EscopoOffline, aoConfirmar: (itemId: string, res
                 body: JSON.stringify({
                     auditoriaSetorId: resposta.auditoriaSetorId, checklistItemId: resposta.itemId,
                     resultado: resposta.resultado, observacao: resposta.observacao,
+                    evidenciasAutorizadas: resposta.evidenciasAutorizadas ?? [],
                 }),
             });
             if (retorno.status === 401 || retorno.status === 403) throw new SessaoBloqueadaV2("Sessão não autorizada.");
             const data = await retorno.json();
+            if (retorno.status === 409 && data.codigo === "EVIDENCIAS_NAO_AUTORIZADAS") {
+                await adiarRespostaComFalha(escopo, resposta, "Existem fotografias que não foram autorizadas para descarte.");
+                houveConflitoDeDescarte = true;
+                emitirDiagnosticoOffline("Resposta aguardando confirmação", "Fotografias não autorizadas preservadas.");
+                continue;
+            }
             if (!retorno.ok) throw new Error(data.message || "Falha ao sincronizar resposta.");
             const respostaId = await confirmarRespostaSincronizada(escopo, resposta, data);
             aoConfirmar(resposta.itemId, respostaId);
@@ -207,10 +215,31 @@ async function executar(escopo: EscopoOffline, aoConfirmar: (itemId: string, res
         }
     }
     if (!podeEnviar()) return;
+    if (houveConflitoDeDescarte) {
+        // Uma única leitura adicional: mostra a fotografia que apareceu
+        // entre a consulta inicial e o descarte recusado pelo servidor.
+        try {
+            const retorno = await fetchOffline(url, { cache: "no-store", signal: sinal });
+            if (retorno.status === 401 || retorno.status === 403) throw new SessaoBloqueadaV2("Sessão não autorizada.");
+            const dado = await retorno.json();
+            const atualizado = dado.auditoria;
+            if (retorno.ok && dado.success && atualizado?.usuario_id === escopo.usuarioId &&
+                atualizado?.versao?.id === escopo.versaoId && atualizado.pode_responder &&
+                ["ABERTA", "EM_CORRECAO"].includes(atualizado.versao.status)) {
+                await guardarSnapshotOffline(escopo, atualizado);
+            }
+        } catch (erro) {
+            if (erro instanceof SessaoBloqueadaV2) throw erro;
+            emitirDiagnosticoOffline("Consulta após conflito indisponível", mensagem(erro));
+        }
+    }
+    if (!podeEnviar()) return;
     const atual = await lerRegistroOffline(escopo);
     if (!atual) return;
     const evidencia = fotoPronta(atual, Date.now());
-    const adiadas = atual.evidencias.filter(e => !e.bloqueioEnvio && !respostaDaFoto(atual, e)).map(e => e.operacaoId);
+    const adiadas = atual.evidencias.filter(e => !e.bloqueioEnvio && !respostaDaFoto(atual, e) &&
+        !Object.values(atual.respostas).some(r => r.itemId === e.itemId && (!respostaCompleta(r) || !!r.bloqueioEnvio)))
+        .map(e => e.operacaoId);
     if (adiadas.length) registrarAdiamentoFotos(adiadas);
     if (!evidencia) return;
     const resposta = respostaDaFoto(atual,evidencia)!;

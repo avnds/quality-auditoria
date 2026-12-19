@@ -542,3 +542,59 @@ try {
     locks.delete(lock);
 } finally { Date.now=agoraReal; }
 console.log("PASS: retomada após suspensão; prazo original sem reinício; fetch que ignora abort; leitura recuperada; rollback real e confirmação tardia; lock de outra aba respeitado.");
+
+// Resultado escolhido antes da observação: é durável, mas não é enviável.
+const escopoRascunho={usuarioId:"u",auditoriaId:"rascunho",versaoId:"v"};
+const servidorRascunho={...structuredClone(snapshot),id:"rascunho",usuario_id:"u",versao:{id:"v",status:"ABERTA"},pode_responder:true};
+servidorRascunho.setores[0].secoes[0].itens[0].resposta=null;
+await lib.guardarSnapshotOffline(escopoRascunho,servidorRascunho);
+await lib.registrarRespostaPendente(escopoRascunho,{itemId:"i0",auditoriaSetorId:"s",resultado:"NAO_CONFORME",observacao:""});
+const fotoRascunho=await lib.registrarEvidenciaPendente(escopoRascunho,{itemId:"i0",tipo:"adicionar",arquivo:new Blob(["rascunho"],{type:"image/jpeg"})});
+lib=await carregar();
+let registroRascunho=await lib.lerRegistroOffline(escopoRascunho);
+assert.equal(Object.values(registroRascunho.respostas)[0].resultado,"NAO_CONFORME");
+assert.equal(Object.values(registroRascunho.respostas)[0].observacao,"");
+assert.deepEqual(lib.respostasProntas(registroRascunho,Date.now()),[]);
+assert.equal(lib.fotoPronta(registroRascunho,Date.now()),undefined);
+assert.equal(lib.proximaAcaoEm(registroRascunho,Date.now()),null);
+assert.equal(await (await lib.lerArquivoEvidencia(escopoRascunho,registroRascunho.evidencias[0])).text(),"rascunho");
+let enviadasRascunho=[];
+globalThis.fetch=async(url,op={})=>{
+    if(!op.method||op.method==="GET")return Response.json({success:true,auditoria:structuredClone(servidorRascunho)});
+    if(url.endsWith("/respostas")){
+        const r=JSON.parse(op.body);
+        enviadasRascunho.push(r.checklistItemId);
+        if(r.resultado==="CONFORME"&&r.checklistItemId==="i0"&&!r.evidenciasAutorizadas.includes("outra-foto")){
+            return Response.json({success:false,codigo:"EVIDENCIAS_NAO_AUTORIZADAS"},{status:409});
+        }
+        const it=servidorRascunho.setores[0].secoes[0].itens.find(i=>i.id===r.checklistItemId);
+        it.resposta={id:"r"+r.checklistItemId.slice(1),resultado:r.resultado,observacao:r.observacao,evidencias:it.resposta?.evidencias??[]};
+        return Response.json({success:true,resposta:{id:it.resposta.id,...r}});
+    }
+    const id=op.body.get("operacaoId"),respostaId=op.body.get("respostaId");
+    enviadasRascunho.push("foto:"+id);
+    const it=servidorRascunho.setores[0].secoes[0].itens.find(i=>i.resposta?.id===respostaId);
+    it.resposta.evidencias.push({id,ordem:1});
+    return Response.json({success:true,evidencia:{id,respostaId,ordem:1}});
+};
+await lib.registrarRespostaPendente(escopoRascunho,{itemId:"i1",auditoriaSetorId:"s",resultado:"CONFORME",observacao:""});
+await lib.sincronizarRespostas(escopoRascunho,()=>{});
+assert.deepEqual(enviadasRascunho,["i1"]);
+await lib.registrarRespostaPendente(escopoRascunho,{itemId:"i0",auditoriaSetorId:"s",resultado:"NAO_CONFORME",observacao:"Observação preenchida"});
+await lib.sincronizarRespostas(escopoRascunho,()=>{});
+assert.deepEqual(enviadasRascunho,["i1","i0","foto:"+fotoRascunho.operacaoId]);
+assert.equal((await lib.lerRegistroOffline(escopoRascunho)).evidencias.length,0);
+console.log("PASS: rascunho e fotografia sobrevivem à reinicialização simulada; outro item avança; preencher observação libera resposta e foto.");
+
+// Conflito de descarte fica pausado até nova confirmação, sem insistência.
+await lib.registrarRespostaPendente(escopoRascunho,{itemId:"i0",auditoriaSetorId:"s",resultado:"CONFORME",observacao:""},new Set([fotoRascunho.operacaoId]));
+await lib.sincronizarRespostas(escopoRascunho,()=>{});
+registroRascunho=await lib.lerRegistroOffline(escopoRascunho);
+assert(Object.values(registroRascunho.respostas)[0].bloqueioEnvio);
+assert.equal(lib.proximaAcaoEm(registroRascunho,Date.now()),null);
+assert.deepEqual(Object.values(registroRascunho.respostas)[0].evidenciasAutorizadas,[fotoRascunho.operacaoId]);
+await lib.registrarRespostaPendente(escopoRascunho,{itemId:"i0",auditoriaSetorId:"s",resultado:"CONFORME",observacao:""},new Set([fotoRascunho.operacaoId,"outra-foto"]));
+assert.equal(lib.respostasProntas(await lib.lerRegistroOffline(escopoRascunho),Date.now()).length,1);
+await lib.sincronizarRespostas(escopoRascunho,()=>{});
+assert.equal(Object.keys((await lib.lerRegistroOffline(escopoRascunho)).respostas).length,0);
+console.log("PASS: conflito de descarte pausa apenas a resposta; nova confirmação inclui IDs e permite prosseguir.");

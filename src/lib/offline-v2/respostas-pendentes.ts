@@ -19,7 +19,10 @@ export async function registrarRespostaPendente(
     alteracao: AlteracaoResposta,
     descartesConfirmados: ReadonlySet<string> = new Set()
 ): Promise<RespostaOffline> {
-    const resposta: RespostaOffline = { ...alteracao, revisao: crypto.randomUUID(), falhasEnvio: 0, proximaTentativaEm: 0 };
+    const resposta: RespostaOffline = {
+        ...alteracao, revisao: crypto.randomUUID(), falhasEnvio: 0, proximaTentativaEm: 0,
+        evidenciasAutorizadas: ["CONFORME", "NAO_APLICAVEL"].includes(alteracao.resultado) ? [...descartesConfirmados] : undefined,
+    };
     let fotosRemovidas: string[] = [];
     await atualizarRegistroOffline(escopo, (atual) => {
         const removerFotos = resposta.resultado === "CONFORME" || resposta.resultado === "NAO_APLICAVEL";
@@ -78,14 +81,14 @@ export async function confirmarRespostaSincronizada(
     });
     return respostaId;
 }
-export async function adiarRespostaComFalha(escopo: EscopoOffline, resposta: RespostaOffline): Promise<void> {
+export async function adiarRespostaComFalha(escopo: EscopoOffline, resposta: RespostaOffline, bloqueioEnvio?: string): Promise<void> {
     await atualizarRegistroOffline(escopo, atual => {
         const chave = chaveResposta(resposta);
         const r = atual.respostas[chave];
         if (!r || r.revisao !== resposta.revisao) return atual;
         const falhasEnvio = (r.falhasEnvio ?? 0) + 1;
         return { ...atual, respostas: { ...atual.respostas, [chave]: {
-            ...r, falhasEnvio, proximaTentativaEm: Date.now() + esperaProgressiva(falhasEnvio),
+            ...r, falhasEnvio, bloqueioEnvio, proximaTentativaEm: Date.now() + esperaProgressiva(falhasEnvio),
         } } };
     });
 }

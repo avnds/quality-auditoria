@@ -12,10 +12,16 @@ export default function LogoutButtonV2({ usuarioId }: { usuarioId: string }) {
     const [loading, setLoading] = useState(false);
     const ocupado = useRef(false);
 
+    function possuiRascunhosNaoGravados() {
+        const consulta = new CustomEvent("quality:offline:v2:verificar-rascunhos", { cancelable: true, detail: usuarioId });
+        window.dispatchEvent(consulta);
+        return consulta.defaultPrevented;
+    }
+
     async function handleLogout() {
         if (ocupado.current) return;
-        if (possuiCapturaTemporaria(usuarioId)) {
-            window.alert("Existem capturas ainda não gravadas. Volte à auditoria e grave ou descarte cada captura antes de sair.");
+        if (possuiCapturaTemporaria(usuarioId) || possuiRascunhosNaoGravados()) {
+            window.alert("Existem respostas ou capturas ainda não gravadas. Volte à auditoria e resolva os salvamentos antes de sair.");
             return;
         }
         ocupado.current = true;
@@ -33,8 +39,8 @@ export default function LogoutButtonV2({ usuarioId }: { usuarioId: string }) {
                 if (!window.confirm("Existem dados não sincronizados:\n\n" + linhas + "\n\nDeseja sair e descartar essas pendências?") ||
                     !window.confirm("Confirma definitivamente o descarte dos dados que ainda estão neste dispositivo?")) return;
             }
-            if (possuiCapturaTemporaria(usuarioId)) {
-                window.alert("Uma captura ainda não foi gravada. Saída cancelada para preservá-la.");
+            if (possuiCapturaTemporaria(usuarioId) || possuiRascunhosNaoGravados()) {
+                window.alert("Há respostas ou capturas ainda não gravadas. Saída cancelada para preservá-las.");
                 return;
             }
             localStorage.setItem(chaveLogout, String(Date.now() + 120000));

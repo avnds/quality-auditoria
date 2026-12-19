@@ -72,7 +72,7 @@ for(const arquivo of arquivos) {
     const mod=await carregar(arquivo);
     const original=arquivo.replace("api/auditorias-alternativo","api/auditorias");
     const clone=fs.readFileSync(arquivo,"utf8").replace(/^\/\/ API exclusiva.*\n/,"").replace('import { requirePermissionV2 as requirePermission } from "@/lib/auditorias-v2/autorizacao-servidor";','import { requirePermission } from "@/lib/auth/require-permission";');
-    if (!arquivo.endsWith("/evidencias/route.ts")) {
+    if (!arquivo.endsWith("/evidencias/route.ts") && !arquivo.endsWith("/respostas/route.ts") && !arquivo.endsWith("/enviar-validacao/route.ts")) {
         assert.equal(clone.replace(/\r\n/g,"\n"),fs.readFileSync(original,"utf8").replace(/\r\n/g,"\n"),"A lógica de negócio não deve mudar nesta etapa");
     }
     for(const method of ["GET","POST","PUT","DELETE","PATCH"]) if(typeof mod[method]==="function"){
@@ -86,7 +86,7 @@ for(const arquivo of arquivos) {
 }
 assert.equal(arquivos.length,10);
 console.log(`PASS: ${handlers} métodos em ${arquivos.length} APIs V2 bloqueiam sessão ausente, revogada, sem flag, inativa ou sem permissão antes da lógica de negócio.`);
-console.log("PASS: nove APIs preservam a lógica original; a API de evidências V2 recebe proteções independentes testadas separadamente.");
+console.log("PASS: sete APIs preservam a lógica original; evidências, respostas e envio para validação V2 recebem proteções independentes.");
 sqlite.close();
 
 // Seletor: V1 original permanece o fallback, inclusive em falha da autorização experimental.
@@ -130,7 +130,7 @@ const logoutMod={exports:{}};
 new Function("module","exports","require",logoutBundle.outputFiles[0].text)(logoutMod,logoutMod.exports,require);
 const storage=new Map();
 globalThis.localStorage={setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
-async function logoutTeste({decisoes=[],httpOk=true,pendencias=true,erroLeitura=false,captura=false,capturaDurante=false}={}) {
+async function logoutTeste({decisoes=[],httpOk=true,pendencias=true,erroLeitura=false,captura=false,capturaDurante=false,rascunho=false,rascunhoDurante=false}={}) {
     globalThis.logoutEventos=[];
     const e=globalThis.logoutEventos;
     globalThis.logoutTemCapturas=id=>{assert.equal(id,"u");return captura||(capturaDurante&&e.includes("contar:v2"));};
@@ -143,7 +143,7 @@ async function logoutTeste({decisoes=[],httpOk=true,pendencias=true,erroLeitura=
     globalThis.window={
         confirm:()=>{e.push("confirmar");return decisoes.shift()??false;},
         alert:()=>e.push("alerta"),
-        dispatchEvent:ev=>e.push("evento:"+ev.type),
+        dispatchEvent:ev=>{e.push("evento:"+ev.type); if(ev.type==="quality:offline:v2:verificar-rascunhos"&&(rascunho||(rascunhoDurante&&e.includes("contar:v2"))))ev.preventDefault();},
     };
     globalThis.fetch=async(url,op)=>{assert.equal(url,"/api/auth/logout");assert.equal(op.method,"POST");e.push("logout-servidor");return Response.json({}, {status:httpOk?200:500});};
     await logoutMod.exports.default({usuarioId:"u"}).props.onClick();
@@ -166,7 +166,7 @@ e=await logoutTeste({pendencias:false});
 assert(!e.includes("confirmar")&&e.includes("excluir:v1")&&e.includes("excluir:v2"));
 console.log("PASS: logout alternativo conta ambos os motores, respeita cancelamento nas duas confirmações, preserva pendências em falhas e só exclui após sucesso do servidor.");
 
-for (const opcoes of [{captura:true},{capturaDurante:true,decisoes:[true,true]}]){
+for (const opcoes of [{captura:true},{capturaDurante:true,decisoes:[true,true]},{rascunho:true},{rascunhoDurante:true,decisoes:[true,true]}]){
     const e=await logoutTeste(opcoes);
     assert(e.includes("alerta"));
     assert(!e.includes("logout-servidor")&&!e.some(x=>x.startsWith("excluir")));

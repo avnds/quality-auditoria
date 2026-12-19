@@ -25,8 +25,13 @@ export function respostaDaFoto(registro: RegistroOffline, foto: EvidenciaOffline
     const resposta = itemSnapshot(registro, foto.itemId)?.resposta;
     return resposta && ["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(resposta.resultado ?? "") ? resposta : undefined;
 }
+// O resultado pode estar gravado apenas como rascunho enquanto a
+// consultora ainda precisa digitar a observação obrigatória.
+export function respostaCompleta(r: Pick<RespostaOffline, "resultado" | "observacao">): boolean {
+    return !["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(r.resultado) || !!r.observacao.trim();
+}
 export function respostasProntas(registro: RegistroOffline, agora: number): RespostaOffline[] {
-    return Object.values(registro.respostas).filter(r => (r.proximaTentativaEm ?? 0) <= agora)
+    return Object.values(registro.respostas).filter(r => !r.bloqueioEnvio && respostaCompleta(r) && (r.proximaTentativaEm ?? 0) <= agora)
         .slice(0, MAX_RESPOSTAS_POR_CICLO);
 }
 export function fotoPronta(registro: RegistroOffline, agora: number): EvidenciaOffline | undefined {
@@ -37,7 +42,7 @@ export function fotoPronta(registro: RegistroOffline, agora: number): EvidenciaO
 export function proximaAcaoEm(registro: RegistroOffline | null, agora: number): number | null {
     if (!registro) return null;
     const horarios = [
-        ...Object.values(registro.respostas).map(r => r.proximaTentativaEm ?? 0),
+        ...Object.values(registro.respostas).filter(r => !r.bloqueioEnvio && respostaCompleta(r)).map(r => r.proximaTentativaEm ?? 0),
         ...registro.evidencias.filter(f => !f.bloqueioEnvio && !!respostaDaFoto(registro,f)).map(f => f.proximaTentativaEm ?? 0),
     ];
     return horarios.length ? Math.max(agora, Math.min(...horarios)) : null;

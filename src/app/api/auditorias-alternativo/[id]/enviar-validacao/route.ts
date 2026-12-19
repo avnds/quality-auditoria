@@ -362,6 +362,22 @@ export async function POST(
                   JOIN checklist_itens ci ON ci.checklist_secao_id = cs.id AND ci.ativo = 1
                   WHERE aus.auditoria_versao_id = auditoria_versoes.id
               ) = ?
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM auditoria_setores aus
+                  JOIN checklist_secoes cs ON cs.checklist_versao_id = aus.checklist_versao_id
+                  JOIN checklist_itens ci ON ci.checklist_secao_id = cs.id AND ci.ativo = 1
+                  LEFT JOIN auditoria_respostas ar ON ar.auditoria_setor_id = aus.id AND ar.checklist_item_id = ci.id
+                  WHERE aus.auditoria_versao_id = auditoria_versoes.id
+                    AND (
+                        ar.id IS NULL OR ar.resultado IS NULL
+                        OR ar.resultado NOT IN ('CONFORME','PARCIALMENTE_CONFORME','NAO_CONFORME','NAO_APLICAVEL')
+                        OR (ar.resultado IN ('PARCIALMENTE_CONFORME','NAO_CONFORME') AND TRIM(COALESCE(ar.observacao,'')) = '')
+                        OR (ar.resultado = 'NAO_CONFORME' AND NOT EXISTS (
+                            SELECT 1 FROM evidencias e WHERE e.resposta_id = ar.id
+                        ))
+                    )
+              )
         `,
                 args: [
                     String(auditoria.auditoria_versao_id),

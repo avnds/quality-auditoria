@@ -67,6 +67,12 @@ export async function POST(
                 ? ""
                 : String(body.observacao).trim();
 
+        const evidenciasAutorizadas = new Set<string>(
+            Array.isArray(body.evidenciasAutorizadas)
+                ? body.evidenciasAutorizadas.filter((valor: unknown): valor is string => typeof valor === "string")
+                : []
+        );
+
         if (
             !auditoriaSetorId ||
             !checklistItemId ||
@@ -267,69 +273,61 @@ export async function POST(
             let evidenciasAntigas: { arquivo_uri: string }[] = [];
 
             if (limparEvidencias) {
-                const evidenciasResult = await db.execute({
-                    sql: `
-                SELECT arquivo_uri
-                FROM evidencias
-                WHERE resposta_id = ?
-            `,
-                    args: [respostaId],
-                });
-
-                evidenciasAntigas = evidenciasResult.rows.map(
-                    (row) => ({
-                        arquivo_uri: String(row.arquivo_uri),
-                    })
-                );
-
-                // Remove os registros e atualiza a resposta
-                // dentro da mesma transação de escrita.
-                const alteracoes = await db.batch(
-                    [
-                        {
-                            sql: `
-                        UPDATE auditoria_respostas
-                        SET resultado = ?,
-                            observacao = NULL,
-                            respondido_em = CURRENT_TIMESTAMP
-                        WHERE id = ?
-                          AND EXISTS (
-                              SELECT 1
-                              FROM auditoria_setores aus
-                              INNER JOIN auditoria_versoes av ON av.id = aus.auditoria_versao_id
-                              INNER JOIN auditorias a ON a.id = av.auditoria_id
-                              WHERE aus.id = auditoria_respostas.auditoria_setor_id
-                                AND av.id = ?
-                                AND av.status IN ('ABERTA', 'EM_CORRECAO')
-                                AND a.auditor_id = ?
-                          )
-                    `,
-                            args: [resultado, respostaId, String(auditoria.auditoria_versao_id), usuario.id],
-                        },
-                        {
-                            sql: `
-                        DELETE FROM evidencias
-                        WHERE resposta_id = ?
-                          AND changes() = 1
-                    `,
-                            args: [respostaId],
-                        },
-                    ],
-                    "write"
-                );
-
-                if (alteracoes[0].rowsAffected !== 1) {
-                    return NextResponse.json(
-                        { success: false, message: "A auditoria mudou de estado ou você não pode mais alterar esta resposta." },
-                        { status: 409 }
-                    );
-                }
+                // A confirmação da consultora autoriza apenas os IDs que
+                // ela conhecia. Uma fotografia que chegou durante o envio
+                // ou por outro motor nunca pode ser excluída silenciosamente.
+                const tx = await db.transaction("write");
+                try {
+                    const evidenciasResult = await tx.execute({
+                        sql: "SELECT id, arquivo_uri FROM evidencias WHERE resposta_id = ?",
+                        args: [respostaId],
+                    });
+                    if (evidenciasResult.rows.some(row => !evidenciasAutorizadas.has(String(row.id)))) {
+                        await tx.rollback();
+                        return NextResponse.json({
+                            success: false,
+                            codigo: "EVIDENCIAS_NAO_AUTORIZADAS",
+                            message: "Há fotografias que não foram autorizadas para descarte. Confirme novamente a alteração.",
+                        }, { status: 409 });
+                    }
+                    evidenciasAntigas = evidenciasResult.rows.map(row => ({ arquivo_uri: String(row.arquivo_uri) }));
+                    const atualizacao = await tx.execute({
+                        sql: `
+                            UPDATE auditoria_respostas
+                            SET resultado = ?, observacao = NULL, respondido_em = CURRENT_TIMESTAMP
+                            WHERE id = ?
+                              AND EXISTS (
+                                  SELECT 1
+                                  FROM auditoria_setores aus
+                                  INNER JOIN auditoria_versoes av ON av.id = aus.auditoria_versao_id
+                                  INNER JOIN auditorias a ON a.id = av.auditoria_id
+                                  WHERE aus.id = auditoria_respostas.auditoria_setor_id
+                                    AND av.id = ?
+                                    AND av.status IN ('ABERTA', 'EM_CORRECAO')
+                                    AND a.auditor_id = ?
+                              )
+                        `,
+                        args: [resultado, respostaId, String(auditoria.auditoria_versao_id), usuario.id],
+                    });
+                    if (atualizacao.rowsAffected !== 1) {
+                        await tx.rollback();
+                        return NextResponse.json({ success: false, message: "A auditoria mudou de estado ou você não pode mais alterar esta resposta." }, { status: 409 });
+                    }
+                    await tx.execute({ sql: "DELETE FROM evidencias WHERE resposta_id = ?", args: [respostaId] });
+                    await tx.commit();
+                } catch (error) {
+                    try { await tx.rollback(); } catch { /* Commit pode ter sido confirmado. */ }
+                    throw error;
+                } finally { tx.close(); }
 
                 // Os arquivos são externos ao banco.
                 // Falhas no Blob não devem restaurar evidências
                 // que já foram removidas do banco.
                 for (const evidencia of evidenciasAntigas) {
                     try {
+                        // Preserva arquivos ainda referenciados em outra versão.
+                        const referencia = await db.execute({ sql: "SELECT 1 FROM evidencias WHERE arquivo_uri = ? LIMIT 1", args: [evidencia.arquivo_uri] });
+                        if (referencia.rows.length) continue;
                         if (evidencia.arquivo_uri.startsWith("desktop:evidencia:")) {
                             const idArquivo = evidencia.arquivo_uri.slice("desktop:evidencia:".length);
                             removerEvidenciaLocal(idArquivo);
