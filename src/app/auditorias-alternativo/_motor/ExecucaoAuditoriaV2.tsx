@@ -2478,86 +2478,8 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                                                                                                 Não Aplicável
                                                                                             </button>
 
-                                                                                            {(
-                                                                                                respostas[item.id] === "NAO_CONFORME" ||
-                                                                                                respostas[item.id] === "PARCIALMENTE_CONFORME"
-                                                                                            ) && (
-                                                                                                    <>
-                                                                                                        <button
-                                                                                                            type="button"
-                                                                                                            disabled={!podeEditarAuditoria()}
-                                                                                                            onClick={() =>
-                                                                                                                adicionarEvidencia(item.id)
-                                                                                                            }
-                                                                                                            className="touch-manipulation rounded-lg border border-ui-border px-3 py-2 text-base sm:text-sm font-medium text-heading hover:bg-[#22365b] hover:text-white"
-                                                                                                        >
-                                                                                                            {item.resposta?.evidencias.length
-                                                                                                                ? "Adicionar outra foto"
-                                                                                                                : "Adicionar foto"}
-                                                                                                        </button>
-
-                                                                                                        {item.resposta?.evidencias.length ? (
-                                                                                                            <div className="mt-3 w-full">
-                                                                                                                <p className="mb-2 text-sm font-semibold text-foreground">
-                                                                                                                    Evidências
-                                                                                                                </p>
-
-                                                                                                                <div className="flex flex-wrap gap-3">
-                                                                                                                    {item.resposta.evidencias.map(
-                                                                                                                        (evidencia) => (
-                                                                                                                            <div
-                                                                                                                                key={evidencia.id}
-                                                                                                                                className="overflow-hidden rounded-lg border border-ui-border bg-surface shadow-sm"
-                                                                                                                            >
-                                                                                                                                <MiniaturaConfirmadaV2 auditoriaId={id} evidencia={evidencia} abrir={() => setEvidenciaAberta(evidencia)} />
-
-                                                                                                                                <div className="px-2 py-1 text-center text-xs font-medium text-muted-text">
-                                                                                                                                    Foto {evidencia.ordem}
-                                                                                                                                </div>
-
-                                                                                                                                <button
-                                                                                                                                    type="button"
-                                                                                                                                    onClick={() =>
-                                                                                                                                        substituirEvidencia(
-                                                                                                                                            evidencia,
-                                                                                                                                            item.id
-                                                                                                                                        )
-                                                                                                                                    }
-                                                                                                                                    disabled={!podeEditarAuditoria()}
-                                                                                                                                    className="w-full border-t border-ui-border px-2 py-2 text-xs font-semibold text-[#c22a2e] dark:text-red-300 hover:bg-muted-surface disabled:opacity-50"
-                                                                                                                                >
-                                                                                                                                    Substituir foto
-                                                                                                                                </button>
-                                                                                                                            </div>
-                                                                                                                        )
-                                                                                                                    )}
-                                                                                                                </div>
-                                                                                                            </div>
-                                                                                                        ) : null}
-                                                                                                    </>
-                                                                                                )}
                                                                                         </div>
 
-                                                                                        {respostasBloqueadas[item.id] && !exigeObservacao && !!item.resposta?.evidencias.length && (
-                                                                                            <div className="mt-3">
-                                                                                                <p className="mb-2 text-sm font-semibold text-red-700 dark:text-red-300">Fotografias preservadas no servidor</p>
-                                                                                                <div className="flex flex-wrap gap-2">
-                                                                                                    {item.resposta.evidencias.map(evidencia => (
-                                                                                                        <MiniaturaConfirmadaV2 key={evidencia.id} auditoriaId={id} evidencia={evidencia} abrir={() => setEvidenciaAberta(evidencia)} />
-                                                                                                    ))}
-                                                                                                </div>
-                                                                                            </div>
-                                                                                        )}
-                                                                                        {fotosLocais.some(f => f.itemId === item.id) && (
-                                                                                            <div className="mt-3 w-full">
-                                                                                                <p className="mb-2 text-sm font-semibold text-amber-700 dark:text-amber-300">Fotos aguardando sincronização</p>
-                                                                                                <div className="flex flex-wrap gap-3">
-                                                                                                    {fotosLocais.filter(f => f.itemId === item.id).map(f => (
-                                                                                                        <CartaoFotoPendente key={f.operacaoId} foto={f} web={web} escopo={{ usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id }} podeEditar={podeEditarAuditoria()} cancelando={!!acoesFotoPendente[f.operacaoId]} motivoEspera={respostasBloqueadas[item.id] ? "Conf. pendente" : incompletasLocais.has(item.id) ? "Obs. pendente" : undefined} abrir={() => setFotoLocalAberta(f.operacaoId)} cancelar={() => void cancelarFotoPendente(f.operacaoId, f.itemId)} reenfileirar={() => reenviarFotoPendente(f.operacaoId, f.itemId)} />
-                                                                                                    ))}
-                                                                                                </div>
-                                                                                            </div>
-                                                                                        )}
                                                                                         {/* OBSERVAÇÃO */}
                                                                                         {exigeObservacao && (
                                                                                             <div className="mt-4">
@@ -2602,6 +2524,86 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                                                                                                     para este resultado e é
                                                                                                     salva automaticamente.
                                                                                                 </p>
+                                                                                            </div>
+                                                                                        )}
+
+                                                                                        {(
+                                                                                            respostas[item.id] === "NAO_CONFORME" ||
+                                                                                            respostas[item.id] === "PARCIALMENTE_CONFORME"
+                                                                                        ) && (
+                                                                                                <div className="mt-3">
+                                                                                                    <button
+                                                                                                        type="button"
+                                                                                                        disabled={!podeEditarAuditoria()}
+                                                                                                        onClick={() =>
+                                                                                                            adicionarEvidencia(item.id)
+                                                                                                        }
+                                                                                                        className="w-full sm:w-auto touch-manipulation rounded-lg border border-ui-border px-3 py-2 text-base sm:text-sm font-medium text-heading hover:bg-[#22365b] hover:text-white"
+                                                                                                    >
+                                                                                                        {item.resposta?.evidencias.length
+                                                                                                            ? "Adicionar outra foto"
+                                                                                                            : "Adicionar foto"}
+                                                                                                    </button>
+
+                                                                                                    {item.resposta?.evidencias.length ? (
+                                                                                                        <div className="mt-3 w-full">
+                                                                                                            <p className="mb-2 text-sm font-semibold text-foreground">
+                                                                                                                Evidências
+                                                                                                            </p>
+
+                                                                                                            <div className="flex flex-wrap gap-3">
+                                                                                                                {item.resposta.evidencias.map(
+                                                                                                                    (evidencia) => (
+                                                                                                                        <div
+                                                                                                                            key={evidencia.id}
+                                                                                                                            className="overflow-hidden rounded-lg border border-ui-border bg-surface shadow-sm"
+                                                                                                                        >
+                                                                                                                            <MiniaturaConfirmadaV2 auditoriaId={id} evidencia={evidencia} abrir={() => setEvidenciaAberta(evidencia)} />
+
+                                                                                                                            <div className="px-2 py-1 text-center text-xs font-medium text-muted-text">
+                                                                                                                                Foto {evidencia.ordem}
+                                                                                                                            </div>
+
+                                                                                                                            <button
+                                                                                                                                type="button"
+                                                                                                                                onClick={() =>
+                                                                                                                                    substituirEvidencia(
+                                                                                                                                        evidencia,
+                                                                                                                                        item.id
+                                                                                                                                    )
+                                                                                                                                }
+                                                                                                                                disabled={!podeEditarAuditoria()}
+                                                                                                                                className="w-full border-t border-ui-border px-2 py-2 text-xs font-semibold text-[#c22a2e] dark:text-red-300 hover:bg-muted-surface disabled:opacity-50"
+                                                                                                                            >
+                                                                                                                                Substituir foto
+                                                                                                                            </button>
+                                                                                                                        </div>
+                                                                                                                    )
+                                                                                                                )}
+                                                                                                            </div>
+                                                                                                        </div>
+                                                                                                    ) : null}
+                                                                                                </div>
+                                                                                            )}
+
+                                                                                        {respostasBloqueadas[item.id] && !exigeObservacao && !!item.resposta?.evidencias.length && (
+                                                                                            <div className="mt-3">
+                                                                                                <p className="mb-2 text-sm font-semibold text-red-700 dark:text-red-300">Fotografias preservadas no servidor</p>
+                                                                                                <div className="flex flex-wrap gap-2">
+                                                                                                    {item.resposta.evidencias.map(evidencia => (
+                                                                                                        <MiniaturaConfirmadaV2 key={evidencia.id} auditoriaId={id} evidencia={evidencia} abrir={() => setEvidenciaAberta(evidencia)} />
+                                                                                                    ))}
+                                                                                                </div>
+                                                                                            </div>
+                                                                                        )}
+                                                                                        {fotosLocais.some(f => f.itemId === item.id) && (
+                                                                                            <div className="mt-3 w-full">
+                                                                                                <p className="mb-2 text-sm font-semibold text-amber-700 dark:text-amber-300">Fotos aguardando sincronização</p>
+                                                                                                <div className="flex flex-wrap gap-3">
+                                                                                                    {fotosLocais.filter(f => f.itemId === item.id).map(f => (
+                                                                                                        <CartaoFotoPendente key={f.operacaoId} foto={f} web={web} escopo={{ usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id }} podeEditar={podeEditarAuditoria()} cancelando={!!acoesFotoPendente[f.operacaoId]} motivoEspera={respostasBloqueadas[item.id] ? "Conf. pendente" : incompletasLocais.has(item.id) ? "Obs. pendente" : undefined} abrir={() => setFotoLocalAberta(f.operacaoId)} cancelar={() => void cancelarFotoPendente(f.operacaoId, f.itemId)} reenfileirar={() => reenviarFotoPendente(f.operacaoId, f.itemId)} />
+                                                                                                    ))}
+                                                                                                </div>
                                                                                             </div>
                                                                                         )}
 
