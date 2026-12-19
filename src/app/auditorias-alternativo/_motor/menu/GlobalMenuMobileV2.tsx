@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { lerPreferenciaCopiaFoto, guardarPreferenciaCopiaFoto } from "@/lib/auditorias/copia-foto-camera";
 import { lerPreferenciaCopiaFoto as lerPreferenciaV2, guardarPreferenciaCopiaFoto as guardarPreferenciaV2 } from "@/lib/auditorias-v2/copia-foto-camera";
@@ -24,6 +24,38 @@ export default function GlobalMenuMobileV2({
     const pathname = usePathname();
     const usaV2 = pathname === "/auditorias-alternativo" || pathname.startsWith("/auditorias-alternativo/");
     const [copiaFoto, setCopiaFoto] = useState<boolean | null>(null);
+    const painelRef = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        if (!aberto || !painelRef.current) return;
+        const painel = painelRef.current;
+        const viewport = window.visualViewport;
+
+        function ajustarAltura() {
+            // O cabeçalho pode crescer e a barra do navegador muda a área visível no iOS.
+            const limite = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+            const disponivel = Math.max(0, Math.floor(limite - painel.getBoundingClientRect().top));
+            painel.style.maxHeight = `${disponivel}px`;
+        }
+
+        ajustarAltura();
+        window.addEventListener("resize", ajustarAltura);
+        window.addEventListener("scroll", ajustarAltura, { passive: true });
+        viewport?.addEventListener("resize", ajustarAltura);
+        viewport?.addEventListener("scroll", ajustarAltura);
+
+        const cabecalho = painel.closest("header");
+        const observador = typeof ResizeObserver !== "undefined" ? new ResizeObserver(ajustarAltura) : null;
+        if (cabecalho) observador?.observe(cabecalho);
+
+        return () => {
+            observador?.disconnect();
+            window.removeEventListener("resize", ajustarAltura);
+            window.removeEventListener("scroll", ajustarAltura);
+            viewport?.removeEventListener("resize", ajustarAltura);
+            viewport?.removeEventListener("scroll", ajustarAltura);
+        };
+    }, [aberto]);
 
     function alternarMenu() {
         if (!aberto && usuarioCopiaFotoId) setCopiaFoto((usaV2 ? lerPreferenciaV2 : lerPreferenciaCopiaFoto)(usuarioCopiaFotoId));
@@ -52,8 +84,14 @@ export default function GlobalMenuMobileV2({
             </button>
 
             {aberto && (
-                <div className="absolute left-0 right-0 top-full z-50 border-t border-ui-border bg-surface shadow-lg">
-                    <nav className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+                <div
+                    ref={painelRef}
+                    className="absolute left-0 right-0 top-full z-50 max-h-[calc(100dvh_-_5rem)] overflow-y-auto overscroll-y-contain touch-pan-y border-t border-ui-border bg-surface shadow-lg"
+                >
+                    <nav
+                        className="mx-auto max-w-7xl px-4 py-3 sm:px-6"
+                        style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+                    >
                         <div className="flex flex-col gap-1">
                             {itens.map((item) => {
                                 const ativo =
