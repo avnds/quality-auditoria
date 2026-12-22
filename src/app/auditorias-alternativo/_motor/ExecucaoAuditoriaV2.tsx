@@ -7,6 +7,8 @@ import EditarEstruturaAuditoria from "./EditarEstruturaAuditoriaV2";
 import FotoLocalV2 from "./FotoLocalV2";
 import CartaoCapturaTemporaria from "./CapturaTemporariaV2";
 import MiniaturaConfirmadaV2 from "./MiniaturaConfirmadaV2";
+import PainelSincronizacaoFlutuanteV2 from "./PainelSincronizacaoFlutuanteV2";
+import { resumirSincronizacaoV2 } from "./resumo-sincronizacao-v2";
 
 import Link from "next/link";
 import { lerPreferenciaCopiaFoto, guardarPreferenciaCopiaFoto, solicitarCopiaFoto } from "@/lib/auditorias-v2/copia-foto-camera";
@@ -1883,7 +1885,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
 
 
     return (
-        <main className="min-h-screen bg-muted-surface p-6">
+        <main className={`min-h-screen bg-muted-surface p-6 ${permiteOffline ? "pb-24" : ""}`}>
             <div className="mx-auto max-w-7xl">
                 <div className="mb-6">
                     <Link
@@ -1933,8 +1935,25 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                     </section>
                 )}
                 {permiteOffline && (
-                    <section className="mb-4 rounded-xl border border-ui-border bg-surface p-4 text-foreground shadow-sm" aria-live="polite">
-                        <h2 className="font-semibold text-heading">Sincronização da auditoria</h2>
+                    <PainelSincronizacaoFlutuanteV2
+                        key={auditoria.versao.id}
+                        resumo={resumirSincronizacaoV2({
+                            idsConfirmados: auditoria.setores.flatMap(setor => setor.secoes.flatMap(secao =>
+                                secao.itens.flatMap(item => (item.resposta?.evidencias ?? []).map(e => e.id)))),
+                            fotosLocais,
+                            capturas: capturasDaAuditoria,
+                            disponivel: estadoOffline.disponivel,
+                            verificando: verificandoPendencias,
+                            online: estadoOffline.online,
+                            respostasPendentes: estadoOffline.respostas,
+                            operacoesFotoPendentes: estadoOffline.fotos,
+                            respostasNaoGravadasAdicionais: [...naoGravadas].filter(itemId => !respostasLocais.has(itemId)).length,
+                            atencao: !!erroSincronizacao || naoGravadas.size > 0 ||
+                                Object.keys(respostasBloqueadas).length > 0 || incompletasLocais.size > 0 ||
+                                capturasDaAuditoria.some(c => c.estado === "falha") || fotosLocais.some(f => !!f.bloqueioEnvio),
+                            enviando: fotosLocais.some(f => !!f.tentativaEmCurso),
+                        })}
+                    >
                         <p className="text-sm">{estadoOffline.online ? "Rede conectada" : "Sem conexão"}</p>
                         {erroSincronizacao && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{erroSincronizacao}</p>}
                         {!estadoOffline.online && (
@@ -1966,7 +1985,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                                 Atualizar pendências
                             </button>
                         )}
-                    </section>
+                    </PainelSincronizacaoFlutuanteV2>
                 )}
                 {(auditoria.usuario_perfil === "MASTER" || auditoria.usuario_perfil === "SUPERVISORA") && (
                     <PainelDiagnosticoOffline />
