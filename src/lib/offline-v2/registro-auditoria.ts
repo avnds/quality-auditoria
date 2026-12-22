@@ -16,6 +16,8 @@ export type EvidenciaOffline = {
     // Somente para recuperação de registros do formato antigo ou retorno em memória.
     arquivo?: Blob;
     arquivoLocal?: MetadadosArquivo;
+    arquivoOriginalLocal?: MetadadosArquivo;
+    nomeArquivoOriginal?: string;
     nomeArquivo?: string; reenvioSolicitado?: boolean;
     tentativas?: number; falhas?: number; falhasPreparacao?: number;
     tentativaEmCurso?: boolean; proximaTentativaEm?: number;
@@ -47,6 +49,9 @@ function chave(escopo: EscopoOffline): string {
 }
 function chaveFoto(escopo: EscopoOffline, operacaoId: string): string[] {
     return [escopo.usuarioId, escopo.auditoriaId, escopo.versaoId, operacaoId];
+}
+function chaveOriginal(escopo: EscopoOffline, operacaoId: string): string[] {
+    return [...chaveFoto(escopo, operacaoId), "original"];
 }
 function abrirBanco(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
@@ -100,6 +105,13 @@ function metadados(arquivo: BytesFotografia): MetadadosArquivo {
     return { tamanho: arquivo.tamanho, tipo: arquivo.tipo, sha256: arquivo.sha256 };
 }
 
+function mesmosMetadados(a: MetadadosArquivo | undefined, b: MetadadosArquivo): boolean {
+    return !!a && a.tamanho === b.tamanho && a.tipo === b.tipo && a.sha256 === b.sha256;
+}
+function conferirBytes(salvo: BytesFotografia | undefined, esperado: BytesFotografia): boolean {
+    return !!salvo && mesmosMetadados(salvo, esperado) && iguais(salvo.bytes, esperado.bytes);
+}
+
 export async function lerRegistroOffline(escopo: EscopoOffline): Promise<RegistroOffline | null> {
     const id = chave(escopo);
     const db = await abrirBanco();
@@ -115,7 +127,7 @@ export async function lerRegistroOffline(escopo: EscopoOffline): Promise<Registr
 export async function atualizarRegistroOffline(
     escopo: EscopoOffline,
     atualizar: (atual: RegistroOffline) => RegistroOffline,
-    opcoes: { gravar?: { operacaoId: string; arquivo: BytesFotografia; permitirRepeticao?: boolean }; excluir?: ReadonlySet<string> } = {}
+    opcoes: { gravar?: { operacaoId: string; arquivo: BytesFotografia; permitirRepeticao?: boolean }; excluir?: ReadonlySet<string>; compactar?: { operacaoId: string; original: BytesFotografia; compactado: BytesFotografia } } = {}
 ): Promise<RegistroOffline> {
     const id = chave(escopo);
     const db = await abrirBanco();
@@ -146,6 +158,7 @@ export async function atualizarRegistroOffline(
                         if (!ids.has(anterior.operacaoId)) {
                             if (!opcoes.excluir?.has(anterior.operacaoId)) throw new Error("Descarte de fotografia não autorizado.");
                             fotos.delete(chaveFoto(escopo, anterior.operacaoId));
+                            fotos.delete(chaveOriginal(escopo, anterior.operacaoId));
                         }
                     }
                     if (opcoes.gravar) {
@@ -172,6 +185,38 @@ export async function atualizarRegistroOffline(
                                 salvo.sha256 !== arquivo.sha256 || !iguais(salvo.bytes, arquivo.bytes)) {
                                 abortar(new Error("A verificação dos bytes gravados falhou."));
                             }
+                        };
+                    }
+                    if (opcoes.compactar) {
+                        const { operacaoId, original, compactado } = opcoes.compactar;
+                        const anterior = atual.evidencias.find(e => e.operacaoId === operacaoId);
+                        const evidencia = novo.evidencias.find(e => e.operacaoId === operacaoId);
+                        if (!anterior || !evidencia || anterior.arquivoOriginalLocal ||
+                            !mesmosMetadados(anterior.arquivoLocal, original) ||
+                            compactado.tamanho <= 0 || compactado.tamanho >= original.tamanho ||
+                            compactado.tamanho > 4_000_000 || compactado.tipo !== "image/jpeg") {
+                            throw new Error("A fotografia mudou ou já foi compactada. Nenhum arquivo foi descartado.");
+                        }
+                        const k = chaveFoto(escopo, operacaoId);
+                        const backup = chaveOriginal(escopo, operacaoId);
+                        evidencia.arquivoOriginalLocal = metadados(original);
+                        evidencia.nomeArquivoOriginal = anterior.nomeArquivo;
+                        evidencia.arquivoLocal = metadados(compactado);
+                        evidencia.nomeArquivo = (anterior.nomeArquivo || "evidencia").replace(/\.[^.]+$/, "") + "-compactada.jpg";
+                        delete evidencia.arquivo;
+                        const leitura = fotos.get(k);
+                        leitura.onsuccess = () => {
+                            try {
+                                if (!conferirBytes(leitura.result, original)) throw new Error("Integridade da fotografia original não confirmada.");
+                                fotos.add(original, backup);
+                                fotos.put(compactado, k);
+                                for (const [chave, esperado] of [[backup, original], [k, compactado]] as const) {
+                                    const verificar = fotos.get(chave);
+                                    verificar.onsuccess = () => {
+                                        if (!conferirBytes(verificar.result, esperado)) abortar(new Error("Falha na verificação da compactação. Original preservada."));
+                                    };
+                                }
+                            } catch (e) { abortar(e); }
                         };
                     }
                     store.put(novo, id);
@@ -201,13 +246,19 @@ export async function lerArquivoEvidencia(escopo: EscopoOffline, evidencia: Evid
         ) }), { gravar: { operacaoId: evidencia.operacaoId, arquivo: preparado } });
         return new Blob([preparado.bytes], { type: preparado.tipo });
     }
-    const esperado = evidencia.arquivoLocal;
+    return lerBytesVerificados(escopo, evidencia.arquivoLocal, chaveFoto(escopo, evidencia.operacaoId));
+}
+export async function lerArquivoOriginalEvidencia(escopo: EscopoOffline, evidencia: EvidenciaOffline): Promise<Blob> {
+    return lerBytesVerificados(escopo, evidencia.arquivoOriginalLocal, chaveOriginal(escopo, evidencia.operacaoId));
+}
+async function lerBytesVerificados(escopo: EscopoOffline, esperado: MetadadosArquivo | undefined, key: string[]): Promise<Blob> {
+    verificarUsuario(escopo);
     if (!esperado) throw new Error("Dados locais da fotografia indisponíveis.");
     const db = await abrirBanco();
     let salvo: BytesFotografia | undefined;
     try {
         const tx = db.transaction(FOTOS, "readonly");
-        const pedido = tx.objectStore(FOTOS).get(chaveFoto(escopo, evidencia.operacaoId));
+        const pedido = tx.objectStore(FOTOS).get(key);
         salvo = await lerTransacaoV2(tx, pedido, () => pedido.result as BytesFotografia | undefined, "Falha ao ler fotografia.");
     } finally { db.close(); }
     if (!salvo || !(salvo.bytes instanceof ArrayBuffer) || salvo.tamanho !== esperado.tamanho ||
@@ -240,6 +291,7 @@ export async function registrosDoUsuarioOffline(usuarioId: string, excluir = fal
                     if (excluir) {
                         for (const e of registro.evidencias) {
                             tx.objectStore(FOTOS).delete(chaveFoto(registro.escopo, e.operacaoId));
+                            tx.objectStore(FOTOS).delete(chaveOriginal(registro.escopo, e.operacaoId));
                             diagnosticos.push(e.operacaoId);
                         }
                         cursor.delete();

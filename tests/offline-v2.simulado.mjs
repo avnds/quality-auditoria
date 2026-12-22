@@ -120,6 +120,7 @@ navigator.locks={request:async(k,_op,fn)=>{
 async function carregar(){
     const r=await build({stdin:{contents:`
         export * from './src/lib/offline-v2/registro-auditoria';
+        export * from './src/lib/offline-v2/compactar-foto';
         export * from './src/lib/offline-v2/retomada';
         export * from './src/lib/offline-v2/evidencias-pendentes';
         export * from './src/lib/offline-v2/capturas-temporarias';
@@ -240,6 +241,55 @@ await assert.rejects(lib.reservarExecucao("v2","u","a"),/outra aba/);
 reserva.liberar();
 await new Promise(r=>setImmediate(r));
 console.log("PASS: guarda simulada de troca de motor; bloqueio entre abas participantes; consulta não cria banco V1.");
+// Compactação V2: bytes simulados, armazenamento/contadores/ciclo real.
+const escopoCompactar={...escopo,auditoriaId:"compactar"};
+await lib.guardarSnapshotOffline(escopoCompactar,snapshot);
+const originalGrande=new Blob([new Uint8Array(5_200_000).fill(71)],{type:"image/png"});
+const jpegMenor=new Blob([new Uint8Array(3_400_000).fill(42)],{type:"image/jpeg"});
+const fotoGrande=await lib.registrarEvidenciaPendente(escopoCompactar,{itemId:"i0",tipo:"adicionar",arquivo:originalGrande,nomeArquivo:"grande.png"});
+assert(lib.podeCompactarFotoV2(fotoGrande,true));
+assert(!lib.podeCompactarFotoV2(fotoGrande,false));
+await lib.iniciarEnvioFoto(escopoCompactar,fotoGrande.operacaoId);
+await lib.adiarFotoComFalha(escopoCompactar,fotoGrande.operacaoId,"Muito grande",{status:413});
+const outraFoto=await lib.registrarEvidenciaPendente(escopoCompactar,{itemId:"i1",tipo:"adicionar",arquivo:new Blob(["outra"],{type:"image/jpeg"})});
+const originalBytes=await lib.prepararBytesFotografia(originalGrande);
+const compactados=await lib.prepararBytesFotografia(jpegMenor);
+const originalKey=chave(["u","compactar","v",fotoGrande.operacaoId,"original"]);
+const fotoKey=chave(["u","compactar","v",fotoGrande.operacaoId]);
+const antesCompactar=await lib.lerRegistroOffline(escopoCompactar);
+corromperProximaGravacao=true;
+await assert.rejects(lib.guardarFotoCompactada(escopoCompactar,fotoGrande.operacaoId,originalBytes,compactados),/verificação/);
+assert.deepEqual((await lib.lerRegistroOffline(escopoCompactar)).evidencias,antesCompactar.evidencias);
+assert(!v2.stores.get("fotografias").has(originalKey));
+assert.equal(v2.stores.get("fotografias").get(fotoKey).sha256,originalBytes.sha256);
+await lib.comFilaDeEnvio(escopoCompactar,()=>lib.guardarFotoCompactada(escopoCompactar,fotoGrande.operacaoId,originalBytes,compactados));
+lib=await carregar();
+let filaCompactada=(await lib.lerRegistroOffline(escopoCompactar)).evidencias;
+assert.deepEqual(filaCompactada.map(e=>e.operacaoId),[outraFoto.operacaoId,fotoGrande.operacaoId]);
+const compactada=filaCompactada.at(-1);
+assert.equal(compactada.tentativas,1);
+assert.equal(compactada.falhas,1);
+assert.equal(compactada.bloqueioEnvio,undefined);
+assert.equal(compactada.ultimaFalhaHttp,undefined);
+assert.equal(compactada.nomeArquivo,"grande-compactada.jpg");
+assert.equal(compactada.nomeArquivoOriginal,"grande.png");
+assert(!lib.podeCompactarFotoV2(compactada,true));
+assert.equal((await lib.prepararBytesFotografia(await lib.lerArquivoOriginalEvidencia(escopoCompactar,compactada))).sha256,originalBytes.sha256);
+assert.equal((await lib.prepararBytesFotografia(await lib.lerArquivoEvidencia(escopoCompactar,compactada))).sha256,compactados.sha256);
+await assert.rejects(lib.guardarFotoCompactada(escopoCompactar,fotoGrande.operacaoId,originalBytes,compactados),/mudou|compactada/);
+await assert.rejects(lib.confirmarEvidenciaSincronizada(escopoCompactar,compactada.operacaoId,{id:compactada.operacaoId,respostaId:"errada",ordem:1}),/registro local/);
+assert(v2.stores.get("fotografias").has(originalKey));
+await lib.confirmarEvidenciaSincronizada(escopoCompactar,compactada.operacaoId,{id:compactada.operacaoId,respostaId:"r0",ordem:1});
+assert(!v2.stores.get("fotografias").has(originalKey));
+assert(!v2.stores.get("fotografias").has(fotoKey));
+await assert.rejects(lib.guardarFotoCompactada(escopoCompactar,fotoGrande.operacaoId,originalBytes,compactados),/confirmada ou cancelada/);
+const paraCancelar=await lib.registrarEvidenciaPendente(escopoCompactar,{itemId:"i2",tipo:"adicionar",arquivo:originalGrande});
+await lib.guardarFotoCompactada(escopoCompactar,paraCancelar.operacaoId,originalBytes,compactados);
+await lib.descartarEvidenciaPendente(escopoCompactar,paraCancelar.operacaoId);
+assert(!v2.stores.get("fotografias").has(chave(["u","compactar","v",paraCancelar.operacaoId,"original"])));
+const paraLogout=await lib.registrarEvidenciaPendente(escopoCompactar,{itemId:"i3",tipo:"adicionar",arquivo:originalGrande});
+await lib.guardarFotoCompactada(escopoCompactar,paraLogout.operacaoId,originalBytes,compactados);
+console.log("PASS: compactação atômica, rollback de corrupção, recuperação das duas cópias, ID/T/F e fim da fila, confirmação e cancelamento sem arquivos órfãos.");
 const outro={usuarioId:"outro",auditoriaId:"o",versaoId:"v"};
 ls.set("quality:offline:usuario","outro");
 await lib.guardarSnapshotOffline(outro,snapshot);
@@ -598,3 +648,51 @@ assert.equal(lib.respostasProntas(await lib.lerRegistroOffline(escopoRascunho),D
 await lib.sincronizarRespostas(escopoRascunho,()=>{});
 assert.equal(Object.keys((await lib.lerRegistroOffline(escopoRascunho)).respostas).length,0);
 console.log("PASS: conflito de descarte pausa apenas a resposta; nova confirmação inclui IDs e permite prosseguir.");
+
+// Simula o codec do navegador: tenta qualidade alta primeiro, reduz
+// dimensões apenas se necessário e rejeita cópias que não decodificam.
+const ImageAnterior=globalThis.Image;
+const documentAnterior=globalThis.document;
+const criarURLAnterior=URL.createObjectURL;
+const revogarURLAnterior=URL.revokeObjectURL;
+const urlsSimuladas=new Map();
+let sequenciaURL=0;
+let chamadasCodec=[];
+let rejeitarDecodificacao=false;
+let falharCodec=false;
+URL.createObjectURL=blob=>{const url="blob:simulado-"+ ++sequenciaURL;urlsSimuladas.set(url,blob);return url;};
+URL.revokeObjectURL=url=>urlsSimuladas.delete(url);
+globalThis.Image=class{
+    naturalWidth=4000;
+    naturalHeight=3000;
+    set src(url){queueMicrotask(()=>{if(rejeitarDecodificacao||!urlsSimuladas.has(url))this.onerror?.();else this.onload?.();});}
+    removeAttribute(){}
+};
+globalThis.document={createElement:()=>({
+    width:0,height:0,getContext:()=>({fillRect(){},drawImage(){}}),
+    toBlob(callback,tipo,qualidade){
+        chamadasCodec.push({w:this.width,h:this.height,qualidade});
+        const tamanho=this.width===4000?4_500_000:3_500_000;
+        queueMicrotask(()=>callback(falharCodec?null:new Blob([new Uint8Array(tamanho)],{type:tipo})));
+    }
+})};
+try {
+    const resultado=await lib.compactarFotoV2(originalGrande);
+    assert.equal(resultado.size,3_500_000);
+    assert.equal(resultado.type,"image/jpeg");
+    assert.deepEqual(chamadasCodec.slice(0,5).map(c=>c.qualidade),[0.94,0.88,0.80,0.72,0.64]);
+    assert.equal(chamadasCodec[5].qualidade,0.94);
+    assert(chamadasCodec[5].w<chamadasCodec[0].w);
+    assert.equal(urlsSimuladas.size,0);
+    rejeitarDecodificacao=true;
+    await assert.rejects(lib.compactarFotoV2(originalGrande),/decodificar/);
+    rejeitarDecodificacao=false;falharCodec=true;
+    await assert.rejects(lib.compactarFotoV2(originalGrande),/compactar/);
+    assert.equal(urlsSimuladas.size,0);
+    console.log("PASS: política de compactação sem rede (codec simulado), qualidade prioritária, redução de resolução, falha de decodificação/codec e liberação dos URLs.");
+} finally {
+    globalThis.Image=ImageAnterior;
+    globalThis.document=documentAnterior;
+    URL.createObjectURL=criarURLAnterior;
+    URL.revokeObjectURL=revogarURLAnterior;
+}
