@@ -7,6 +7,8 @@ import EditarEstruturaAuditoria from "./EditarEstruturaAuditoriaV2";
 import FotoLocalV2 from "./FotoLocalV2";
 import CartaoCapturaTemporaria from "./CapturaTemporariaV2";
 import MiniaturaConfirmadaV2 from "./MiniaturaConfirmadaV2";
+import PainelSincronizacaoFlutuanteV2 from "./PainelSincronizacaoFlutuanteV2";
+import { resumirSincronizacaoV2 } from "./resumo-sincronizacao-v2";
 
 import Link from "next/link";
 import { lerPreferenciaCopiaFoto, guardarPreferenciaCopiaFoto, solicitarCopiaFoto } from "@/lib/auditorias-v2/copia-foto-camera";
@@ -14,8 +16,9 @@ import { sincronizarRespostas, comFilaDeEnvio, aguardarFilaDeEnvio, fetchOffline
 import { EVENTO_DIAGNOSTICO_FOTO, PREFIXO_DIAGNOSTICO_FOTO, lerDiagnosticoFoto, fotoEmEnvio, refletirContadoresFoto } from "@/lib/offline-v2/diagnostico-fotos";
 import { listarRespostasPendentes } from "@/lib/offline-v2/respostas-pendentes";
 import { registrarRespostaPendente, type AlteracaoResposta } from "@/lib/offline-v2/respostas-pendentes";
-import { descartarEvidenciaPendente, reenfileirarEvidenciaPendente } from "@/lib/offline-v2/evidencias-pendentes";
-import { guardarSnapshotOffline, lerRegistroOffline, type EvidenciaOffline, type EscopoOffline } from "@/lib/offline-v2/registro-auditoria";
+import { descartarEvidenciaPendente, reenfileirarEvidenciaPendente, guardarFotoCompactada } from "@/lib/offline-v2/evidencias-pendentes";
+import { guardarSnapshotOffline, lerRegistroOffline, lerArquivoEvidencia, prepararBytesFotografia, type EvidenciaOffline, type EscopoOffline } from "@/lib/offline-v2/registro-auditoria";
+import { compactarFotoV2, podeCompactarFotoV2 } from "@/lib/offline-v2/compactar-foto";
 import { reservarExecucao, verificarPendenciasV1, type BloqueioExecucao } from "@/lib/auditorias-v2/protecao-motores";
 import { esperaProgressiva, proximaAcaoEm, respostaCompleta } from "@/lib/offline-v2/politica-fila";
 import { observarRetomadaV2, paginaVisivelV2 } from "@/lib/offline-v2/retomada";
@@ -35,8 +38,8 @@ import {
 
 type FotoLocal = EvidenciaOffline;
 
-function CartaoFotoPendente({ foto, escopo, web, podeEditar, cancelando, abrir, cancelar, reenfileirar, motivoEspera }: {
-    foto: FotoLocal; escopo: EscopoOffline; web: boolean; podeEditar: boolean; cancelando: boolean; abrir: () => void; cancelar: () => void; reenfileirar: () => Promise<boolean>; motivoEspera?: string;
+function CartaoFotoPendente({ foto, escopo, web, podeEditar, cancelando, abrir, cancelar, reenfileirar, motivoEspera, compactando, compactar, erroCompactacao }: {
+    foto: FotoLocal; escopo: EscopoOffline; web: boolean; podeEditar: boolean; cancelando: boolean; abrir: () => void; cancelar: () => void; reenfileirar: () => Promise<boolean>; motivoEspera?: string; compactando: boolean; compactar: () => void; erroCompactacao?: string;
 }) {
     const [diagnostico, setDiagnostico] = useState(() => lerDiagnosticoFoto(foto.operacaoId));
     const [enviando, setEnviando] = useState(() => fotoEmEnvio(foto.operacaoId));
@@ -68,7 +71,7 @@ function CartaoFotoPendente({ foto, escopo, web, podeEditar, cancelando, abrir, 
         };
     }, [foto.operacaoId]);
     const reenviar = async () => {
-        if (toque.current || fotoEmEnvio(foto.operacaoId) || cancelando) return;
+        if (toque.current || fotoEmEnvio(foto.operacaoId) || cancelando || compactando) return;
         toque.current = true;
         setSolicitado(true);
         try {
@@ -86,7 +89,7 @@ function CartaoFotoPendente({ foto, escopo, web, podeEditar, cancelando, abrir, 
     const classeBotao = "flex min-h-[36px] w-full items-center justify-center gap-1 rounded border px-1 py-1 text-xs touch-manipulation transition-[transform,background-color] duration-150 active:scale-95 active:bg-slate-200 dark:active:bg-slate-700 motion-reduce:transition-none disabled:opacity-60";
     const spinner = <span aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin rounded-full border border-current border-t-transparent motion-reduce:animate-none" />;
     const starvation = !motivoEspera && diagnostico.adiamentos >= 3;
-    const grande = web && (foto.arquivoLocal?.tamanho ?? foto.arquivo?.size ?? 0) > 4_400_000;
+    const grande = podeCompactarFotoV2(foto, web);
     return (
         <div className="rounded-lg border p-2">
             <div className="w-24">
@@ -104,15 +107,20 @@ function CartaoFotoPendente({ foto, escopo, web, podeEditar, cancelando, abrir, 
                     className="w-full break-words text-center text-[10px] font-semibold text-red-700 underline dark:text-red-300">
                     {foto.ultimaFalhaHttp?.startsWith("413") ? "Foto grande" : foto.bloqueioEnvio ? "Ver motivo" : "Tamanho alto"}
                 </button>}
+                {foto.arquivoOriginalLocal && <p className="text-center text-[10px] text-emerald-700 dark:text-emerald-300">Compactada</p>}
                 {(reposicionada || enviando || cancelando) && (
                     <p className="text-center text-[10px] leading-4" aria-live="polite">{cancelando ? "Cancelando…" : enviando ? "Enviando…" : "No fim da fila"}</p>
                 )}
                 {podeEditar && (
                     <div className="mt-1 flex flex-col gap-1">
-                        <button type="button" className={classeBotao + " border-ui-border"} disabled={cancelando || enviando || solicitado || reposicionada || !!motivoEspera} onClick={() => void reenviar()}>
+                        <button type="button" className={classeBotao + " border-ui-border"} disabled={cancelando || compactando || enviando || solicitado || reposicionada || !!motivoEspera} onClick={() => void reenviar()}>
                             {enviando ? <>{spinner} Enviando</> : solicitado ? <>{spinner} Na fila</> : "Reenviar"}
                         </button>
-                        <button type="button" className={classeBotao + " border-red-500 text-red-700 dark:text-red-300"} disabled={cancelando} onClick={cancelar}>
+                        {grande && <button type="button" className={classeBotao + " border-amber-600 text-amber-800 dark:text-amber-200"} disabled={compactando || cancelando || enviando || solicitado} onClick={compactar}>
+                            {compactando ? <>{spinner} Compactando</> : "Compactar e reenviar"}
+                        </button>}
+                        {erroCompactacao && <button type="button" className="w-full text-[10px] leading-4 text-red-700 underline dark:text-red-300" onClick={abrir}>Ver erro</button>}
+                        <button type="button" className={classeBotao + " border-red-500 text-red-700 dark:text-red-300"} disabled={cancelando || compactando} onClick={cancelar}>
                             {cancelando ? <>{spinner} Cancelando</> : "Cancelar"}
                         </button>
                     </div>
@@ -1206,8 +1214,44 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
 
     const [acoesFotoPendente, setAcoesFotoPendente] = useState<Record<string, boolean>>({});
 
+    const compactacoesEmCurso = useRef(new Set<string>());
+    const [compactacoes, setCompactacoes] = useState<Record<string, boolean>>({});
+    const [errosCompactacao, setErrosCompactacao] = useState<Record<string, string>>({});
+
+    async function compactarFotoPendente(operacaoId: string) {
+        if (!auditoria || !podeEditarAuditoria() || !web || acoesFotoPendente[operacaoId] ||
+            compactacoesEmCurso.current.has(operacaoId) || fotoEmEnvio(operacaoId)) return;
+        // Limita a uma codificação por vez para não sobrecarregar o iPhone.
+        if (compactacoesEmCurso.current.size) {
+            setErrosCompactacao(atual => ({ ...atual, [operacaoId]: "Aguarde a compactação da outra foto." }));
+            return;
+        }
+        const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
+        compactacoesEmCurso.current.add(operacaoId);
+        setCompactacoes(atual => ({ ...atual, [operacaoId]: true }));
+        setErrosCompactacao(atual => ({ ...atual, [operacaoId]: "" }));
+        try {
+            const foto = (await lerRegistroOffline(escopo))?.evidencias.find(e => e.operacaoId === operacaoId);
+            if (!foto || !podeCompactarFotoV2(foto, web)) throw new Error("Esta fotografia não precisa mais ser compactada.");
+            const original = await lerArquivoEvidencia(escopo, foto);
+            const compactada = await compactarFotoV2(original);
+            const bytesOriginal = await prepararBytesFotografia(original);
+            const bytesCompactados = await prepararBytesFotografia(compactada);
+            // A codificação não segura a fila. Só a troca atômica precisa do mesmo
+            // lock de envio; se houve confirmação ou descarte, não recria a foto.
+            await comFilaDeEnvio(escopo, () => guardarFotoCompactada(escopo, operacaoId, bytesOriginal, bytesCompactados));
+            emitirDiagnosticoOffline("Fotografia compactada", bytesOriginal.tamanho + " → " + bytesCompactados.tamanho + " bytes");
+            window.dispatchEvent(new CustomEvent("quality:offline:v2:tentar-novamente", { detail: operacaoId }));
+        } catch (erro) {
+            setErrosCompactacao(atual => ({ ...atual, [operacaoId]: (erro instanceof Error ? erro.message : "Não foi possível compactar.") + " A compactação não descartou a original." }));
+        } finally {
+            compactacoesEmCurso.current.delete(operacaoId);
+            setCompactacoes(atual => ({ ...atual, [operacaoId]: false }));
+        }
+    }
+
     async function reenviarFotoPendente(operacaoId: string, itemId: string): Promise<boolean> {
-        if (!auditoria || !podeEditarAuditoria() || acoesFotoPendente[operacaoId] || fotoEmEnvio(operacaoId)) return false;
+        if (!auditoria || !podeEditarAuditoria() || acoesFotoPendente[operacaoId] || compactacoesEmCurso.current.has(operacaoId) || fotoEmEnvio(operacaoId)) return false;
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         try {
             const reposicionada = await reenfileirarEvidenciaPendente(escopo, operacaoId);
@@ -1220,7 +1264,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
     }
 
     async function cancelarFotoPendente(operacaoId: string, itemId: string) {
-        if (!auditoria || !podeEditarAuditoria() || acoesFotoPendente[operacaoId]) return;
+        if (!auditoria || !podeEditarAuditoria() || acoesFotoPendente[operacaoId] || compactacoesEmCurso.current.has(operacaoId)) return;
         if (!window.confirm("Cancelar esta fotografia pendente? Se o envio já tiver sido concluído, a fotografia será preservada no servidor.") ||
             !window.confirm("Confirma o descarte definitivo da cópia pendente deste dispositivo?")) return;
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
@@ -1345,7 +1389,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
             !auditoria.pode_editar_estrutura) {
             throw new Error("Conecte-se à internet e atualize a auditoria aberta para editar sua estrutura.");
         }
-        if (existemCapturasNaoGravadas() || haTrabalhoNaoGravado() || enviandoValidacaoRef.current || Object.values(acoesFotoPendente).some(Boolean)) {
+        if (existemCapturasNaoGravadas() || haTrabalhoNaoGravado() || enviandoValidacaoRef.current || (Object.values(acoesFotoPendente).some(Boolean) || compactacoesEmCurso.current.size > 0)) {
             throw new Error("Aguarde a conclusão dos salvamentos antes de editar a estrutura.");
         }
         await verificarPendenciasV1(auditoria.usuario_id,id);
@@ -1366,7 +1410,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         const verificarTrabalhoLocal = () => {
             if (existemCapturasNaoGravadas() || haTrabalhoNaoGravado() || !navigator.onLine ||
-                Object.values(acoesFotoPendente).some(Boolean) || seletorFotoRef.current || escolhaEvidencia) {
+                (Object.values(acoesFotoPendente).some(Boolean) || compactacoesEmCurso.current.size > 0) || seletorFotoRef.current || escolhaEvidencia) {
                 throw new Error("Conclua os salvamentos e feche o seletor de fotos antes de enviar a auditoria.");
             }
         };
@@ -1883,7 +1927,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
 
 
     return (
-        <main className="min-h-screen bg-muted-surface p-6">
+        <main className={`min-h-screen bg-muted-surface p-6 ${permiteOffline ? "pb-24" : ""}`}>
             <div className="mx-auto max-w-7xl">
                 <div className="mb-6">
                     <Link
@@ -1933,8 +1977,25 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                     </section>
                 )}
                 {permiteOffline && (
-                    <section className="mb-4 rounded-xl border border-ui-border bg-surface p-4 text-foreground shadow-sm" aria-live="polite">
-                        <h2 className="font-semibold text-heading">Sincronização da auditoria</h2>
+                    <PainelSincronizacaoFlutuanteV2
+                        key={auditoria.versao.id}
+                        resumo={resumirSincronizacaoV2({
+                            idsConfirmados: auditoria.setores.flatMap(setor => setor.secoes.flatMap(secao =>
+                                secao.itens.flatMap(item => (item.resposta?.evidencias ?? []).map(e => e.id)))),
+                            fotosLocais,
+                            capturas: capturasDaAuditoria,
+                            disponivel: estadoOffline.disponivel,
+                            verificando: verificandoPendencias,
+                            online: estadoOffline.online,
+                            respostasPendentes: estadoOffline.respostas,
+                            operacoesFotoPendentes: estadoOffline.fotos,
+                            respostasNaoGravadasAdicionais: [...naoGravadas].filter(itemId => !respostasLocais.has(itemId)).length,
+                            atencao: !!erroSincronizacao || naoGravadas.size > 0 ||
+                                Object.keys(respostasBloqueadas).length > 0 || incompletasLocais.size > 0 ||
+                                capturasDaAuditoria.some(c => c.estado === "falha") || fotosLocais.some(f => !!f.bloqueioEnvio),
+                            enviando: fotosLocais.some(f => !!f.tentativaEmCurso),
+                        })}
+                    >
                         <p className="text-sm">{estadoOffline.online ? "Rede conectada" : "Sem conexão"}</p>
                         {erroSincronizacao && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{erroSincronizacao}</p>}
                         {!estadoOffline.online && (
@@ -1966,7 +2027,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                                 Atualizar pendências
                             </button>
                         )}
-                    </section>
+                    </PainelSincronizacaoFlutuanteV2>
                 )}
                 {(auditoria.usuario_perfil === "MASTER" || auditoria.usuario_perfil === "SUPERVISORA") && (
                     <PainelDiagnosticoOffline />
@@ -2601,7 +2662,7 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
                                                                                                 <p className="mb-2 text-sm font-semibold text-amber-700 dark:text-amber-300">Fotos aguardando sincronização</p>
                                                                                                 <div className="flex flex-wrap gap-3">
                                                                                                     {fotosLocais.filter(f => f.itemId === item.id).map(f => (
-                                                                                                        <CartaoFotoPendente key={f.operacaoId} foto={f} web={web} escopo={{ usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id }} podeEditar={podeEditarAuditoria()} cancelando={!!acoesFotoPendente[f.operacaoId]} motivoEspera={respostasBloqueadas[item.id] ? "Conf. pendente" : incompletasLocais.has(item.id) ? "Obs. pendente" : undefined} abrir={() => setFotoLocalAberta(f.operacaoId)} cancelar={() => void cancelarFotoPendente(f.operacaoId, f.itemId)} reenfileirar={() => reenviarFotoPendente(f.operacaoId, f.itemId)} />
+                                                                                                        <CartaoFotoPendente key={f.operacaoId} foto={f} web={web} escopo={{ usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id }} podeEditar={podeEditarAuditoria()} cancelando={!!acoesFotoPendente[f.operacaoId]} compactando={!!compactacoes[f.operacaoId]} compactar={() => void compactarFotoPendente(f.operacaoId)} erroCompactacao={errosCompactacao[f.operacaoId]} motivoEspera={respostasBloqueadas[item.id] ? "Conf. pendente" : incompletasLocais.has(item.id) ? "Obs. pendente" : undefined} abrir={() => setFotoLocalAberta(f.operacaoId)} cancelar={() => void cancelarFotoPendente(f.operacaoId, f.itemId)} reenfileirar={() => reenviarFotoPendente(f.operacaoId, f.itemId)} />
                                                                                                     ))}
                                                                                                 </div>
                                                                                             </div>
@@ -2752,12 +2813,12 @@ export default function ExecucaoAuditoriaV2({ web = true }: { web?: boolean }) {
 
             {fotoLocalAberta && fotosLocais.some(f => f.operacaoId === fotoLocalAberta) && (
                 <div role="dialog" aria-modal="true" aria-label="Fotografia pendente" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setFotoLocalAberta(null)}>
-                    <div className="max-h-[95vh] max-w-5xl rounded-xl bg-surface p-4" onClick={e => e.stopPropagation()}>
+                    <div className="max-h-[90dvh] max-w-5xl overflow-y-auto overscroll-contain rounded-xl bg-surface p-4" onClick={e => e.stopPropagation()}>
                         <div className="mb-3 flex items-center justify-between gap-4">
                             <p className="font-semibold text-foreground">Foto aguardando sincronização</p>
                             <button type="button" className="min-h-[44px] min-w-[44px] rounded border text-foreground" onClick={() => setFotoLocalAberta(null)} aria-label="Fechar fotografia">×</button>
                         </div>
-                        <FotoLocalV2 key={fotoLocalAberta} foto={fotosLocais.find(f => f.operacaoId === fotoLocalAberta)!} web={web} escopo={{ usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id }} ampliada />
+                        <FotoLocalV2 key={fotoLocalAberta} foto={fotosLocais.find(f => f.operacaoId === fotoLocalAberta)!} web={web} escopo={{ usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id }} ampliada compactar={podeEditarAuditoria() && !acoesFotoPendente[fotoLocalAberta] ? () => void compactarFotoPendente(fotoLocalAberta) : undefined} compactando={!!compactacoes[fotoLocalAberta]} erroCompactacao={errosCompactacao[fotoLocalAberta]} />
                     </div>
                 </div>
             )}

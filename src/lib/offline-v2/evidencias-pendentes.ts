@@ -1,4 +1,4 @@
-import { atualizarRegistroOffline, lerRegistroOffline, prepararBytesFotografia, type EscopoOffline, type EvidenciaOffline } from "./registro-auditoria";
+import { atualizarRegistroOffline, lerRegistroOffline, prepararBytesFotografia, type BytesFotografia, type EscopoOffline, type EvidenciaOffline } from "./registro-auditoria";
 import { fotoEmEnvio, limparDiagnosticoFoto, refletirContadoresFoto, lerDiagnosticoFoto } from "./diagnostico-fotos";
 import { solicitarPersistenciaOffline } from "./persistencia";
 
@@ -106,6 +106,24 @@ export async function reenfileirarEvidenciaPendente(escopo: EscopoOffline, opera
         return reposicionada ? { ...atual, evidencias } : atual;
     });
     return reposicionada;
+}
+
+// Chamado sob o lock da fila, somente depois da codificação e verificação.
+export async function guardarFotoCompactada(escopo: EscopoOffline, operacaoId: string, original: BytesFotografia, compactado: BytesFotografia): Promise<void> {
+    const registro = await atualizarRegistroOffline(escopo, atual => {
+        if (fotoEmEnvio(operacaoId)) throw new Error("A fotografia está sendo enviada. Aguarde.");
+        const foto = atual.evidencias.find(e => e.operacaoId === operacaoId);
+        if (!foto || foto.tipo === "remover") throw new Error("A fotografia já foi confirmada ou cancelada.");
+        const evidencias = fotoNoFimDaFila(atual.evidencias, operacaoId).map(e =>
+            e.operacaoId === operacaoId ? {
+                ...e, ultimaFalha: undefined, tentativaEmCurso: false,
+                falhas: (e.falhas ?? lerDiagnosticoFoto(operacaoId).falhas) + (e.tentativaEmCurso ? 1 : 0),
+            } : e
+        );
+        return { ...atual, evidencias };
+    }, { compactar: { operacaoId, original, compactado } });
+    const foto = registro.evidencias.find(e => e.operacaoId === operacaoId);
+    if (foto) { try { refletirContadoresFoto(foto); } catch { /* Notificação opcional após gravar. */ } }
 }
 
 // Contadores persistidos na fila: nem recarregar nem reenfileirar reinicia T/F.
