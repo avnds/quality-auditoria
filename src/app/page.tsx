@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { temPermissao } from "@/lib/auth/authorization";
@@ -21,6 +22,15 @@ type Indicador = {
     valor: number;
     descricao: string;
     href?: string;
+};
+
+type AlertaDocumental = {
+    loja_id: string;
+    loja_nome: string;
+    documento_loja_id: string;
+    documento_nome: string;
+    colaborador_nome: string | null;
+    status: string;
 };
 
 type AlertaTreinamento = {
@@ -181,6 +191,137 @@ function ListaAuditorias({
     );
 }
 
+const STATUS_DOCUMENTAIS: Record<string, string> = {
+    NAO_VERIFICADO: "Não verificado",
+    NAO_APRESENTADO: "Não apresentado",
+    PRAZO_NAO_INFORMADO: "Prazo não informado",
+    VENCIDO: "Vencido",
+    REVISAO_ATRASADA: "Revisão atrasada",
+    VENCE_HOJE: "Vence hoje",
+    REVISAO_HOJE: "Revisão hoje",
+    PROXIMO_VENCIMENTO: "Próximo do vencimento",
+    PROXIMA_REVISAO: "Próximo da revisão",
+};
+
+function agruparPorLoja<T extends { loja_id: string; loja_nome: string }>(itens: T[]) {
+    const grupos = new Map<string, T[]>();
+    for (const item of itens) {
+        const grupo = grupos.get(item.loja_id);
+        if (grupo) grupo.push(item);
+        else grupos.set(item.loja_id, [item]);
+    }
+    return [...grupos.values()].sort((a, b) =>
+        a[0].loja_nome.localeCompare(b[0].loja_nome, "pt-BR")
+    );
+}
+
+function PainelRecolhivel({
+    titulo, quantidade, descricao, children, aberto = false,
+}: {
+    titulo: string;
+    quantidade: number | null;
+    descricao?: string;
+    children: ReactNode;
+    aberto?: boolean;
+}) {
+    return (
+        <details open={aberto || undefined} className="rounded-xl border border-ui-border bg-surface [&[open]>summary>span:last-child]:rotate-180">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-heading">{titulo}</p>
+                    {descricao ? <p className="mt-0.5 text-xs text-muted-text">{descricao}</p> : null}
+                </div>
+                <span className="shrink-0 rounded-full bg-muted-surface px-3 py-1 text-sm font-semibold text-foreground tabular-nums">
+                    {quantidade?.toLocaleString("pt-BR") ?? "—"}
+                </span>
+                <span aria-hidden="true" className="shrink-0 text-muted-text transition-transform">⌄</span>
+            </summary>
+            <div className="border-t border-ui-border p-4">
+                {children}
+            </div>
+        </details>
+    );
+}
+
+function PainelDocumentos({ alertas, disponivel }: { alertas: AlertaDocumental[]; disponivel: boolean }) {
+    const grupos = agruparPorLoja(alertas);
+    const vencidos = alertas.filter((item) => item.status === "VENCIDO" || item.status === "REVISAO_ATRASADA").length;
+    return (
+        <PainelRecolhivel titulo="Alertas de documentação" quantidade={disponivel ? alertas.length : null}
+            descricao={!disponivel ? "Não foi possível consultar os alertas" : grupos.length ? `${grupos.length} loja(s) · ${vencidos} vencido(s) ou atrasado(s)` : "Nenhum alerta no momento"}>
+            <div className="mb-3 text-right">
+                <Link href="/documentos" className="text-sm font-semibold text-[#c22a2e] dark:text-red-300 hover:underline">Abrir documentos</Link>
+            </div>
+            <div className="space-y-2">
+                {grupos.map((itens) => (
+                    <PainelRecolhivel key={itens[0].loja_id} titulo={itens[0].loja_nome} quantidade={itens.length}>
+                        <div className="mb-3 text-right">
+                            <Link href={"/documentos?lojaId=" + encodeURIComponent(itens[0].loja_id)}
+                                className="text-sm font-semibold text-[#c22a2e] dark:text-red-300 hover:underline">Ver documentos da loja</Link>
+                        </div>
+                        <div className="divide-y divide-ui-border">
+                            {itens.map((item, indice) => (
+                                <div key={item.documento_loja_id + "-" + indice} className="flex flex-wrap items-start justify-between gap-2 py-3">
+                                    <p className="min-w-0 break-words text-sm font-medium text-foreground">
+                                        {item.documento_nome}{item.colaborador_nome ? " — " + item.colaborador_nome : ""}
+                                    </p>
+                                    <span className="rounded-full bg-muted-surface px-3 py-1 text-xs font-semibold text-foreground">
+                                        {STATUS_DOCUMENTAIS[item.status] ?? item.status}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </PainelRecolhivel>
+                ))}
+                {grupos.length === 0 ? <p className="text-sm text-muted-text">{disponivel ? "Nenhum alerta documental no momento." : "Consulte a área de documentos ou tente novamente mais tarde."}</p> : null}
+            </div>
+        </PainelRecolhivel>
+    );
+}
+
+function PainelTreinamentos({ alertas }: { alertas: AlertaTreinamento[] }) {
+    const grupos = agruparPorLoja(alertas);
+    const vencidos = alertas.filter((item) => item.diasRestantes < 0).length;
+    return (
+        <PainelRecolhivel titulo="Validade dos treinamentos" quantidade={alertas.length}
+            descricao={alertas.length ? `${vencidos} vencido(s) · ${alertas.length - vencidos} a vencer em até 30 dias` : "Nenhum vencimento próximo"}>
+            <div className="mb-3 text-right">
+                <Link href="/treinamentos" className="text-sm font-semibold text-[#c22a2e] dark:text-red-300 hover:underline">Ver treinamentos</Link>
+            </div>
+            <div className="space-y-2">
+                {grupos.map((itens) => {
+                    const primeiro = itens[0];
+                    return (
+                        <PainelRecolhivel key={primeiro.loja_id} titulo={primeiro.loja_nome} quantidade={itens.length} descricao={primeiro.cliente_nome}>
+                            <div className="mb-3 text-right">
+                                <Link href={`/treinamentos?clienteId=${encodeURIComponent(primeiro.cliente_id)}&lojaId=${encodeURIComponent(primeiro.loja_id)}`}
+                                    className="text-sm font-semibold text-[#c22a2e] dark:text-red-300 hover:underline">Abrir treinamentos da loja</Link>
+                            </div>
+                            <div className="divide-y divide-ui-border">
+                                {[...itens].sort((a, b) => a.diasRestantes - b.diasRestantes).map((item) => (
+                                    <div key={item.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-semibold text-foreground">{item.titulo}</p>
+                                            <p className="mt-1 break-words text-xs text-muted-text">
+                                                Realizado em {formatarData(item.data_realizacao)} · Validade de {item.validade_meses} meses · Participantes: {item.participantes || "Não informados"}
+                                            </p>
+                                        </div>
+                                        <span className={`w-fit shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${item.diasRestantes < 0 ? "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300" : "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300"}`}>
+                                            {item.diasRestantes < 0 ? `Vencido há ${Math.abs(item.diasRestantes)} dia(s)` : item.diasRestantes === 0 ? "Vence hoje" : `Vence em ${item.diasRestantes} dia(s)`}
+                                            {" · "}{formatarData(item.vencimento)}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        </PainelRecolhivel>
+                    );
+                })}
+                {grupos.length === 0 ? <p className="text-sm text-muted-text">Nenhum treinamento vencido ou próximo do vencimento.</p> : null}
+            </div>
+        </PainelRecolhivel>
+    );
+}
+
 export default async function Home() {
     const usuario = await getCurrentUser();
 
@@ -193,6 +334,7 @@ export default async function Home() {
     const ehConsultor = usuario.perfil === "CONSULTOR";
 
     const podeVerAuditorias = await temPermissao(usuario.id, "auditorias.visualizar");
+    const podeIniciarAuditoria = ehConsultor && await temPermissao(usuario.id, "auditorias.iniciar");
     const podeVerClientes = await temPermissao(usuario.id, "clientes.visualizar");
     const podeVerUsuarios = await temPermissao(usuario.id, "usuarios.visualizar");
 
@@ -201,11 +343,11 @@ export default async function Home() {
     let totalAguardando = 0;
     let totalCorrecao = 0;
     let totalAbertas = 0;
+    let totalDevolvidas = 0;
+    let totalFinalizadas = 0;
     let alertasTreinamentos: AlertaTreinamento[] = [];
-    let alertasDocumentais: Array<{
-        loja_id: string; loja_nome: string; documento_loja_id: string;
-        documento_nome: string; colaborador_nome: string | null; status: string;
-    }> = [];
+    let alertasDocumentais: AlertaDocumental[] = [];
+    let alertasDocumentaisDisponiveis = false;
     const podeVerDocumentos = await temPermissao(usuario.id, "documentos.visualizar");
     if (podeVerDocumentos) {
         const resposta = await consultarAlertasDocumentais();
@@ -213,6 +355,7 @@ export default async function Home() {
             const dados = await resposta.json();
             if (dados.success && Array.isArray(dados.alertas)) {
                 alertasDocumentais = dados.alertas;
+                alertasDocumentaisDisponiveis = true;
             }
         }
     }
@@ -253,7 +396,8 @@ export default async function Home() {
         totalAbertas = totaisStatus.get("ABERTA") ?? 0;
     }
 
-    if ((ehSupervisora || ehConsultor) && await temPermissao(usuario.id, "treinamentos.visualizar")) {
+    const podeVerTreinamentos = (ehSupervisora || ehConsultor) && await temPermissao(usuario.id, "treinamentos.visualizar");
+    if (podeVerTreinamentos) {
         const treinamentosResult = await db.execute(`
             SELECT
                 t.id,
@@ -311,10 +455,12 @@ export default async function Home() {
     if (podeVerAuditorias) {
         const filtroPerfil = ehConsultor ? "AND a.auditor_id = ?" : "";
         const args = ehConsultor ? [usuario.id] : [];
-        const limite = ehSupervisora ? 8 : 6;
+        const porStatus = ehSupervisora || ehConsultor;
+        const limitePorStatus = 4;
 
         const result = await db.execute({
             sql: `
+                ${porStatus ? "SELECT * FROM (" : ""}
                 SELECT
                     a.id,
                     c.nome_fantasia AS cliente_nome,
@@ -324,6 +470,7 @@ export default async function Home() {
                     av.numero AS versao_numero,
                     a.criada_em,
                     av.motivo_devolucao
+                    ${porStatus ? ", ROW_NUMBER() OVER (PARTITION BY av.status ORDER BY a.criada_em DESC, a.id DESC) AS posicao" : ""}
                 FROM auditorias a
                 INNER JOIN lojas l ON l.id = a.loja_id
                 INNER JOIN clientes c ON c.id = l.cliente_id
@@ -335,10 +482,9 @@ export default async function Home() {
                     WHERE av2.auditoria_id = a.id
                 )
                 ${filtroPerfil}
-                ${ehSupervisora ? "AND av.status IN ('ENVIADA', 'EM_CORRECAO')" : ""}
-                ${ehConsultor ? "AND av.status IN ('ABERTA', 'EM_CORRECAO', 'FINALIZADA', 'DEVOLVIDA')" : ""}
-                ORDER BY a.criada_em DESC
-                LIMIT ${limite}
+                ${ehSupervisora ? "AND av.status IN ('ENVIADA', 'EM_CORRECAO', 'ABERTA')" : ""}
+                ${ehConsultor ? "AND av.status IN ('ABERTA', 'EM_CORRECAO', 'ENVIADA', 'FINALIZADA', 'DEVOLVIDA')" : ""}
+                ${porStatus ? `) AS recentes WHERE posicao <= ${limitePorStatus} ORDER BY criada_em DESC, id DESC` : "ORDER BY a.criada_em DESC LIMIT 6"}
             `,
             args,
         });
@@ -378,8 +524,22 @@ export default async function Home() {
             totalAguardando = totais.get("ENVIADA") ?? 0;
             totalCorrecao = totais.get("EM_CORRECAO") ?? 0;
             totalAbertas = totais.get("ABERTA") ?? 0;
+            totalDevolvidas = totais.get("DEVOLVIDA") ?? 0;
+            totalFinalizadas = totais.get("FINALIZADA") ?? 0;
         }
     }
+
+    const gruposAuditorias = ehSupervisora ? [
+        { status: "ENVIADA", titulo: "Aguardando análise", total: totalAguardando },
+        { status: "EM_CORRECAO", titulo: "Em correção", total: totalCorrecao },
+        { status: "ABERTA", titulo: "Em andamento", total: totalAbertas },
+    ] : [
+        { status: "EM_CORRECAO", titulo: "Em correção", total: totalCorrecao },
+        { status: "DEVOLVIDA", titulo: "Devolvidas", total: totalDevolvidas },
+        { status: "ABERTA", titulo: "Em andamento", total: totalAbertas },
+        { status: "ENVIADA", titulo: "Aguardando análise", total: totalAguardando },
+        { status: "FINALIZADA", titulo: "Finalizadas", total: totalFinalizadas },
+    ];
 
     const nomePrimeiro = usuario.nome.trim().split(/\s+/)[0] || "usuário";
 
@@ -476,7 +636,7 @@ export default async function Home() {
                     </>
                 ) : null}
 
-                {podeVerDocumentos ? (
+                {podeVerDocumentos && !ehSupervisora && !ehConsultor ? (
                     <section className="mb-8 rounded-2xl border border-ui-border bg-surface p-6 shadow-sm sm:p-8">
                         <SecaoTitulo titulo="Alertas de documentação"
                             descricao="Documentos que exigem atenção nas lojas autorizadas."
@@ -503,114 +663,74 @@ export default async function Home() {
                     </section>
                 ) : null}
 
-                {ehSupervisora ? (
-                    <>
-                    <section className="mb-8 rounded-2xl border border-ui-border bg-surface p-6 shadow-sm sm:p-8">
-                        <SecaoTitulo
-                            titulo="Validade dos treinamentos"
-                            descricao="Treinamentos vencidos ou com vencimento nos próximos 30 dias, organizados por loja."
-                            href="/treinamentos"
-                            linkTexto="Ver treinamentos"
-                        />
-                        {alertasTreinamentos.length === 0 ? (
-                            <div className="rounded-xl border border-dashed border-ui-border bg-muted-surface px-5 py-8 text-center text-sm text-muted-text">
-                                Nenhum treinamento vencido ou próximo do vencimento.
+                {ehConsultor && (podeVerAuditorias || podeIniciarAuditoria) ? (
+                        <section className="mb-8">
+                            <SecaoTitulo
+                                titulo="Acesso rápido"
+                                descricao="Atalhos para as tarefas mais frequentes."
+                            />
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                {podeIniciarAuditoria ? <Link href="/auditorias/nova" className="rounded-2xl bg-[#22365b] p-6 text-white shadow-sm transition hover:opacity-95">
+                                    <p className="text-lg font-bold">Iniciar auditoria</p>
+                                    <p className="mt-2 text-sm text-white/80">Comece uma nova auditoria em uma loja autorizada.</p>
+                                </Link> : null}
+                                {podeVerAuditorias ? <Link href="/auditorias" className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm transition hover:shadow-md">
+                                    <p className="text-lg font-bold text-heading">Minhas auditorias</p>
+                                    <p className="mt-2 text-sm text-muted-text">Continue uma auditoria ou consulte as anteriores.</p>
+                                </Link> : null}
                             </div>
-                        ) : (
-                            <div className="space-y-4">
-                                {[...new Set(alertasTreinamentos.map((item) => item.loja_id))].map((lojaId) => {
-                                    const itensDaLoja = alertasTreinamentos.filter((item) => item.loja_id === lojaId);
-                                    const primeiro = itensDaLoja[0];
-                                    const lojaNome = primeiro.loja_nome;
-                                    return (
-                                        <div key={lojaId} className="rounded-xl border border-ui-border p-4">
-                                            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                                <div>
-                                                    <h3 className="font-semibold text-heading">{lojaNome}</h3>
-                                                    <p className="text-xs text-muted-text">{primeiro.cliente_nome}</p>
-                                                </div>
-                                                <Link
-                                                    href={`/treinamentos?clienteId=${encodeURIComponent(primeiro.cliente_id)}&lojaId=${encodeURIComponent(lojaId)}`}
-                                                    className="text-sm font-semibold text-[#c22a2e] dark:text-red-300 hover:underline"
-                                                >
-                                                    Abrir treinamentos →
-                                                </Link>
-                                            </div>
-                                            <div className="space-y-3">
-                                                {itensDaLoja.map((item) => (
-                                                    <div key={item.id} className="border-t border-ui-border pt-3">
-                                                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                                                            <div>
-                                                                <p className="text-sm font-semibold text-foreground">{item.titulo}</p>
-                                                                <p className="mt-1 text-xs text-muted-text">
-                                                                    Realizado em {formatarData(item.data_realizacao)} · Validade de {item.validade_meses} meses · Participantes: {item.participantes || "Não informados"}
-                                                                </p>
-                                                            </div>
-                                                            <span className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${item.diasRestantes < 0 ? "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300" : "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300"}`}>
-                                                                {item.diasRestantes < 0
-                                                                    ? `Vencido há ${Math.abs(item.diasRestantes)} dia(s)`
-                                                                    : item.diasRestantes === 0
-                                                                        ? "Vence hoje"
-                                                                        : `Vence em ${item.diasRestantes} dia(s)`}
-                                                                {" · "}{formatarData(item.vencimento)}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </section>
+                        </section>
+                ) : null}
+
+                {(ehSupervisora || ehConsultor) && podeVerAuditorias ? (
                     <section className="mb-8">
                         <SecaoTitulo
-                            titulo="Fila de supervisão"
-                            descricao="Auditorias enviadas para análise ou devolvidas para correção."
+                            titulo={ehSupervisora ? "Fila de supervisão" : "Minhas auditorias"}
+                            descricao={ehSupervisora ? "Auditorias organizadas por situação." : "Priorize as correções e continue suas auditorias."}
                             href="/auditorias"
                             linkTexto="Ver todas"
                         />
-                        <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <CartaoIndicador indicador={{ titulo: "Aguardando análise", valor: totalAguardando, descricao: "Auditorias enviadas", href: "/auditorias" }} />
-                            <CartaoIndicador indicador={{ titulo: "Em correção", valor: totalCorrecao, descricao: "Auditorias que precisam de ajustes", href: "/auditorias" }} />
-                        </div>
-
-                        <section className="mb-8">
-                            <SecaoTitulo
-                                titulo="Visão geral"
-                                descricao="Indicadores atuais do sistema."
-                            />
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                                {indicadoresMaster.map((indicador) => (
-                                    <CartaoIndicador key={indicador.titulo} indicador={indicador} />
-                                ))}
-                            </div>
-                        </section>
-
-                        <section className="mb-8">
-                            <SecaoTitulo
-                                titulo="Auditorias por situação"
-                                descricao="Quantidade de auditorias na situação atual."
-                                href="/auditorias"
-                                linkTexto="Abrir auditorias"
-                            />
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                <CartaoIndicador indicador={{ titulo: "Aguardando análise", valor: totalAguardando, descricao: "Enviadas à supervisão", href: "/auditorias" }} />
-                                <CartaoIndicador indicador={{ titulo: "Em correção", valor: totalCorrecao, descricao: "Devolvidas para ajustes", href: "/auditorias" }} />
-                                <CartaoIndicador indicador={{ titulo: "Em andamento", valor: totalAbertas, descricao: "Auditorias ainda abertas", href: "/auditorias" }} />
-                            </div>
-                        </section>
-
-                        <div className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm sm:p-8">
-                            <ListaAuditorias
-                                auditorias={auditoriasRecentes}
-                                vazio="Não há auditorias aguardando análise ou em correção."
-                                textoAcao="Analisar"
-                            />
+                        <div className="space-y-3">
+                            {gruposAuditorias.map((grupo, indice) => {
+                                const recentes = auditoriasRecentes.filter((item) => item.status === grupo.status);
+                                return (
+                                    <PainelRecolhivel key={grupo.status} titulo={grupo.titulo}
+                                        quantidade={grupo.total}
+                                        aberto={grupo.status !== "FINALIZADA" && grupo.total > 0 && indice === gruposAuditorias.findIndex((item) => item.total > 0)}>
+                                        <ListaAuditorias auditorias={recentes}
+                                            vazio="Nenhuma auditoria recente neste status."
+                                            textoAcao={ehSupervisora && grupo.status !== "ABERTA" ? "Analisar" : "Abrir"} />
+                                        {grupo.total > recentes.length ? (
+                                            <Link href="/auditorias" className="mt-4 inline-block text-sm font-semibold text-[#c22a2e] dark:text-red-300 hover:underline">
+                                                Ver todas ({grupo.total})
+                                            </Link>
+                                        ) : null}
+                                    </PainelRecolhivel>
+                                );
+                            })}
                         </div>
                     </section>
-                    </>
+                ) : null}
+
+                {(ehSupervisora || ehConsultor) && (podeVerDocumentos || podeVerTreinamentos) ? (
+                    <section className="mb-8">
+                        <SecaoTitulo titulo="Documentação e treinamentos" descricao="Abra uma categoria para consultar as pendências por loja." />
+                        <div className="space-y-3">
+                            {podeVerDocumentos ? <PainelDocumentos alertas={alertasDocumentais} disponivel={alertasDocumentaisDisponiveis} /> : null}
+                            {podeVerTreinamentos ? <PainelTreinamentos alertas={alertasTreinamentos} /> : null}
+                        </div>
+                    </section>
+                ) : null}
+
+                {ehSupervisora ? (
+                    <section className="mb-8">
+                        <SecaoTitulo titulo="Visão geral" descricao="Indicadores atuais do sistema." />
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            {indicadoresMaster.map((indicador) => (
+                                <CartaoIndicador key={indicador.titulo} indicador={indicador} />
+                            ))}
+                        </div>
+                    </section>
                 ) : null}
 
                 {ehSupervisora ? (
@@ -628,40 +748,6 @@ export default async function Home() {
                             </a>
                         </div>
                     </section>
-                ) : null}
-
-                {ehConsultor ? (
-                    <>
-                        <section className="mb-8">
-                            <SecaoTitulo
-                                titulo="Acesso rápido"
-                                descricao="Atalhos para as tarefas mais frequentes."
-                            />
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <Link href="/auditorias/nova" className="rounded-2xl bg-[#22365b] p-6 text-white shadow-sm transition hover:opacity-95">
-                                    <p className="text-lg font-bold">Iniciar auditoria</p>
-                                    <p className="mt-2 text-sm text-white/80">Comece uma nova auditoria em uma loja autorizada.</p>
-                                </Link>
-                                <Link href="/auditorias" className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm transition hover:shadow-md">
-                                    <p className="text-lg font-bold text-heading">Minhas auditorias</p>
-                                    <p className="mt-2 text-sm text-muted-text">Continue uma auditoria ou consulte as anteriores.</p>
-                                </Link>
-                            </div>
-                        </section>
-                        <section className="mb-8 rounded-2xl border border-ui-border bg-surface p-6 shadow-sm sm:p-8">
-                            <SecaoTitulo
-                                titulo="Minhas auditorias recentes"
-                                descricao="Auditorias abertas, em correção e registros recentes."
-                                href="/auditorias"
-                                linkTexto="Ver histórico"
-                            />
-                            <ListaAuditorias
-                                auditorias={auditoriasRecentes}
-                                vazio="Nenhuma auditoria recente encontrada."
-                                textoAcao="Abrir"
-                            />
-                        </section>
-                    </>
                 ) : null}
 
                 {!ehMaster && !ehSupervisora && !ehConsultor ? (
