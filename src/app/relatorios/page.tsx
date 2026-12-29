@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { temPermissao } from "@/lib/auth/authorization";
 import db from "@/lib/db";
+import { resolverRotaPreferencialAuditorias } from "@/lib/auditorias-v2/rota-preferencial";
 
 type Relatorio = {
     auditoria_id: string;
@@ -45,7 +46,7 @@ export default async function RelatoriosPage() {
     );
 
     if (!permitido) {
-        redirect("/auditorias");
+        redirect(await resolverRotaPreferencialAuditorias());
     }
 
     const args: string[] = [];

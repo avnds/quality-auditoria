@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { temPermissao } from "@/lib/auth/authorization";
 import db from "@/lib/db";
+import { resolverRotaPreferencialAuditorias } from "@/lib/auditorias-v2/rota-preferencial";
 import { GET as consultarAlertasDocumentais } from "@/app/api/documentos/alertas/route";
 
 type AuditoriaResumo = {
@@ -138,10 +139,12 @@ function ListaAuditorias({
     auditorias,
     vazio,
     textoAcao,
+    rotaAuditorias,
 }: {
     auditorias: AuditoriaResumo[];
     vazio: string;
     textoAcao: string;
+    rotaAuditorias: string;
 }) {
     if (auditorias.length === 0) {
         return (
@@ -179,7 +182,7 @@ function ListaAuditorias({
                             {STATUS_LABELS[auditoria.status] ?? auditoria.status}
                         </span>
                         <Link
-                            href={`/auditorias/${auditoria.id}`}
+                            href={`${rotaAuditorias}/${encodeURIComponent(auditoria.id)}`}
                             className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#22365b] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
                         >
                             {textoAcao}
@@ -334,6 +337,7 @@ export default async function Home() {
     const ehConsultor = usuario.perfil === "CONSULTOR";
 
     const podeVerAuditorias = await temPermissao(usuario.id, "auditorias.visualizar");
+    const rotaAuditorias = podeVerAuditorias ? await resolverRotaPreferencialAuditorias() : "/auditorias";
     const podeIniciarAuditoria = ehConsultor && await temPermissao(usuario.id, "auditorias.iniciar");
     const podeVerClientes = await temPermissao(usuario.id, "clientes.visualizar");
     const podeVerUsuarios = await temPermissao(usuario.id, "usuarios.visualizar");
@@ -388,7 +392,7 @@ export default async function Home() {
             { titulo: "Clientes ativos", valor: Number(clientes.rows[0]?.total ?? 0), descricao: "Clientes cadastrados", href: podeVerClientes ? "/clientes" : undefined },
             { titulo: "Lojas ativas", valor: Number(lojas.rows[0]?.total ?? 0), descricao: "Estabelecimentos cadastrados", href: podeVerClientes ? "/clientes" : undefined },
             { titulo: "Usuários ativos", valor: Number(usuariosAtivos.rows[0]?.total ?? 0), descricao: "Contas habilitadas", href: podeVerUsuarios ? "/usuarios" : undefined },
-            { titulo: "Auditorias", valor: [...totaisStatus.values()].reduce((soma, total) => soma + total, 0), descricao: "Total de auditorias registradas", href: podeVerAuditorias ? "/auditorias" : undefined },
+            { titulo: "Auditorias", valor: [...totaisStatus.values()].reduce((soma, total) => soma + total, 0), descricao: "Total de auditorias registradas", href: podeVerAuditorias ? rotaAuditorias : undefined },
         );
 
         totalAguardando = totaisStatus.get("ENVIADA") ?? 0;
@@ -581,13 +585,13 @@ export default async function Home() {
                             <SecaoTitulo
                                 titulo="Auditorias por situação"
                                 descricao="Quantidade de auditorias na situação atual."
-                                href={podeVerAuditorias ? "/auditorias" : undefined}
+                                href={podeVerAuditorias ? rotaAuditorias : undefined}
                                 linkTexto="Abrir auditorias"
                             />
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                <CartaoIndicador indicador={{ titulo: "Aguardando análise", valor: totalAguardando, descricao: "Enviadas à supervisão", href: podeVerAuditorias ? "/auditorias" : undefined }} />
-                                <CartaoIndicador indicador={{ titulo: "Em correção", valor: totalCorrecao, descricao: "Devolvidas para ajustes", href: podeVerAuditorias ? "/auditorias" : undefined }} />
-                                <CartaoIndicador indicador={{ titulo: "Em andamento", valor: totalAbertas, descricao: "Auditorias ainda abertas", href: podeVerAuditorias ? "/auditorias" : undefined }} />
+                                <CartaoIndicador indicador={{ titulo: "Aguardando análise", valor: totalAguardando, descricao: "Enviadas à supervisão", href: podeVerAuditorias ? rotaAuditorias : undefined }} />
+                                <CartaoIndicador indicador={{ titulo: "Em correção", valor: totalCorrecao, descricao: "Devolvidas para ajustes", href: podeVerAuditorias ? rotaAuditorias : undefined }} />
+                                <CartaoIndicador indicador={{ titulo: "Em andamento", valor: totalAbertas, descricao: "Auditorias ainda abertas", href: podeVerAuditorias ? rotaAuditorias : undefined }} />
                             </div>
                         </section>
 
@@ -670,11 +674,11 @@ export default async function Home() {
                                 descricao="Atalhos para as tarefas mais frequentes."
                             />
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                {podeIniciarAuditoria ? <Link href="/auditorias/nova" className="rounded-2xl bg-[#22365b] p-6 text-white shadow-sm transition hover:opacity-95">
+                                {podeIniciarAuditoria ? <Link href={`${rotaAuditorias}/nova`} className="rounded-2xl bg-[#22365b] p-6 text-white shadow-sm transition hover:opacity-95">
                                     <p className="text-lg font-bold">Iniciar auditoria</p>
                                     <p className="mt-2 text-sm text-white/80">Comece uma nova auditoria em uma loja autorizada.</p>
                                 </Link> : null}
-                                {podeVerAuditorias ? <Link href="/auditorias" className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm transition hover:shadow-md">
+                                {podeVerAuditorias ? <Link href={rotaAuditorias} className="rounded-2xl border border-ui-border bg-surface p-6 shadow-sm transition hover:shadow-md">
                                     <p className="text-lg font-bold text-heading">Minhas auditorias</p>
                                     <p className="mt-2 text-sm text-muted-text">Continue uma auditoria ou consulte as anteriores.</p>
                                 </Link> : null}
@@ -687,7 +691,7 @@ export default async function Home() {
                         <SecaoTitulo
                             titulo={ehSupervisora ? "Fila de supervisão" : "Minhas auditorias"}
                             descricao={ehSupervisora ? "Auditorias organizadas por situação." : "Priorize as correções e continue suas auditorias."}
-                            href="/auditorias"
+                            href={rotaAuditorias}
                             linkTexto="Ver todas"
                         />
                         <div className="space-y-3">
@@ -697,11 +701,11 @@ export default async function Home() {
                                     <PainelRecolhivel key={grupo.status} titulo={grupo.titulo}
                                         quantidade={grupo.total}
                                         aberto={grupo.status !== "FINALIZADA" && grupo.total > 0 && indice === gruposAuditorias.findIndex((item) => item.total > 0)}>
-                                        <ListaAuditorias auditorias={recentes}
+                                        <ListaAuditorias auditorias={recentes} rotaAuditorias={rotaAuditorias}
                                             vazio="Nenhuma auditoria recente neste status."
                                             textoAcao={ehSupervisora && grupo.status !== "ABERTA" ? "Analisar" : "Abrir"} />
                                         {grupo.total > recentes.length ? (
-                                            <Link href="/auditorias" className="mt-4 inline-block text-sm font-semibold text-[#c22a2e] dark:text-red-300 hover:underline">
+                                            <Link href={rotaAuditorias} className="mt-4 inline-block text-sm font-semibold text-[#c22a2e] dark:text-red-300 hover:underline">
                                                 Ver todas ({grupo.total})
                                             </Link>
                                         ) : null}
