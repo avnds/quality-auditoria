@@ -1,7 +1,7 @@
 // API exclusiva da execução alternativa (V2). O contrato original permanece intacto.
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
-import { RevisaoInvalida, validarItensRevisao } from "@/lib/auditorias/revisao-direcionada";
+import { RevisaoInvalida, validarSolicitacoesRevisao } from "@/lib/auditorias/revisao-direcionada";
 import { verificarItensDaVersao } from "@/lib/auditorias/revisao-direcionada-servidor";
 import { requirePermissionV2 as requirePermission } from "@/lib/auditorias-v2/autorizacao-servidor";
 import {
@@ -125,7 +125,7 @@ export async function POST(
         if (body.versaoId !== String(versao.id)) {
             return NextResponse.json({ success: false, message: "A versão mudou. Atualize a auditoria." }, { status: 409 });
         }
-        const revisao = { id: crypto.randomUUID(), itens: validarItensRevisao(body.itens) };
+        const revisao = { id: crypto.randomUUID(), itens: validarSolicitacoesRevisao(body.itens) };
         const agora = new Date().toISOString();
 
         const transacao = await db.transaction("write");

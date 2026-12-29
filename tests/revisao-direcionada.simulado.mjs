@@ -14,7 +14,7 @@ const bundle = await build({
     write: false,
 });
 const {
-    lerRevisaoDirecionada, validarItensRevisao, validarConfirmacoesRevisao,
+    lerRevisaoDirecionada, validarItensRevisao, validarConfirmacoesRevisao, validarSolicitacoesRevisao,
     verificarItensDaVersao, sqlItemEditavelNaRevisao,
 } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
 
@@ -34,6 +34,14 @@ assert.throws(() => validarConfirmacoesRevisao(revisao, revisao.id, []));
 assert.throws(() => validarConfirmacoesRevisao(revisao, revisao.id, [outroSetor]));
 assert.throws(() => validarConfirmacoesRevisao(revisao, revisao.id, [selecionado, outroItem]));
 validarConfirmacoesRevisao(revisao, revisao.id, [selecionado]);
+assert.throws(() => validarSolicitacoesRevisao([selecionado]));
+assert.throws(() => validarSolicitacoesRevisao([{ ...selecionado, comentario: "   " }]));
+assert.throws(() => validarSolicitacoesRevisao([{ ...selecionado, comentario: "a".repeat(2001) }]));
+const comComentario = validarSolicitacoesRevisao([{ ...selecionado, comentario: "  Rever foto  " }]);
+assert.deepEqual(comComentario, [{ ...selecionado, comentario: "Rever foto" }]);
+const revisaoComComentario = { id: "rodada-com-comentario", itens: comComentario };
+assert.deepEqual(lerRevisaoDirecionada(JSON.stringify(revisaoComComentario)), revisaoComComentario);
+validarConfirmacoesRevisao(revisaoComComentario, revisaoComComentario.id, [selecionado]);
 
 const db = createClient({ url: ":memory:" });
 try {

@@ -2,6 +2,7 @@
 export type ItemRevisao = {
     auditoriaSetorId: string;
     checklistItemId: string;
+    comentario?: string;
 };
 
 export type RevisaoDirecionada = {
@@ -35,11 +36,27 @@ export function validarItensRevisao(valor: unknown): ItemRevisao[] {
             !identificador(item.auditoriaSetorId) || !identificador(item.checklistItemId)) {
             throw new RevisaoInvalida("Item de revisão inválido.");
         }
-        const valido = { auditoriaSetorId: item.auditoriaSetorId, checklistItemId: item.checklistItemId };
+        const valido: ItemRevisao = { auditoriaSetorId: item.auditoriaSetorId, checklistItemId: item.checklistItemId };
+        if (item.comentario !== undefined) {
+            if (typeof item.comentario !== "string" || item.comentario.trim().length > 2000) {
+                throw new RevisaoInvalida("O comentário de revisão deve ter até 2000 caracteres.");
+            }
+            valido.comentario = item.comentario.trim();
+        }
         const chave = chaveItemRevisao(valido);
         if (chaves.has(chave)) throw new RevisaoInvalida("A lista de revisão contém itens duplicados.");
         chaves.add(chave);
         itens.push(valido);
+    }
+    return itens;
+}
+
+// Novas devoluções exigem instruções individuais. A leitura de devoluções
+// antigas e a confirmação da consultora continuam aceitando pares sem comentário.
+export function validarSolicitacoesRevisao(valor: unknown): ItemRevisao[] {
+    const itens = validarItensRevisao(valor);
+    if (itens.some(item => !item.comentario)) {
+        throw new RevisaoInvalida("Informe o comentário de cada item marcado para revisão.");
     }
     return itens;
 }

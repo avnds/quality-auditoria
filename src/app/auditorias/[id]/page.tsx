@@ -396,6 +396,21 @@ export default function ExecucaoAuditoriaPage() {
     const versaoRevisao = auditoria?.versao.id;
     const responsavelRevisao = auditoria?.pode_responder === true;
     const chavesSolicitadas = new Set(itensSolicitados.map(chaveItemRevisao));
+    const comentariosPendentes = itensSolicitados.filter(item => !item.comentario?.trim()).length;
+
+    function comentarioSolicitado(setorId: string, itemId: string) {
+        return itensSolicitados.find(item => item.auditoriaSetorId === setorId && item.checklistItemId === itemId)?.comentario ?? "";
+    }
+
+    function alterarComentarioRevisao(setorId: string, itemId: string, comentario: string) {
+        setItensSolicitados(atual => atual.map(item =>
+            item.auditoriaSetorId === setorId && item.checklistItemId === itemId ? { ...item, comentario } : item
+        ));
+    }
+
+    function comentarioDaSupervisora(setorId: string, itemId: string) {
+        return revisaoAtiva?.itens.find(item => item.auditoriaSetorId === setorId && item.checklistItemId === itemId)?.comentario;
+    }
     const chavesRevisadas = new Set(confirmacoesRevisao?.id === revisaoAtualId ? confirmacoesRevisao?.itens.map(chaveItemRevisao) : []);
     const todosRevisados = !revisaoAtiva || revisaoAtiva.itens.every(item => chavesRevisadas.has(chaveItemRevisao(item)));
 
@@ -404,7 +419,7 @@ export default function ExecucaoAuditoriaPage() {
     }
 
     function alternarSolicitacao(setorId: string, itemId: string, marcar: boolean) {
-        const item = { auditoriaSetorId: setorId, checklistItemId: itemId };
+        const item = { auditoriaSetorId: setorId, checklistItemId: itemId, comentario: "" };
         const chave = chaveItemRevisao(item);
         setItensSolicitados(atual => marcar ? [...atual.filter(i => chaveItemRevisao(i) !== chave), item] : atual.filter(i => chaveItemRevisao(i) !== chave));
     }
@@ -1895,6 +1910,10 @@ export default function ExecucaoAuditoriaPage() {
             alert("Selecione pelo menos um item para revisão.");
             return;
         }
+        if (comentariosPendentes > 0) {
+            alert("Informe um comentário para cada item marcado antes de devolver.");
+            return;
+        }
         const motivo = window.prompt(
             "Informe o motivo da devolução para correção:"
         );
@@ -2603,6 +2622,7 @@ export default function ExecucaoAuditoriaPage() {
                 {auditoria.pode_solicitar_revisao === true && auditoria.versao.status === "ENVIADA" && (
                     <section className="mb-6 rounded-xl border border-ui-border bg-surface p-4">
                         <p className="font-semibold text-heading">{itensSolicitados.length} item(ns) selecionado(s) para revisão</p>
+                        {comentariosPendentes > 0 && <p className="mt-1 text-sm text-muted-text">{comentariosPendentes} item(ns) ainda sem comentário.</p>}
                     </section>
                 )}
 
@@ -2817,6 +2837,27 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                 onChange={event => alternarSolicitacao(setor.auditoria_setor_id, item.id, event.target.checked)} />
                                                                                             Solicitar revisão deste item
                                                                                         </label>
+                                                                                    )}
+                                                                                    {auditoria.pode_solicitar_revisao === true && auditoria.versao.status === "ENVIADA" &&
+                                                                                        chavesSolicitadas.has(chaveItemRevisao({ auditoriaSetorId: setor.auditoria_setor_id, checklistItemId: item.id })) && (
+                                                                                        <label className="mt-2 block rounded-lg border border-ui-border bg-surface p-3">
+                                                                                            <span className="text-sm font-semibold text-foreground">Comentário da revisão (obrigatório)</span>
+                                                                                            <textarea
+                                                                                                className="mt-2 block w-full rounded-lg border border-ui-border bg-surface p-3 text-sm text-foreground"
+                                                                                                rows={3}
+                                                                                                maxLength={2000}
+                                                                                                required
+                                                                                                placeholder="Informe o que precisa ser corrigido neste item."
+                                                                                                value={comentarioSolicitado(setor.auditoria_setor_id, item.id)}
+                                                                                                onChange={event => alterarComentarioRevisao(setor.auditoria_setor_id, item.id, event.target.value)}
+                                                                                            />
+                                                                                        </label>
+                                                                                    )}
+                                                                                    {comentarioDaSupervisora(setor.auditoria_setor_id, item.id) && (
+                                                                                        <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950">
+                                                                                            <p className="text-sm font-semibold text-amber-900 dark:text-amber-300">Solicitação da supervisora</p>
+                                                                                            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">{comentarioDaSupervisora(setor.auditoria_setor_id, item.id)}</p>
+                                                                                        </div>
                                                                                     )}
 
 
@@ -3134,7 +3175,7 @@ export default function ExecucaoAuditoriaPage() {
                         <button
                             type="button"
                             onClick={devolverParaCorrecao}
-                            disabled={auditoria.pode_solicitar_revisao !== true || itensSolicitados.length === 0}
+                            disabled={auditoria.pode_solicitar_revisao !== true || itensSolicitados.length === 0 || comentariosPendentes > 0}
                             className="min-h-[44px] rounded-lg border border-[#c22a2e] px-6 py-3 text-sm font-semibold text-[#c22a2e] dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950"
                         >
                             Devolver para correção ({itensSolicitados.length})
