@@ -1,3 +1,4 @@
+import type { ConfirmacoesRevisaoLocal } from "@/lib/auditorias/revisao-direcionada";
 // Persistência local exclusiva da execução de auditorias.
 // Não armazena credenciais nem concede autorização para sincronizar.
 export type EscopoOffline = {
@@ -30,6 +31,7 @@ export type RegistroOffline = {
     evidencias: EvidenciaOffline[];
     atualizadoEm: number;
     snapshot?: unknown;
+    confirmacoesRevisao?: ConfirmacoesRevisaoLocal;
 };
 
 const BANCO = "quality-auditorias-offline";

@@ -1,6 +1,7 @@
 // API exclusiva da execução alternativa (V2). O contrato original permanece intacto.
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
+import { lerRevisaoDirecionada } from "@/lib/auditorias/revisao-direcionada";
 import { responsaveisHistoricosDoSetor } from "@/lib/auditorias/responsaveis";
 import { requirePermissionV2 as requirePermission } from "@/lib/auditorias-v2/autorizacao-servidor";
 import {
@@ -59,7 +60,8 @@ export async function GET(
                     av.numero AS versao_numero,
                     av.status AS versao_status,
                     av.criada_em AS versao_criada_em,
-                    av.motivo_devolucao AS motivo_devolucao
+                    av.motivo_devolucao AS motivo_devolucao,
+                    av.revisao_direcionada
 
                 FROM auditorias a
 
@@ -114,6 +116,8 @@ export async function GET(
         }
 
         const auditoria = auditoriaResult.rows[0];
+        const revisao = String(auditoria.versao_status) === "EM_CORRECAO"
+            ? lerRevisaoDirecionada(auditoria.revisao_direcionada) : null;
 
         const evidenciasResult = await db.execute({
             sql: `
@@ -441,9 +445,10 @@ export async function GET(
                 resultadosGerais.percentual < 60;
         }
 
-        const [permissaoResponder, permissaoEstrutura] = await Promise.all([
+        const [permissaoResponder, permissaoEstrutura, permissaoFinalizar] = await Promise.all([
             requirePermission("auditorias.responder"),
             requirePermission("auditorias.iniciar"),
+            requirePermission("auditorias.finalizar"),
         ]);
 
         return NextResponse.json({
@@ -451,7 +456,8 @@ export async function GET(
             auditoria: {
                 usuario_perfil: usuario.perfil,
                 usuario_id: String(usuario.id),
-                pode_editar_estrutura: permissaoEstrutura.autorizado &&
+                pode_solicitar_revisao: usuario.perfil === "SUPERVISORA" && permissaoFinalizar.autorizado,
+                pode_editar_estrutura: revisao === null && permissaoEstrutura.autorizado &&
                     (usuario.perfil === "MASTER" || usuario.perfil === "SUPERVISORA" ||
                         (usuario.perfil === "CONSULTOR" && String(auditoria.auditor_id) === String(usuario.id))),
                 pode_responder: permissaoResponder.autorizado && String(auditoria.auditor_id) === String(usuario.id),
@@ -501,6 +507,7 @@ export async function GET(
                         ),
 
                 versao: {
+                    revisao_direcionada: revisao,
                     id: String(
                         auditoria.auditoria_versao_id
                     ),

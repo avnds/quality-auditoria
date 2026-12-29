@@ -45,7 +45,7 @@ async function contexto(executor: Executor, id: string, usuario: Usuario) {
         sql: `
             SELECT a.id, a.loja_id, a.auditor_id, a.gerente_loja_nome,
                    a.gerente_setor_nome, a.encarregado_nome,
-                   av.id AS versao_id, av.status
+                   av.id AS versao_id, av.status, av.revisao_direcionada
             FROM auditorias a JOIN auditoria_versoes av ON av.auditoria_id = a.id
             WHERE a.id = ?
               AND av.numero = (SELECT MAX(numero) FROM auditoria_versoes WHERE auditoria_id = a.id)
@@ -63,6 +63,9 @@ async function contexto(executor: Executor, id: string, usuario: Usuario) {
     }
     if (!["ABERTA", "EM_CORRECAO"].includes(String(atual.status))) {
         throw new Falha("A estrutura só pode ser alterada enquanto a auditoria estiver aberta ou em correção.", 409);
+    }
+    if (String(atual.status) === "EM_CORRECAO" && atual.revisao_direcionada !== null) {
+        throw new Falha("A estrutura não pode ser alterada durante uma revisão direcionada.", 409);
     }
     return atual;
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { createClient } from "@libsql/client";
 import { createRequire } from "node:module";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const require=createRequire(import.meta.url);
@@ -27,12 +27,15 @@ await db.batch([
     "INSERT INTO evidencias VALUES ('f2','r','https://mock.invalid/privado')",
     "INSERT INTO evidencias VALUES ('historica','r-antiga','https://mock.invalid/compartilhado')",
 ],"write");
+await db.execute(await readFile("src/lib/db/migrations/20261229_01_revisao_direcionada.sql", "utf8"));
 globalThis.testRespostaDB=db;
 const removidas=[];
 globalThis.testRemover=uri=>removidas.push(uri);
+globalThis.testPerfilRevisao="MASTER";
 const stubs={
     "@/lib/db":"export default globalThis.testRespostaDB",
-    "@/lib/auditorias-v2/autorizacao-servidor":"export async function requirePermissionV2(){return {autorizado:true,usuario:{id:'u',perfil:'MASTER'}}}",
+    "@/lib/auditorias-v2/autorizacao-servidor":"export async function requirePermissionV2(){return {autorizado:true,usuario:{id:'u',perfil:globalThis.testPerfilRevisao}}}",
+    "@/lib/auth/require-permission":"export async function requirePermission(){return {autorizado:true,usuario:{id:'u',perfil:globalThis.testPerfilRevisao}}}",
     "next/server":"export const NextResponse={json:(d,o)=>Response.json(d,o)}",
     "@vercel/blob":"export async function del(uri){globalThis.testRemover(uri)}",
     "@/lib/desktop/salvar-evidencia-local":"export function removerEvidenciaLocal(id){globalThis.testRemover('desktop:evidencia:'+id)}",
@@ -81,7 +84,7 @@ globalThis.testRespostaDB={
 const validacaoBundle=await build({entryPoints:["src/app/api/auditorias-alternativo/[id]/enviar-validacao/route.ts"],bundle:true,write:false,platform:"node",format:"cjs",tsconfig:"tsconfig.json",plugins:[{name:"isolamento",setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(stubs,a.path)?{path:a.path,namespace:"stub"}:null);b.onLoad({filter:/.*/,namespace:"stub"},a=>({contents:stubs[a.path]}));}}]});
 const validacao={exports:{}};
 new Function("module","exports","require",validacaoBundle.outputFiles[0].text)(validacao,validacao.exports,require);
-const enviarValidacao=()=>validacao.exports.POST(new Request("http://teste.invalid/api/auditorias-alternativo/a/enviar-validacao",{method:"POST"}),{params:Promise.resolve({id:"a"})});
+const enviarValidacao=(body)=>validacao.exports.POST(new Request("http://teste.invalid/api/auditorias-alternativo/a/enviar-validacao",{method:"POST",...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})}),{params:Promise.resolve({id:"a"})});
 const status=async()=>(await db.execute("SELECT status FROM auditoria_versoes WHERE id='v'")).rows[0].status;
 for(const q of [
     "UPDATE auditoria_respostas SET resultado='NAO_CONFORME', observacao='obs' WHERE id='r'",
@@ -97,6 +100,61 @@ for(const q of [
 assert.equal((await enviarValidacao()).status,200);
 assert.equal(await status(),"ENVIADA");
 assert.equal((await db.execute("SELECT COUNT(*) AS n FROM auditoria_historico")).rows[0].n,1);
+// Fluxo real, alternando os motores e mantendo a mesma versão.
+await db.batch([
+    "ALTER TABLE auditoria_versoes ADD COLUMN motivo_devolucao TEXT",
+    "ALTER TABLE auditoria_historico ADD COLUMN criado_em TEXT",
+    "INSERT INTO checklist_itens VALUES ('i2','sec',1,2)",
+    "INSERT INTO auditoria_respostas VALUES ('r2','s','i2','CONFORME',NULL,CURRENT_TIMESTAMP)",
+], "write");
+async function handler(motor, acao) {
+    const res = await build({entryPoints:[`src/app/api/${motor}/[id]/${acao}/route.ts`],bundle:true,write:false,platform:"node",format:"cjs",tsconfig:"tsconfig.json",plugins:[{name:"isolamento",setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(stubs,a.path)?{path:a.path,namespace:"stub"}:null);b.onLoad({filter:/.*/,namespace:"stub"},a=>({contents:stubs[a.path]}));}}]});
+    const m={exports:{}};
+    new Function("module","exports","require",res.outputFiles[0].text)(m,m.exports,require);
+    return body=>m.exports.POST(new Request("http://teste.invalid",{method:"POST",...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})}),{params:Promise.resolve({id:"a"})});
+}
+const devolverV2=await handler("auditorias-alternativo","devolver");
+const devolverV1=await handler("auditorias","devolver");
+const respostaV1=await handler("auditorias","respostas");
+const respostaV2=await handler("auditorias-alternativo","respostas");
+const validarV1=await handler("auditorias","enviar-validacao");
+const item={auditoriaSetorId:"s",checklistItemId:"i"};
+const outro={auditoriaSetorId:"s",checklistItemId:"i2"};
+const motivo={motivo:"Revisar registro",versaoId:"v"};
+assert.equal((await devolverV2({...motivo,itens:[item]})).status,403);
+globalThis.testPerfilRevisao="SUPERVISORA";
+assert.equal((await devolverV2({...motivo,itens:[]})).status,400);
+assert.equal((await devolverV2({...motivo,itens:[{...item,auditoriaSetorId:"externo"}]})).status,400);
+assert.equal(await status(),"ENVIADA");
+const retorno=await devolverV2({...motivo,itens:[item]});
+assert.equal(retorno.status,200);
+const revisao=(await retorno.json()).revisaoDirecionada;
+assert.deepEqual(revisao.itens,[item]);
+assert.equal(await status(),"EM_CORRECAO");
+globalThis.testPerfilRevisao="MASTER";
+for (const responder of [respostaV1,respostaV2]) {
+    assert.equal((await responder({...outro,resultado:"PARCIALMENTE_CONFORME",observacao:"Não alterar"})).status,409);
+    assert.equal((await responder({...item,resultado:"PARCIALMENTE_CONFORME",observacao:"Revisado"})).status,200);
+}
+assert.equal((await db.execute("SELECT resultado FROM auditoria_respostas WHERE id='r2'")).rows[0].resultado,"CONFORME");
+for (const validar of [validarV1,enviarValidacao]) {
+    assert.equal((await validar()).status,400);
+    assert.equal((await validar({revisaoId:"antiga",itensRevisados:[item]})).status,409);
+    assert.equal((await validar({revisaoId:revisao.id,itensRevisados:[outro]})).status,409);
+}
+assert.equal((await validarV1({revisaoId:revisao.id,itensRevisados:[item]})).status,200);
+assert.equal(await status(),"ENVIADA");
+globalThis.testPerfilRevisao="SUPERVISORA";
+const segunda=await devolverV1({...motivo,itens:[outro]});
+assert.equal(segunda.status,200);
+const nova=(await segunda.json()).revisaoDirecionada;
+assert.notEqual(nova.id,revisao.id);
+globalThis.testPerfilRevisao="MASTER";
+assert.equal((await enviarValidacao({revisaoId:revisao.id,itensRevisados:[item]})).status,409);
+assert.equal((await respostaV2({...item,resultado:"CONFORME",observacao:""})).status,409);
+assert.equal((await enviarValidacao({revisaoId:nova.id,itensRevisados:[outro]})).status,200);
+assert.equal(await status(),"ENVIADA");
+console.log("PASS: devolução V2 e reenvio V1, devolução V1 e reenvio V2, bloqueio de itens não marcados em ambos, validação de rodada e confirmação obrigatória.");
 db.close();
 await rm(pasta,{recursive:true,force:true});
 console.log("PASS: envio V2 revalida respostas, observações e fotos dentro da transação; alteração concorrente não fecha auditoria inválida.");

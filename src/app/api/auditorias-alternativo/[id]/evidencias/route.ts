@@ -4,6 +4,7 @@ import { abrirArquivoDesktop } from "@/lib/desktop/abrir-arquivo-local";
 import { del, get, head, put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
+import { sqlItemEditavelNaRevisao } from "@/lib/auditorias/revisao-direcionada-servidor";
 import { requirePermissionV2 as requirePermission } from "@/lib/auditorias-v2/autorizacao-servidor";
 import {
     forbiddenResponse,
@@ -533,8 +534,11 @@ export async function POST(
                         ON aus.id =
                            ar.auditoria_setor_id
 
+                    INNER JOIN auditoria_versoes av ON av.id = aus.auditoria_versao_id
+
                     WHERE ar.id = ?
                       AND aus.auditoria_versao_id = ?
+                      AND ${sqlItemEditavelNaRevisao("av", "aus.id", "ar.checklist_item_id")}
 
                     LIMIT 1
                 `,
@@ -634,6 +638,7 @@ export async function POST(
                           WHERE ar.id = ?
                             AND av.id = ?
                             AND av.status IN ('ABERTA', 'EM_CORRECAO')
+                            AND ${sqlItemEditavelNaRevisao("av", "aus.id", "ar.checklist_item_id")}
                             AND a.auditor_id = ?
                             AND ar.resultado IN ('NAO_CONFORME', 'PARCIALMENTE_CONFORME')
                             AND (SELECT COUNT(*) FROM evidencias e WHERE e.resposta_id = ar.id) < 2
@@ -687,6 +692,7 @@ export async function POST(
                     WHERE ar.id = ?
                       AND av.id = ?
                       AND av.status IN ('ABERTA', 'EM_CORRECAO')
+                            AND ${sqlItemEditavelNaRevisao("av", "aus.id", "ar.checklist_item_id")}
                       AND a.auditor_id = ?
                       AND ar.resultado IN ('NAO_CONFORME', 'PARCIALMENTE_CONFORME')
                       AND (SELECT COUNT(*) FROM evidencias e WHERE e.resposta_id = ar.id) < 2
@@ -981,8 +987,11 @@ export async function PUT(
                         ON aus.id =
                            ar.auditoria_setor_id
 
+                    INNER JOIN auditoria_versoes av ON av.id = aus.auditoria_versao_id
+
                     WHERE e.id = ?
                       AND aus.auditoria_versao_id = ?
+                      AND ${sqlItemEditavelNaRevisao("av", "aus.id", "ar.checklist_item_id")}
 
                     LIMIT 1
                 `,
@@ -1084,6 +1093,7 @@ export async function PUT(
                                 WHERE ar.id = evidencias.resposta_id
                                   AND av.id = ?
                                   AND av.status IN ('ABERTA', 'EM_CORRECAO')
+                            AND ${sqlItemEditavelNaRevisao("av", "aus.id", "ar.checklist_item_id")}
                                   AND a.auditor_id = ?
                                   AND ar.resultado IN ('NAO_CONFORME', 'PARCIALMENTE_CONFORME')
                             )`,
@@ -1132,6 +1142,7 @@ export async function PUT(
                       WHERE ar.id = evidencias.resposta_id
                         AND av.id = ?
                         AND av.status IN ('ABERTA', 'EM_CORRECAO')
+                            AND ${sqlItemEditavelNaRevisao("av", "aus.id", "ar.checklist_item_id")}
                         AND a.auditor_id = ?
                         AND ar.resultado IN ('NAO_CONFORME', 'PARCIALMENTE_CONFORME')
                   )

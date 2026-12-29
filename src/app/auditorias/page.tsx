@@ -229,9 +229,7 @@ export default async function AuditoriasPage() {
                                                         </td>
 
                                                         <td className="px-6 py-4 text-sm font-medium text-foreground">
-                                                            {String(
-                                                                auditoria.status
-                                                            )}
+                                                            {ehConsultor && String(auditoria.status) === "EM_CORRECAO" ? "Devolvida para correção" : String(auditoria.status)}
                                                         </td>
 
                                                         <td className="px-6 py-4 text-right">
@@ -288,9 +286,7 @@ export default async function AuditoriasPage() {
                                                         </div>
 
                                                         <div className="font-medium text-foreground">
-                                                            {String(
-                                                                auditoria.status
-                                                            )}
+                                                            {ehConsultor && String(auditoria.status) === "EM_CORRECAO" ? "Devolvida para correção" : String(auditoria.status)}
                                                         </div>
                                                     </div>
 

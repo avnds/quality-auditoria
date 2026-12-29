@@ -534,7 +534,7 @@ export default async function Home() {
         { status: "EM_CORRECAO", titulo: "Em correção", total: totalCorrecao },
         { status: "ABERTA", titulo: "Em andamento", total: totalAbertas },
     ] : [
-        { status: "EM_CORRECAO", titulo: "Em correção", total: totalCorrecao },
+        { status: "EM_CORRECAO", titulo: "Devolvida para correção", total: totalCorrecao },
         { status: "DEVOLVIDA", titulo: "Devolvidas", total: totalDevolvidas },
         { status: "ABERTA", titulo: "Em andamento", total: totalAbertas },
         { status: "ENVIADA", titulo: "Aguardando análise", total: totalAguardando },

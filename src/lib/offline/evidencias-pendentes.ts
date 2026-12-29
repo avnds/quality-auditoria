@@ -1,3 +1,4 @@
+import { removerConfirmacaoItem } from "@/lib/auditorias/revisao-direcionada";
 import { atualizarRegistroOffline, lerRegistroOffline, type EscopoOffline, type EvidenciaOffline } from "./registro-auditoria";
 
 import { fotoEmEnvio, limparDiagnosticoFoto } from "./diagnostico-fotos";
@@ -34,7 +35,7 @@ export async function registrarEvidenciaPendente(
             }
             if (ids.size >= 2) throw new Error("Limite de duas fotografias por item atingido.");
         }
-        return { ...atual, evidencias: [...atual.evidencias, operacao] };
+        return { ...atual, ...(atual.confirmacoesRevisao ? { confirmacoesRevisao: removerConfirmacaoItem(atual.confirmacoesRevisao, alteracao.itemId) } : {}), evidencias: [...atual.evidencias, operacao] };
     });
     return operacao;
 }

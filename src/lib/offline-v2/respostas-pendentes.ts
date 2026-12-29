@@ -1,3 +1,4 @@
+import { removerConfirmacaoItem } from "@/lib/auditorias/revisao-direcionada";
 import {
     atualizarRegistroOffline,
     lerRegistroOffline,
@@ -34,6 +35,7 @@ export async function registrarRespostaPendente(
         }
         return {
             ...atual,
+            ...(atual.confirmacoesRevisao ? { confirmacoesRevisao: removerConfirmacaoItem(atual.confirmacoesRevisao, resposta.itemId) } : {}),
             respostas: { ...atual.respostas, [chaveResposta(resposta)]: resposta },
             evidencias: removerFotos ? atual.evidencias.filter(e => e.itemId !== resposta.itemId) : atual.evidencias,
         };

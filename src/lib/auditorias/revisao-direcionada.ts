@@ -84,3 +84,13 @@ export function validarConfirmacoesRevisao(
         throw new RevisaoInvalida("Confirme a revisão de todos os itens solicitados antes de reenviar.");
     }
 }
+
+export type ConfirmacoesRevisaoLocal = { id: string; itens: ItemRevisao[] };
+
+export function removerConfirmacaoItem(
+    confirmacoes: ConfirmacoesRevisaoLocal | undefined,
+    itemId: string,
+): ConfirmacoesRevisaoLocal | undefined {
+    if (!confirmacoes) return undefined;
+    return { ...confirmacoes, itens: confirmacoes.itens.filter(item => item.checklistItemId !== itemId) };
+}
