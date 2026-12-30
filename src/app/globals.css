@@ -78,3 +78,14 @@ html[data-theme="dark"] body > main,
 html[data-theme="dark"] body > main > main {
   background-color: var(--background);
 }
+
+/* Evita o zoom automático ao focar campos no iOS, sem bloquear o zoom manual.
+   Fora das camadas do Tailwind para prevalecer sobre text-sm/text-xs. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+    font-size: max(16px, 1em);
+  }
+}
