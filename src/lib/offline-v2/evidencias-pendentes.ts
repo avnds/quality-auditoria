@@ -1,3 +1,4 @@
+import { removerConfirmacaoItem } from "@/lib/auditorias/revisao-direcionada";
 import { atualizarRegistroOffline, lerRegistroOffline, prepararBytesFotografia, type BytesFotografia, type EscopoOffline, type EvidenciaOffline } from "./registro-auditoria";
 import { fotoEmEnvio, limparDiagnosticoFoto, refletirContadoresFoto, lerDiagnosticoFoto } from "./diagnostico-fotos";
 import { solicitarPersistenciaOffline } from "./persistencia";
@@ -44,7 +45,7 @@ export async function registrarEvidenciaPendente(
             }
             if (ids.size >= 2) throw new Error("Limite de duas fotografias por item atingido.");
         }
-        return { ...atual, evidencias: [...atual.evidencias, operacao] };
+        return { ...atual, ...(atual.confirmacoesRevisao ? { confirmacoesRevisao: removerConfirmacaoItem(atual.confirmacoesRevisao, alteracao.itemId) } : {}), evidencias: [...atual.evidencias, operacao] };
     }, { gravar: { operacaoId: operacao.operacaoId, arquivo: bytes, permitirRepeticao: !!idCaptura } });
     const salvo = registro.evidencias.find(e => e.operacaoId === operacao.operacaoId)!;
     // Não crie outro Blob após o commit: uma falha nessa etapa não deve parecer falha de gravação.

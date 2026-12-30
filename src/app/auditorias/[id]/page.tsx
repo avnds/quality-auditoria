@@ -1,6 +1,7 @@
 
 "use client";
 
+import { chaveItemRevisao, validarConfirmacoesRevisao, type ItemRevisao, type RevisaoDirecionada, type ConfirmacoesRevisaoLocal } from "@/lib/auditorias/revisao-direcionada";
 import ResponsaveisSetor from "@/app/components/ResponsaveisSetor";
 import { confirmarExclusaoEvidencias } from "@/lib/auditorias/confirmar-exclusao-evidencias";
 import EditarEstruturaAuditoria from "@/app/components/EditarEstruturaAuditoria";
@@ -12,7 +13,7 @@ import { EVENTO_DIAGNOSTICO_FOTO, PREFIXO_DIAGNOSTICO_FOTO, lerDiagnosticoFoto, 
 import { listarRespostasPendentes } from "@/lib/offline/respostas-pendentes";
 import { registrarRespostaPendente, confirmarRespostaSincronizada } from "@/lib/offline/respostas-pendentes";
 import { registrarEvidenciaPendente, confirmarEvidenciaSincronizada, reenfileirarEvidenciaPendente } from "@/lib/offline/evidencias-pendentes";
-import { guardarSnapshotOffline, lerRegistroOffline, type RespostaOffline } from "@/lib/offline/registro-auditoria";
+import { guardarSnapshotOffline, lerRegistroOffline, atualizarRegistroOffline, type RespostaOffline } from "@/lib/offline/registro-auditoria";
 import { useParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -305,6 +306,7 @@ type Auditoria = {
     usuario_perfil: string;
     usuario_id: string;
     pode_responder: boolean;
+    pode_solicitar_revisao?: boolean;
     pode_editar_estrutura?: boolean;
     encarregado_nome: string | null;
     gerente_setor_nome: string | null;
@@ -316,6 +318,7 @@ type Auditoria = {
         status: string;
         criada_em: string;
         motivo_devolucao: string | null;
+        revisao_direcionada?: RevisaoDirecionada | null;
     };
     setores: Setor[];
 };
@@ -381,6 +384,121 @@ export default function ExecucaoAuditoriaPage() {
         | { tipo: "substituir"; itemId: string; evidencia: Evidencia }
         | null
     >(null);
+
+    const [itensSolicitados, setItensSolicitados] = useState<ItemRevisao[]>([]);
+    const [confirmacoesRevisao, setConfirmacoesRevisao] = useState<ConfirmacoesRevisaoLocal | null>(null);
+    const [gravandoRevisao, setGravandoRevisao] = useState(false);
+    const revisaoGravandoRef = useRef(0);
+    const revisaoAtiva = auditoria?.versao.status === "EM_CORRECAO" ? auditoria.versao.revisao_direcionada ?? null : null;
+    const ocultarNaoMarcados = !!revisaoAtiva && (auditoria?.usuario_perfil === "CONSULTOR" || auditoria?.pode_responder === true);
+    const revisaoAtualId = revisaoAtiva?.id;
+    const usuarioRevisao = auditoria?.usuario_id;
+    const versaoRevisao = auditoria?.versao.id;
+    const responsavelRevisao = auditoria?.pode_responder === true;
+    const chavesSolicitadas = new Set(itensSolicitados.map(chaveItemRevisao));
+    const comentariosPendentes = itensSolicitados.filter(item => !item.comentario?.trim()).length;
+
+    function comentarioSolicitado(setorId: string, itemId: string) {
+        return itensSolicitados.find(item => item.auditoriaSetorId === setorId && item.checklistItemId === itemId)?.comentario ?? "";
+    }
+
+    function alterarComentarioRevisao(setorId: string, itemId: string, comentario: string) {
+        setItensSolicitados(atual => atual.map(item =>
+            item.auditoriaSetorId === setorId && item.checklistItemId === itemId ? { ...item, comentario } : item
+        ));
+    }
+
+    function comentarioDaSupervisora(setorId: string, itemId: string) {
+        return revisaoAtiva?.itens.find(item => item.auditoriaSetorId === setorId && item.checklistItemId === itemId)?.comentario;
+    }
+    const chavesRevisadas = new Set(confirmacoesRevisao?.id === revisaoAtualId ? confirmacoesRevisao?.itens.map(chaveItemRevisao) : []);
+    const todosRevisados = !revisaoAtiva || revisaoAtiva.itens.every(item => chavesRevisadas.has(chaveItemRevisao(item)));
+
+    function itemSolicitado(setorId: string, itemId: string) {
+        return revisaoAtiva?.itens.some(item => item.auditoriaSetorId === setorId && item.checklistItemId === itemId) ?? false;
+    }
+
+    function alternarSolicitacao(setorId: string, itemId: string, marcar: boolean) {
+        const item = { auditoriaSetorId: setorId, checklistItemId: itemId, comentario: "" };
+        const chave = chaveItemRevisao(item);
+        setItensSolicitados(atual => marcar ? [...atual.filter(i => chaveItemRevisao(i) !== chave), item] : atual.filter(i => chaveItemRevisao(i) !== chave));
+    }
+
+    useEffect(() => {
+        setItensSolicitados([]);
+    }, [id, versaoRevisao, auditoria?.versao.status]);
+
+    useEffect(() => {
+        setConfirmacoesRevisao(null);
+        if (!revisaoAtualId || !usuarioRevisao || !versaoRevisao || !responsavelRevisao) return;
+        const escopo = { usuarioId: usuarioRevisao, auditoriaId: id, versaoId: versaoRevisao };
+        let ativo = true;
+        let leitura = 0;
+        const carregar = async () => {
+            const atual = ++leitura;
+            try {
+                const registro = await lerRegistroOffline(escopo);
+                if (ativo && atual === leitura) setConfirmacoesRevisao(registro?.confirmacoesRevisao?.id === revisaoAtualId ? registro.confirmacoesRevisao : null);
+            } catch {
+                if (ativo && atual === leitura) setConfirmacoesRevisao(null);
+            }
+        };
+        void carregar();
+        const evento = (e: Event) => {
+            const escopoEvento = (e as CustomEvent).detail;
+            if (escopoEvento?.usuarioId === usuarioRevisao && escopoEvento?.auditoriaId === id && escopoEvento?.versaoId === versaoRevisao) void carregar();
+        };
+        window.addEventListener("quality:offline:registro-alterado", evento);
+        return () => { ativo = false; window.removeEventListener("quality:offline:registro-alterado", evento); };
+    }, [revisaoAtualId, usuarioRevisao, versaoRevisao, responsavelRevisao, id]);
+
+    useEffect(() => {
+        if (revisaoAtiva && ocultarNaoMarcados) {
+            setSetoresAbertos(Object.fromEntries(revisaoAtiva.itens.map(item => [item.auditoriaSetorId, true])));
+        }
+    }, [revisaoAtualId, ocultarNaoMarcados]);
+
+    async function confirmarItemRevisao(setorId: string, itemId: string, confirmar: boolean) {
+        if (!auditoria || !revisaoAtiva || !podeEditarAuditoria(itemId) || !itemSolicitado(setorId, itemId)) return;
+        if (confirmar && (!respostas[itemId] ||
+            (["NAO_CONFORME", "PARCIALMENTE_CONFORME"].includes(respostas[itemId]) && !observacoes[itemId]?.trim()))) {
+            alert("Preencha a resposta e a observação obrigatória antes de confirmar a revisão.");
+            return;
+        }
+        const revisaoId = revisaoAtiva.id;
+        const item = { auditoriaSetorId: setorId, checklistItemId: itemId };
+        const chave = chaveItemRevisao(item);
+        revisaoGravandoRef.current++;
+        setGravandoRevisao(true);
+        try {
+            const registro = await atualizarRegistroOffline({ usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id }, atual => {
+                const anteriores = atual.confirmacoesRevisao?.id === revisaoId ? atual.confirmacoesRevisao.itens : [];
+                const itens = anteriores.filter(i => chaveItemRevisao(i) !== chave);
+                return { ...atual, confirmacoesRevisao: { id: revisaoId, itens: confirmar ? [...itens, item] : itens } };
+            });
+            setConfirmacoesRevisao(registro.confirmacoesRevisao ?? null);
+        } catch (error) {
+            setConfirmacoesRevisao(null);
+            alert(error instanceof Error ? error.message : "Não foi possível salvar a confirmação de revisão.");
+        } finally {
+            revisaoGravandoRef.current--;
+            setGravandoRevisao(revisaoGravandoRef.current > 0);
+        }
+    }
+
+    function invalidarConfirmacaoRevisao(itemId: string) {
+        if (!revisaoAtiva) return;
+        const item = revisaoAtiva.itens.find(i => i.checklistItemId === itemId);
+        if (!item || !chavesRevisadas.has(chaveItemRevisao(item))) return;
+        setConfirmacoesRevisao(atual => atual ? { ...atual, itens: atual.itens.filter(i => i.checklistItemId !== itemId) } : atual);
+        void confirmarItemRevisao(item.auditoriaSetorId, itemId, false);
+    }
+
+    function dadosReenvio(confirmacoes: ConfirmacoesRevisaoLocal | undefined) {
+        if (!revisaoAtiva) return {};
+        validarConfirmacoesRevisao(revisaoAtiva, confirmacoes?.id, confirmacoes?.itens);
+        return { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revisaoId: revisaoAtiva.id, itensRevisados: confirmacoes!.itens }) };
+    }
 
     function dispositivoMovel() {
         return window.matchMedia("(max-width: 767px) and (pointer: coarse)").matches;
@@ -1035,7 +1153,7 @@ export default function ExecucaoAuditoriaPage() {
         resultado: Resultado,
         observacao: string
     ) {
-        if (!podeEditarAuditoria() || !auditoria) return;
+        if (!podeEditarAuditoria(itemId) || !auditoria) return;
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         let pendente: RespostaOffline | undefined;
         setSalvando((estadoAtual) => ({
@@ -1173,7 +1291,8 @@ export default function ExecucaoAuditoriaPage() {
     }
 
     async function cancelarFotoPendente(operacaoId: string, itemId: string) {
-        if (!auditoria || !podeEditarAuditoria() || acoesFotoPendente[operacaoId]) return;
+        invalidarConfirmacaoRevisao(itemId);
+        if (!auditoria || !podeEditarAuditoria(itemId) || acoesFotoPendente[operacaoId]) return;
         if (!window.confirm("Cancelar esta fotografia pendente? Se o envio já tiver sido concluído, a fotografia será preservada no servidor.")) return;
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         setAcoesFotoPendente(atual => ({ ...atual, [operacaoId]: true }));
@@ -1221,7 +1340,8 @@ export default function ExecucaoAuditoriaPage() {
         itemId: string,
         origem?: "camera" | "arquivo"
     ) {
-        if (!podeEditarAuditoria() || !auditoria || confirmandoExclusao.current.has(itemId)) return;
+        invalidarConfirmacaoRevisao(itemId);
+        if (!podeEditarAuditoria(itemId) || !auditoria || confirmandoExclusao.current.has(itemId)) return;
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         const respostaId = respostaIds[itemId];
 
@@ -1409,7 +1529,8 @@ export default function ExecucaoAuditoriaPage() {
         itemId: string,
         origem?: "camera" | "arquivo"
     ) => {
-        if (!podeEditarAuditoria() || !auditoria || confirmandoExclusao.current.has(itemId)) return;
+        invalidarConfirmacaoRevisao(itemId);
+        if (!podeEditarAuditoria(itemId) || !auditoria || confirmandoExclusao.current.has(itemId)) return;
         const escopo = { usuarioId: auditoria.usuario_id, auditoriaId: id, versaoId: auditoria.versao.id };
         if (!origem && dispositivoMovel()) {
             setPerguntarCopiaFoto(false);
@@ -1631,6 +1752,7 @@ export default function ExecucaoAuditoriaPage() {
     }
 
     async function enviarParaValidacao() {
+        if (revisaoGravandoRef.current || !todosRevisados) { alert("Confirme a revisão de todos os itens solicitados."); return; }
         if (!auditoria || !podeEditarAuditoria()) {
             return;
         }
@@ -1679,7 +1801,7 @@ export default function ExecucaoAuditoriaPage() {
                     Object.keys(registro?.respostas ?? {}).length || registro?.evidencias.length) {
                     throw new Error("Ainda existem salvamentos pendentes. Aguarde a sincronização.");
                 }
-                return fetchOffline(`/api/auditorias/${id}/enviar-validacao`, { method: "POST" });
+                return fetchOffline(`/api/auditorias/${id}/enviar-validacao`, { method: "POST", ...dadosReenvio(registro?.confirmacoesRevisao) });
             });
 
             const data = await response.json();
@@ -1784,6 +1906,14 @@ export default function ExecucaoAuditoriaPage() {
             return;
         }
 
+        if (itensSolicitados.length === 0) {
+            alert("Selecione pelo menos um item para revisão.");
+            return;
+        }
+        if (comentariosPendentes > 0) {
+            alert("Informe um comentário para cada item marcado antes de devolver.");
+            return;
+        }
         const motivo = window.prompt(
             "Informe o motivo da devolução para correção:"
         );
@@ -1824,6 +1954,8 @@ export default function ExecucaoAuditoriaPage() {
                     },
                     body: JSON.stringify({
                         motivo: motivo.trim(),
+                        versaoId: auditoria.versao.id,
+                        itens: itensSolicitados,
                     }),
                 }
             );
@@ -1848,6 +1980,7 @@ export default function ExecucaoAuditoriaPage() {
                         ...auditoriaAtual.versao,
                         status: "EM_CORRECAO",
                         motivo_devolucao: motivo.trim(),
+                        revisao_direcionada: data.revisaoDirecionada,
                     },
                 };
             });
@@ -1864,7 +1997,8 @@ export default function ExecucaoAuditoriaPage() {
             );
         }
     }
-    function podeEditarAuditoria() {
+    function podeEditarAuditoria(itemId?: string) {
+        if (itemId && revisaoAtiva && !revisaoAtiva.itens.some(item => item.checklistItemId === itemId)) return false;
         return (
             auditoria?.pode_responder === true &&
             (auditoria.versao.status === "ABERTA" ||
@@ -1878,7 +2012,8 @@ export default function ExecucaoAuditoriaPage() {
         itemId: string,
         resultado: Resultado
     ) {
-        if (!podeEditarAuditoria() || !auditoria || confirmandoExclusao.current.has(itemId)) return;
+        invalidarConfirmacaoRevisao(itemId);
+        if (!podeEditarAuditoria(itemId) || !auditoria || confirmandoExclusao.current.has(itemId)) return;
 
         if (resultado === "CONFORME" || resultado === "NAO_APLICAVEL") {
             // Uma foto ainda em preparação pode não ter chegado ao IndexedDB.
@@ -2003,7 +2138,8 @@ export default function ExecucaoAuditoriaPage() {
         itemId: string,
         observacao: string
     ) {
-        if (!podeEditarAuditoria()) {
+        invalidarConfirmacaoRevisao(itemId);
+        if (!podeEditarAuditoria(itemId)) {
             return;
         }
         setObservacoes((estadoAtual) => ({
@@ -2062,7 +2198,7 @@ export default function ExecucaoAuditoriaPage() {
         auditoriaSetorId: string,
         itemId: string
     ) {
-        if (!podeEditarAuditoria()) {
+        if (!podeEditarAuditoria(itemId)) {
             return;
         }
         const resultadoAtual = respostas[itemId];
@@ -2476,6 +2612,20 @@ export default function ExecucaoAuditoriaPage() {
                     </section>
                 )}
 
+                {ocultarNaoMarcados && revisaoAtiva && (
+                    <section className="mb-6 rounded-xl border border-ui-border bg-surface p-4">
+                        <p className="font-semibold text-heading">Progresso da correção: {chavesRevisadas.size}/{revisaoAtiva.itens.length}</p>
+                        <progress className="mt-2 h-3 w-full accent-green-600" value={chavesRevisadas.size} max={revisaoAtiva.itens.length} />
+                        <p className="mt-2 text-sm text-muted-text">Somente os itens solicitados estão visíveis. Confirme cada revisão antes do reenvio.</p>
+                    </section>
+                )}
+                {auditoria.pode_solicitar_revisao === true && auditoria.versao.status === "ENVIADA" && (
+                    <section className="mb-6 rounded-xl border border-ui-border bg-surface p-4">
+                        <p className="font-semibold text-heading">{itensSolicitados.length} item(ns) selecionado(s) para revisão</p>
+                        {comentariosPendentes > 0 && <p className="mt-1 text-sm text-muted-text">{comentariosPendentes} item(ns) ainda sem comentário.</p>}
+                    </section>
+                )}
+
                 {/* SETORES */}
                 <div className="space-y-8">
                     {auditoria.setores.length ===
@@ -2487,7 +2637,7 @@ export default function ExecucaoAuditoriaPage() {
                             </p>
                         </section>
                     ) : (
-                        auditoria.setores.map(
+                        auditoria.setores.filter(setor => !ocultarNaoMarcados || setor.secoes.some(secao => secao.itens.some(item => itemSolicitado(setor.auditoria_setor_id, item.id)))).map(
                             (setor) => (
                                 <section
                                     key={
@@ -2631,7 +2781,7 @@ export default function ExecucaoAuditoriaPage() {
                                                     </p>
                                                 </div>
                                             ) : (
-                                                setor.secoes.map((secao) => (
+                                                setor.secoes.filter(secao => !ocultarNaoMarcados || secao.itens.some(item => itemSolicitado(setor.auditoria_setor_id, item.id))).map((secao) => (
                                                     <div
                                                         key={secao.id}
                                                         className="p-6"
@@ -2655,7 +2805,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                     Nenhum item cadastrado nesta seção.
                                                                 </p>
                                                             ) : (
-                                                                secao.itens.map((item) => {
+                                                                secao.itens.filter(item => !ocultarNaoMarcados || itemSolicitado(setor.auditoria_setor_id, item.id)).map((item) => {
                                                                     const resultadoAtual =
                                                                         respostas[item.id];
 
@@ -2680,6 +2830,36 @@ export default function ExecucaoAuditoriaPage() {
                                                                                     <p className="font-medium leading-relaxed text-foreground">
                                                                                         {item.texto}
                                                                                     </p>
+                                                                                    {auditoria.pode_solicitar_revisao === true && auditoria.versao.status === "ENVIADA" && (
+                                                                                        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-ui-border bg-surface px-3 py-2 text-sm font-semibold text-foreground">
+                                                                                            <input type="checkbox" className="h-5 w-5 accent-[#c22a2e]"
+                                                                                                checked={chavesSolicitadas.has(chaveItemRevisao({ auditoriaSetorId: setor.auditoria_setor_id, checklistItemId: item.id }))}
+                                                                                                onChange={event => alternarSolicitacao(setor.auditoria_setor_id, item.id, event.target.checked)} />
+                                                                                            Solicitar revisão deste item
+                                                                                        </label>
+                                                                                    )}
+                                                                                    {auditoria.pode_solicitar_revisao === true && auditoria.versao.status === "ENVIADA" &&
+                                                                                        chavesSolicitadas.has(chaveItemRevisao({ auditoriaSetorId: setor.auditoria_setor_id, checklistItemId: item.id })) && (
+                                                                                        <label className="mt-2 block rounded-lg border border-ui-border bg-surface p-3">
+                                                                                            <span className="text-sm font-semibold text-foreground">Comentário da revisão (obrigatório)</span>
+                                                                                            <textarea
+                                                                                                className="mt-2 block w-full rounded-lg border border-ui-border bg-surface p-3 text-sm text-foreground"
+                                                                                                rows={3}
+                                                                                                maxLength={2000}
+                                                                                                required
+                                                                                                placeholder="Informe o que precisa ser corrigido neste item."
+                                                                                                value={comentarioSolicitado(setor.auditoria_setor_id, item.id)}
+                                                                                                onChange={event => alterarComentarioRevisao(setor.auditoria_setor_id, item.id, event.target.value)}
+                                                                                            />
+                                                                                        </label>
+                                                                                    )}
+                                                                                    {comentarioDaSupervisora(setor.auditoria_setor_id, item.id) && (
+                                                                                        <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950">
+                                                                                            <p className="text-sm font-semibold text-amber-900 dark:text-amber-300">Solicitação da supervisora</p>
+                                                                                            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">{comentarioDaSupervisora(setor.auditoria_setor_id, item.id)}</p>
+                                                                                        </div>
+                                                                                    )}
+
 
                                                                                     {item.orientacao && (
                                                                                         <div className="mt-2 rounded-md border border-blue-100 dark:border-blue-800 bg-blue-50 dark:bg-blue-950 p-3">
@@ -2710,7 +2890,7 @@ export default function ExecucaoAuditoriaPage() {
                                                                                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                                                                                             <button
                                                                                                 type="button"
-                                                                                                disabled={salvando[item.id] || !podeEditarAuditoria()}
+                                                                                                disabled={salvando[item.id] || !podeEditarAuditoria(item.id)}
                                                                                                 onClick={() =>
                                                                                                     selecionarResultado(
                                                                                                         setor.auditoria_setor_id,
@@ -2729,7 +2909,7 @@ export default function ExecucaoAuditoriaPage() {
 
                                                                                             <button
                                                                                                 type="button"
-                                                                                                disabled={salvando[item.id] || !podeEditarAuditoria()}
+                                                                                                disabled={salvando[item.id] || !podeEditarAuditoria(item.id)}
                                                                                                 onClick={() =>
                                                                                                     selecionarResultado(
                                                                                                         setor.auditoria_setor_id,
@@ -2748,7 +2928,7 @@ export default function ExecucaoAuditoriaPage() {
 
                                                                                             <button
                                                                                                 type="button"
-                                                                                                disabled={salvando[item.id] || !podeEditarAuditoria()}
+                                                                                                disabled={salvando[item.id] || !podeEditarAuditoria(item.id)}
                                                                                                 onClick={() =>
                                                                                                     selecionarResultado(
                                                                                                         setor.auditoria_setor_id,
@@ -2767,7 +2947,7 @@ export default function ExecucaoAuditoriaPage() {
 
                                                                                             <button
                                                                                                 type="button"
-                                                                                                disabled={salvando[item.id] || !podeEditarAuditoria()}
+                                                                                                disabled={salvando[item.id] || !podeEditarAuditoria(item.id)}
                                                                                                 onClick={() =>
                                                                                                     selecionarResultado(
                                                                                                         setor.auditoria_setor_id,
@@ -2938,6 +3118,15 @@ export default function ExecucaoAuditoriaPage() {
                                                                                                 {avisosCopiaFoto[item.id]}
                                                                                             </p>
                                                                                         )}
+                                                                                    {ocultarNaoMarcados && itemSolicitado(setor.auditoria_setor_id, item.id) && (
+                                                                                        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-ui-border bg-surface px-3 py-2 text-sm font-semibold text-foreground">
+                                                                                            <input type="checkbox" className="h-5 w-5 accent-green-600"
+                                                                                                checked={chavesRevisadas.has(chaveItemRevisao({ auditoriaSetorId: setor.auditoria_setor_id, checklistItemId: item.id }))}
+                                                                                                disabled={gravandoRevisao || !podeEditarAuditoria(item.id) || !!salvando[item.id] || !!timersObservacao.current[item.id] || fotosEmGravacao.current > 0}
+                                                                                                onChange={event => void confirmarItemRevisao(setor.auditoria_setor_id, item.id, event.target.checked)} />
+                                                                                            Confirmo que este item foi revisado
+                                                                                        </label>
+                                                                                    )}
                                                                                         {erroResposta[item.id] && (
                                                                                             <p className="mt-2 text-sm font-medium text-red-600 dark:text-red-300">
                                                                                                 {erroResposta[item.id]}
@@ -2970,6 +3159,7 @@ export default function ExecucaoAuditoriaPage() {
                         <button
                             type="button"
                             onClick={enviarParaValidacao}
+                            disabled={gravandoRevisao || !todosRevisados}
                             className="min-h-[44px] rounded-lg bg-[#22365b] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1a2a47]"
                         >
                             {auditoria.versao.status === "EM_CORRECAO"
@@ -2985,14 +3175,16 @@ export default function ExecucaoAuditoriaPage() {
                         <button
                             type="button"
                             onClick={devolverParaCorrecao}
+                            disabled={auditoria.pode_solicitar_revisao !== true || itensSolicitados.length === 0 || comentariosPendentes > 0}
                             className="min-h-[44px] rounded-lg border border-[#c22a2e] px-6 py-3 text-sm font-semibold text-[#c22a2e] dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950"
                         >
-                            Devolver para correção
+                            Devolver para correção ({itensSolicitados.length})
                         </button>
 
                         <button
                             type="button"
                             onClick={finalizarAuditoria}
+                            disabled={itensSolicitados.length > 0}
                             className="min-h-[44px] rounded-lg bg-[#c22a2e] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#a82226]"
                         >
                             Finalizar auditoria

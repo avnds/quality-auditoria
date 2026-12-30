@@ -696,3 +696,39 @@ try {
     URL.createObjectURL=criarURLAnterior;
     URL.revokeObjectURL=revogarURLAnterior;
 }
+
+// Revisão dirigida: confirmação é persistida no registro V2, sem mudar
+// identificadores, contadores ou o fluxo de envio. Nova alteração revoga apenas
+// a confirmação do item alterado.
+const escopoRevisao={usuarioId:"u",auditoriaId:"revisao-direcionada",versaoId:"v"};
+ls.set("quality:offline:usuario","u");
+const itemRev0={auditoriaSetorId:"s",checklistItemId:"i0"};
+const itemRev1={auditoriaSetorId:"s",checklistItemId:"i1"};
+const rev={id:"rodada-a",itens:[itemRev0,itemRev1]};
+await lib.guardarSnapshotOffline(escopoRevisao,{...structuredClone(snapshot),versao:{id:"v",status:"EM_CORRECAO",revisao_direcionada:rev}});
+await lib.atualizarRegistroOffline(escopoRevisao,r=>({...r,confirmacoesRevisao:rev}));
+lib=await carregar();
+assert.deepEqual((await lib.lerRegistroOffline(escopoRevisao)).confirmacoesRevisao,rev);
+await lib.registrarRespostaPendente(escopoRevisao,{itemId:"i0",auditoriaSetorId:"s",resultado:"NAO_CONFORME",observacao:"Nova revisão"});
+assert.deepEqual((await lib.lerRegistroOffline(escopoRevisao)).confirmacoesRevisao,{id:rev.id,itens:[itemRev1]});
+await lib.registrarEvidenciaPendente(escopoRevisao,{itemId:"i1",tipo:"adicionar",arquivo:new Blob(["foto da revisão"],{type:"image/jpeg"})});
+assert.deepEqual((await lib.lerRegistroOffline(escopoRevisao)).confirmacoesRevisao,{id:rev.id,itens:[]});
+assert.equal((await lib.lerRegistroOffline(escopoRevisao)).evidencias.length,1);
+console.log("PASS: confirmações de revisão persistem após reabertura simulada, resposta e fotografia revogam apenas o item alterado.");
+const v1bundle=await build({stdin:{contents:`
+    export * from './src/lib/offline/registro-auditoria';
+    export * from './src/lib/offline/respostas-pendentes';
+    export * from './src/lib/offline/evidencias-pendentes';`,
+    resolveDir:process.cwd(),sourcefile:"test-revisao-v1.ts"},tsconfig:"tsconfig.json",bundle:true,platform:"node",format:"cjs",write:false});
+const carregarV1=()=>{const m={exports:{}};new Function("module","exports","require",v1bundle.outputFiles[0].text)(m,m.exports,require);return m.exports;};
+let libV1=carregarV1();
+await libV1.guardarSnapshotOffline(escopoRevisao,{...structuredClone(snapshot),versao:{id:"v",status:"EM_CORRECAO",revisao_direcionada:rev}});
+await libV1.atualizarRegistroOffline(escopoRevisao,r=>({...r,confirmacoesRevisao:rev}));
+libV1=carregarV1();
+assert.deepEqual((await libV1.lerRegistroOffline(escopoRevisao)).confirmacoesRevisao,rev);
+await libV1.registrarRespostaPendente(escopoRevisao,{itemId:"i0",auditoriaSetorId:"s",resultado:"NAO_CONFORME",observacao:"Nova revisão V1"});
+assert.deepEqual((await libV1.lerRegistroOffline(escopoRevisao)).confirmacoesRevisao,{id:rev.id,itens:[itemRev1]});
+await libV1.registrarEvidenciaPendente(escopoRevisao,{itemId:"i1",tipo:"adicionar",arquivo:new Blob(["foto V1"],{type:"image/jpeg"})});
+assert.deepEqual((await libV1.lerRegistroOffline(escopoRevisao)).confirmacoesRevisao,{id:rev.id,itens:[]});
+assert.equal((await lib.lerRegistroOffline(escopoRevisao)).evidencias.length,1);
+console.log("PASS: confirmação e invalidação também persistem na V1, sem mesclar as filas dos motores.");

@@ -318,7 +318,7 @@ export default function RelatorioPreviewPage() {
                 return;
             }
             window.alert("Auditoria reaberta com sucesso. As respostas e evidências foram preservadas.");
-            router.replace("/auditorias");
+            router.replace("/auditorias-preferencial");
             router.refresh();
         } catch {
             setErro("Erro de comunicação ao reabrir a auditoria. Atualize a página antes de repetir.");

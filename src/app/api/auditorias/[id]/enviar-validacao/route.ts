@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
+import { RevisaoInvalida, lerRevisaoDirecionada, validarConfirmacoesRevisao } from "@/lib/auditorias/revisao-direcionada";
 import { requirePermission } from "@/lib/auth/require-permission";
 import {
     forbiddenResponse,
@@ -13,7 +14,7 @@ type RouteContext = {
 };
 
 export async function POST(
-    _request: Request,
+    request: Request,
     context: RouteContext
 ) {
     try {
@@ -44,7 +45,8 @@ export async function POST(
                     a.auditor_id,
                     av.id AS auditoria_versao_id,
                     av.numero AS versao_numero,
-                    av.status
+                    av.status,
+                    av.revisao_direcionada
                 FROM auditorias a
                 INNER JOIN auditoria_versoes av
                     ON av.auditoria_id = a.id
@@ -101,6 +103,15 @@ export async function POST(
                 },
                 { status: 409 }
             );
+        }
+
+        const revisao = String(auditoria.status) === "EM_CORRECAO"
+            ? lerRevisaoDirecionada(auditoria.revisao_direcionada) : null;
+        if (revisao) {
+            let body: { revisaoId?: unknown; itensRevisados?: unknown };
+            try { body = await request.json(); }
+            catch { return NextResponse.json({ success: false, message: "Confirme os itens solicitados para revisão." }, { status: 400 }); }
+            validarConfirmacoesRevisao(revisao, body?.revisaoId, body?.itensRevisados);
         }
 
         /*
@@ -354,6 +365,7 @@ export async function POST(
                 enviada_em = CURRENT_TIMESTAMP
             WHERE id = ?
               AND status IN ('ABERTA', 'EM_CORRECAO')
+              AND revisao_direcionada IS ?
               AND (
                   SELECT COUNT(*)
                   FROM auditoria_setores aus
@@ -364,6 +376,7 @@ export async function POST(
         `,
                 args: [
                     String(auditoria.auditoria_versao_id),
+                    auditoria.revisao_direcionada,
                     itensResult.rows.length,
                 ],
             });
@@ -406,6 +419,7 @@ export async function POST(
                             itensResult.rows.length,
                         totalRespondidos:
                             respostas.size,
+                        revisaoConfirmada: revisao,
                     }),
                 ],
             });
@@ -437,6 +451,7 @@ export async function POST(
             },
         });
     } catch (error) {
+        if (error instanceof RevisaoInvalida) return NextResponse.json({ success: false, message: error.message }, { status: 409 });
         console.error(
             "Erro ao enviar auditoria para validação:",
             error

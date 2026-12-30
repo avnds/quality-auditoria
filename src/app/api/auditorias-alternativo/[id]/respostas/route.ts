@@ -1,6 +1,7 @@
 // API exclusiva da execução alternativa (V2). O contrato original permanece intacto.
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
+import { sqlItemEditavelNaRevisao } from "@/lib/auditorias/revisao-direcionada-servidor";
 import { requirePermissionV2 as requirePermission } from "@/lib/auditorias-v2/autorizacao-servidor";
 import {
     forbiddenResponse,
@@ -304,6 +305,7 @@ export async function POST(
                                   WHERE aus.id = auditoria_respostas.auditoria_setor_id
                                     AND av.id = ?
                                     AND av.status IN ('ABERTA', 'EM_CORRECAO')
+                        AND ${sqlItemEditavelNaRevisao("av", "aus.id", "auditoria_respostas.checklist_item_id")}
                                     AND a.auditor_id = ?
                               )
                         `,
@@ -358,6 +360,7 @@ export async function POST(
                       WHERE aus.id = auditoria_respostas.auditoria_setor_id
                         AND av.id = ?
                         AND av.status IN ('ABERTA', 'EM_CORRECAO')
+                        AND ${sqlItemEditavelNaRevisao("av", "aus.id", "auditoria_respostas.checklist_item_id")}
                         AND a.auditor_id = ?
                   )
             `,
@@ -417,6 +420,7 @@ export async function POST(
                     WHERE aus.id = ?
                       AND av.id = ?
                       AND av.status IN ('ABERTA', 'EM_CORRECAO')
+                      AND ${sqlItemEditavelNaRevisao("av", "aus.id", "?")}
                       AND a.auditor_id = ?
                 )
             `,
@@ -428,6 +432,7 @@ export async function POST(
                 observacao || null,
                 auditoriaSetorId,
                 String(auditoria.auditoria_versao_id),
+                checklistItemId,
                 usuario.id,
             ],
         });

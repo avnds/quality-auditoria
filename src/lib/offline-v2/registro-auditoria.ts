@@ -1,3 +1,4 @@
+import type { ConfirmacoesRevisaoLocal } from "@/lib/auditorias/revisao-direcionada";
 import { LIMITE_ARMAZENAMENTO_V2, lerTransacaoV2, vigiarPrazoV2 } from "./retomada";
 import { limparDiagnosticoFoto } from "./diagnostico-fotos";
 // Banco exclusivo da V2. Nenhum acesso de escrita ao banco da V1.
@@ -28,6 +29,7 @@ export type EvidenciaOffline = {
 export type RegistroOffline = {
     escopo: EscopoOffline; respostas: Record<string, RespostaOffline>;
     evidencias: EvidenciaOffline[]; atualizadoEm: number; snapshot?: unknown;
+    confirmacoesRevisao?: ConfirmacoesRevisaoLocal;
 };
 export type BytesFotografia = MetadadosArquivo & { bytes: ArrayBuffer };
 export const BANCO_V2 = "quality-auditorias-offline-v2";
